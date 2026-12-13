@@ -1,0 +1,210 @@
+# Architektur – Küchenzettel
+
+> Stand: Phase 1 (Konzept). Leitlinie: so wenig bewegliche Teile wie möglich, Offline zuerst für Liste und Vorrat, Server als sicherer Speicher, KI nur über eigenes Backend.
+
+## 1. Überblick
+
+```mermaid
+flowchart LR
+    subgraph Geraet["Android-Gerät (je Nutzer)"]
+        UI["React-Native-UI<br/>(Expo Router, React Native Paper)"]
+        Domain["Fachlogik<br/>(Geschäftsregeln, reine TS-Funktionen)"]
+        DB[("SQLite lokal<br/>expo-sqlite + Drizzle")]
+        Outbox[("Outbox<br/>ausstehende Änderungen")]
+        Sync["Sync-Engine<br/>Push / Pull / Realtime"]
+        UI --> Domain --> DB
+        Domain --> Outbox
+        Sync <--> DB
+        Sync <--> Outbox
+    end
+
+    subgraph Supabase["Supabase (Free Tier)"]
+        Auth["Auth"]
+        PG[("Postgres + RLS")]
+        RT["Realtime"]
+        ST["Storage<br/>(Fotos)"]
+    end
+
+    subgraph GCP["Google Cloud Run"]
+        API["FastAPI-Backend<br/>(nur KI-Funktionen)"]
+    end
+
+    Claude["Claude API"]
+
+    Sync -- "RPC sync_push / select (HTTPS)" --> PG
+    RT -- "Änderungs-Events (WebSocket)" --> Sync
+    UI -- "Login" --> Auth
+    UI -- "Upload" --> ST
+    UI -- "KI-Anfragen + JWT" --> API
+    API -- "JWT prüfen (JWKS)" --> Auth
+    API -- "Kontext lesen (mit Nutzer-JWT)" --> PG
+    API --> Claude
+```
+
+### Komponenten
+
+| Komponente | Technik | Aufgabe |
+|---|---|---|
+| App | Expo SDK (aktuell), TypeScript, Expo Router, React Native Paper (Material 3) | UI, Fachlogik, lokale Datenhaltung, Sync |
+| Lokale DB | `expo-sqlite` + Drizzle ORM | Vollständige Kopie der Haushaltsdaten; UI liest *nur* lokal (reaktiv per `useLiveQuery`) |
+| Sync-Engine | eigener, kleiner TS-Code (~400 Zeilen, gut testbar) | Outbox hochladen, Änderungen abholen, Realtime-Hinweise verarbeiten |
+| Supabase | Postgres, Auth, Realtime, Storage | Quelle der Wahrheit, Zugriffsschutz per RLS |
+| Backend | Python 3.12, FastAPI, `anthropic`-SDK, `httpx`, Docker auf Cloud Run | KI: Rezeptvorschläge, Rezept-Import, Foto-Erkennung. **Nicht** im MVP-Pfad. |
+| Claude API | Sonnet (Vision, Rezepte), Haiku (Kategorie raten, Normalisierung) | Nur aus dem Backend aufgerufen |
+
+**Wichtig für den MVP:** Das Backend wird für die MVP-Funktionen nicht gebraucht. Die App spricht direkt mit Supabase. Cloud Run kommt erst mit den KI-Funktionen dazu – weniger Infrastruktur in der ersten Version.
+
+### React-Native-Konzepte kurz erklärt
+
+- **Expo** ist ein Framework und Werkzeugkasten um React Native: Native Module (SQLite, Kamera, Benachrichtigungen) ohne eigenen Java/Kotlin-Code, Builds in der Cloud (EAS), Updates „over the air“ (JS-Bundle neu laden ohne neues APK).
+- **Development Build** statt „Expo Go“: Wir brauchen eigene native Module (z. B. Widget), daher bauen wir einmal eine eigene Entwickler-App, in die dann Code-Änderungen live geladen werden.
+- **Expo Router**: Navigation über Dateistruktur (`app/(tabs)/liste.tsx` ⇒ Tab „Liste“), ähnlich wie Routen in FastAPI.
+- **Hooks** (`useLiveQuery`, `useState`): Funktionen, mit denen eine Komponente Daten abonniert; ändert sich die lokale DB, rendert die Komponente neu.
+
+## 2. Schichten in der App
+
+```
+app/
+  app/                 # Screens (Expo Router)
+  src/
+    domain/            # reine Funktionen: Geschäftsregeln, Normalisierung, Parser „Milch 2 l“
+    db/                # Drizzle-Schema (lokal), Migrationen, Repositories
+    sync/              # Outbox, Push, Pull, Realtime, Konfliktregeln
+    ui/                # wiederverwendbare Komponenten
+    lib/               # Supabase-Client, Backend-Client, Texte (de.ts)
+```
+
+Jede Nutzeraktion ist **eine Funktion in `domain/` + eine lokale Transaktion**: Sie ändert lokale Tabellen und schreibt dieselben Änderungen als Patches in die Outbox. Beispiel „Abhaken“: Listeneintrag ändern, Kauf anlegen, Vorrat auf `available` – drei Patches in einer SQLite-Transaktion.
+
+## 3. Sync- und Offline-Strategie
+
+### 3.1 Entscheidung: eigene, schlanke Sync-Schicht
+
+Betrachtete Optionen:
+
+| Option | Pro | Contra |
+|---|---|---|
+| **Eigene Sync-Schicht** (SQLite + Outbox + Supabase) ✅ | Volle Kontrolle, keine weitere Plattform, Datenmenge winzig, Konflikte durch Datenmodell entschärft | Eigener Code, muss gut getestet werden |
+| PowerSync | Ausgereift, Supabase-Integration | Weiterer Dienst (Konto, Limits, Inaktivitäts-Pausen im Free Tier), mehr Konzepte |
+| WatermelonDB + Sync | Bewährt | Eigener Sync-Endpunkt nötig, schwergewichtig, nicht Expo-freundlich |
+| Nur Supabase online + Cache (TanStack Query) | Am wenigsten Code | Offline-Schreiben im Laden unzuverlässig – verfehlt Kernanforderung |
+
+Begründung: Bei zwei Nutzern und einigen tausend Zeilen ist ein vollständiger lokaler Spiegel trivial. Durch **deterministische IDs** (ein Listeneintrag bzw. Vorratseintrag je Artikel) und **feldweise Patches** verschwinden fast alle Konfliktfälle, sodass die Sync-Logik klein bleibt. Fällt die Entscheidung später anders, ist die Sync-Schicht austauschbar, weil die UI nur lokal liest.
+
+### 3.2 Ablauf
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant L as Lokale DB + Outbox
+    participant S as Sync-Engine
+    participant P as Supabase Postgres
+    participant R as Realtime
+
+    UI->>L: Aktion (lokale Transaktion)
+    L-->>UI: sofort sichtbar
+    S->>L: Outbox lesen (FIFO)
+    S->>P: rpc sync_push([patches])
+    P-->>S: ok (updated_at je Zeile)
+    S->>L: Outbox-Einträge löschen
+    P-->>R: Zeile geändert
+    R-->>S: Event (anderes Gerät)
+    S->>P: select * where updated_at > cursor - 5s
+    P-->>S: geänderte Zeilen
+    S->>L: einspielen (ausstehende eigene Patches oben drauf)
+```
+
+**Push**
+- Outbox-Eintrag = `{tabelle, id, felder: {…nur geänderte Spalten…}, client_zeit}`.
+- Mehrere Patches auf dieselbe Zeile werden vor dem Senden zusammengefasst.
+- Eine Postgres-Funktion `sync_push(patches jsonb)` (security invoker → RLS gilt) macht je Patch: `insert … on conflict (id) do update set <nur die übergebenen Spalten>`. Dadurch werden nur tatsächlich geänderte Felder überschrieben.
+- Auslöser: nach jeder Aktion (entprellt 500 ms), beim App-Start, bei Netz-Rückkehr (`@react-native-community/netinfo`), alle 60 s solange Outbox nicht leer.
+- Bei Fehler: exponentieller Backoff; dauerhaft abgelehnte Patches (z. B. RLS-Verstoß) landen in einer „Fehler“-Ansicht statt die Outbox zu blockieren.
+
+**Pull**
+- Je Tabelle ein Cursor (`updated_at` der neuesten gesehenen Zeile). Abfrage `updated_at > cursor − 5 s` – die Überlappung fängt Transaktionen ab, die mit leicht älterem Zeitstempel committen; Einspielen ist idempotent.
+- Auslöser: App-Start, App kommt in den Vordergrund, Realtime-Event (entprellt 300 ms), Netz-Rückkehr.
+- Beim Einspielen: Serverzeile übernehmen, dann noch ausstehende eigene Outbox-Patches für diese Zeile lokal erneut anwenden – so „springt“ die UI nicht zurück.
+- Erstsynchronisation: alle Tabellen komplett laden (wenige hundert KB).
+
+**Realtime**
+- Abonnement `postgres_changes` auf die Haushaltstabellen, gefiltert auf `household_id`. Events dienen nur als *Hinweis* „es gibt Neues“ → Pull. Vorteil: Kein Sonderpfad, verpasste Events (App im Hintergrund) sind unkritisch.
+
+### 3.3 Konfliktbehandlung
+
+| Situation | Lösung |
+|---|---|
+| Beide ändern **verschiedene Felder** derselben Zeile | Beide bleiben erhalten (feldweise Patches). |
+| Beide ändern **dasselbe Feld** | Letzter beim Server angekommener Patch gewinnt (Last-Writer-Wins). Bei Status-Feldern fachlich unkritisch. |
+| Beide setzen denselben Artikel offline auf die Liste | Gleiche deterministische ID → beide Patches landen auf derselben Zeile; Spezifikationen werden zusammengeführt (siehe unten). |
+| Beide legen offline denselben **neuen Artikel** an („Kokosmilch“) | Unterschiedliche IDs, gleicher `name_normalisiert`. `sync_push` erkennt den Unique-Konflikt, leitet auf den bestehenden Artikel um und liefert eine **ID-Umleitung** zurück; der Client schreibt lokale Verweise um (Listen-/Vorrats-/Zutateneinträge) und berechnet deterministische IDs neu. Einzige echte Sonderlogik – wird gezielt getestet. |
+| Abhaken (offline) vs. Löschen (online) | Kauf-Log und Vorrat bleiben in jedem Fall erhalten; welcher Zustand in der Liste sichtbar ist, entscheidet LWW. |
+| Spezifikation gleichzeitig ergänzt | Spezialregel in `sync_push`: Für `shopping_item.note` mit Modus `append` wird serverseitig verkettet statt überschrieben (nur bei Hinzufügen aus Rezept/Plan). |
+| Rezeptschritte gleichzeitig bearbeitet | Eigene Zeile je Schritt → nur Konflikt bei exakt demselben Schritt (LWW). |
+| Gelöschte Zeile wird anderswo geändert | `deleted_at` bleibt gesetzt, solange niemand es aktiv zurücksetzt („Löschen gewinnt“) – Ausnahme Listeneintrag, der nie gelöscht, sondern nur auf `removed` gesetzt wird. |
+
+Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Handyuhren gehen falsch). Maßgeblich ist die Reihenfolge am Server.
+
+### 3.4 Was offline geht
+
+| Funktion | Offline |
+|---|---|
+| Liste, Vorrat, Rezepte lesen | ✅ |
+| Liste & Vorrat ändern, Rezepte bearbeiten | ✅ |
+| Haushalt einladen / beitreten | ❌ (braucht Server) |
+| KI-Funktionen, Rezept-Import, Fotos hochladen | ❌ (Foto-Uploads werden später in einer Warteschlange nachgereicht) |
+
+## 4. Authentifizierung
+
+- Supabase Auth, Anmeldung per **Google** (ein Tipp, beide haben Google-Konten) oder **E-Mail-Magic-Link** als Fallback. Kein Passwort.
+- Sitzung in `expo-secure-store`; Supabase-Client erneuert das Token automatisch.
+- Erststart: Nach Login prüft die App, ob ein `household_member`-Eintrag existiert. Wenn nein: „Neuen Haushalt anlegen“ oder „Einladungscode eingeben“ (Postgres-Funktionen `create_household()` und `redeem_invitation(code)`).
+- Ist das Token offline abgelaufen, arbeitet die App lokal weiter; der Sync wartet auf erneuerte Anmeldung.
+- Backend: prüft das Supabase-JWT über die JWKS der Supabase-Instanz und reicht es für Datenbankabfragen weiter – das Backend liest mit den Rechten des Nutzers, RLS gilt auch dort. Kein Service-Role-Key im Backend nötig (Ausnahme: geplante Jobs).
+
+## 5. Sicherheit
+
+- **RLS auf jeder Tabelle**, Standardmuster:
+  ```sql
+  alter table item enable row level security;
+  create policy "household" on item
+    for all using (household_id in (select my_household_ids()))
+    with check (household_id in (select my_household_ids()));
+  ```
+  Für Kindtabellen ohne eigene Spalte (z. B. `recipe_ingredient`) wird `household_id` trotzdem mitgeführt – einfachere Regeln und einfacherer Sync.
+- **Automatischer Test**, dass jede Tabelle RLS aktiviert hat und ein Nutzer aus Haushalt B keine Daten aus Haushalt A sieht (pgTAP oder pytest gegen lokale Supabase).
+- **Storage**: Buckets `recipe-photos` und `pantry-photos` privat; Regeln erlauben Zugriff nur auf Pfade `<eigene household_id>/…`; Anzeige über signierte URLs.
+- **Keys**: In der App nur Supabase-URL und `anon`-Key (öffentlich gedacht, durch RLS geschützt). Claude-API-Key nur in Google Secret Manager → Cloud Run.
+- **Backend-Schutz**: nur authentifizierte Haushaltsmitglieder; Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); Ausgabenlimit von 5 €/Monat in der Claude Console als letzte Sicherung.
+- **KI-Ergebnisse** werden nie direkt gespeichert: Das Backend liefert Vorschläge, die App schreibt erst nach Bestätigung über den normalen Sync-Pfad.
+- **Backups**: Free Tier bietet keine verlässlichen eigenen Backups → nächtlicher GitHub-Actions-Job mit `pg_dump` als verschlüsseltes Artefakt im privaten Repo `kuechenzettel` (entschieden). Zusätzlich JSON-Export in der App.
+
+## 6. KI-Backend (ab V3)
+
+| Endpunkt | Modell | Ablauf |
+|---|---|---|
+| `POST /suggestions` | Sonnet | Liest Vorrat (MHD-sortiert), Profil, Rezepte, Plan; Prompt mit strukturierter Ausgabe (Tool-Use/JSON-Schema); gibt 3 Vorschläge zurück. |
+| `POST /import/url` | Haiku/Sonnet | Seite laden, schema.org/Recipe-JSON-LD auswerten; nur wenn nicht vorhanden, Text an Claude. Zutaten auf Katalogartikel mappen. |
+| `POST /import/photo` | Sonnet (Vision) | Foto → strukturiertes Rezept. |
+| `POST /pantry/photo` | Sonnet (Vision) | Foto + Lagerort + aktueller Vorrat → Liste `{item, suggested_status, confidence}`. |
+| `POST /category` | Haiku | Optional: Kategorie für neuen Artikel raten (Fallback zur Stichwortliste). |
+
+- Antworten immer gegen ein Pydantic-Schema validiert; bei ungültiger Antwort eine Wiederholung, dann Fehler.
+- Cloud Run: min. 0 Instanzen, 512 MB, Kaltstart ~2–3 s (bei KI-Antwortzeiten von 5–15 s unerheblich).
+- Kostenschätzung: ~2–5 Cent je Vorschlags-/Foto-Aufruf → bei ~100 Aufrufen/Monat wenige Euro.
+
+## 7. Spätere Bausteine
+
+- **MHD-Benachrichtigung**: *lokal* geplante Benachrichtigungen (`expo-notifications`), neu berechnet nach jedem Sync – kein Server nötig.
+- **„Liste geändert“-Push**: Expo Push Service; Auslöser per Supabase Database Webhook → kleine Edge Function oder Backend-Endpunkt; Push-Tokens in Tabelle `device`.
+- **Widget**: `react-native-android-widget` (Expo-Config-Plugin); liest aus derselben SQLite-Datei; Abhaken im Widget schreibt in die Outbox.
+- **Barcode**: `expo-camera` Barcode-Scanner; Fallback-Lookup Open Food Facts.
+- **Share-Intent** (Rezept-Link aus Browser teilen): `expo-share-intent`.
+
+## 8. Build, Verteilung, Betrieb
+
+- **EAS Build** (Free Tier) erzeugt APKs; Verteilung per Link/Installation auf beiden Geräten. Alternative: interner Test-Track in der Play Console (einmalig 25 $).
+- **EAS Update** für JS-Änderungen ohne neue Installation – der Normalfall bei kleinen Fixes.
+- **Umgebungen**: lokal (Supabase CLI in Docker) und produktiv. Keine Staging-Umgebung – bei zwei Nutzern nicht wirtschaftlich; stattdessen Migrationen lokal testen.
+- **Supabase Free Tier pausiert Projekte nach 7 Tagen Inaktivität** – bei täglicher Nutzung kein Thema, sonst hält der nächtliche Backup-Job das Projekt aktiv.
+- **Monitoring**: Sentry (Free Tier) für App-Abstürze ab M4 (entschieden); Cloud-Run-Logs für das Backend.

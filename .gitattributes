@@ -1,0 +1,4 @@
+# Zeilenenden im Repo einheitlich (LF), Windows-Checkout wandelt bei Bedarf um.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

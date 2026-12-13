@@ -1,0 +1,162 @@
+# Küchenzettel
+
+Private Android-App für unseren Haushalt: gemeinsame **Einkaufsliste**, **Vorrat** (da / knapp / leer, MHD) und **Rezepte** – Ersatz für Bring.
+
+| Ordner | Inhalt |
+|---|---|
+| [`app/`](app) | Expo / React Native (TypeScript), Expo Router, React Native Paper, SQLite (Drizzle) |
+| [`backend/`](backend) | FastAPI (Python 3.12) für KI-Funktionen – erst ab V3 im Einsatz |
+| [`supabase/`](supabase) | Supabase-Konfiguration, SQL-Migrationen, Datenbank-Tests (pgTAP) |
+| [`docs/`](docs) | Produktkonzept: Anforderungen, Datenmodell, Architektur, UX, Roadmap |
+
+Projektkonventionen für die Arbeit mit Claude Code: [`CLAUDE.md`](CLAUDE.md).
+
+---
+
+## Lokales Setup (Windows)
+
+### 1. Werkzeuge installieren (einmalig)
+
+| Werkzeug | Wofür | Installation |
+|---|---|---|
+| Node.js 24 + npm | App, Supabase CLI (über `npx`) | <https://nodejs.org> (LTS) |
+| uv | Python-Umgebung des Backends (installiert Python 3.12 selbst) | `winget install astral-sh.uv` |
+| Git | Versionsverwaltung | <https://git-scm.com> |
+| **Docker Desktop** | lokale Supabase (Postgres, Auth, Realtime, Storage als Container) | siehe unten |
+| **Android Studio** | Android-SDK, `adb`, Emulator | siehe unten |
+
+**Docker Desktop**
+
+1. Installer von <https://www.docker.com/products/docker-desktop/> herunterladen (Windows, AMD64).
+2. Bei der Installation **„Use WSL 2 instead of Hyper-V“** angehakt lassen. Admin-Rechte nötig, danach Neustart.
+3. Docker Desktop starten, Nutzungsbedingungen bestätigen (für private Nutzung kostenlos). Ein Konto ist nicht nötig.
+4. Test in PowerShell: `docker run hello-world` → „Hello from Docker!“.
+5. Empfehlung: In den Einstellungen unter *Resources* mindestens 4 GB RAM zuweisen.
+
+**Android Studio (für Emulator und Builds auf dem Rechner)**
+
+1. Von <https://developer.android.com/studio> installieren, beim ersten Start den Standard-Setup-Assistenten durchlaufen (installiert SDK, Platform-Tools, Emulator).
+2. Umgebungsvariablen setzen (PowerShell, danach Terminal neu öffnen):
+   ```powershell
+   setx ANDROID_HOME "$env:LOCALAPPDATA\Android\Sdk"
+   setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   ```
+   Für den Pfad `%LOCALAPPDATA%\Android\Sdk\platform-tools` einen Eintrag in der Benutzer-Variable `Path` ergänzen (Systemsteuerung → Umgebungsvariablen), damit `adb` gefunden wird.
+   Hinweis: Android-Builds brauchen JDK 17; das mitgelieferte `jbr` von Android Studio passt, ein separat installiertes JDK 20 nicht.
+3. Emulator anlegen: *Device Manager* → *Create Virtual Device* → z. B. Pixel 8, aktuelles Android-Image.
+
+**Echtes Handy**
+
+1. *Einstellungen → Über das Telefon* → 7× auf *Build-Nummer* tippen → Entwickleroptionen sind aktiv.
+2. *Entwickleroptionen → USB-Debugging* einschalten, Handy per USB verbinden, Rechner zulassen.
+3. Test: `adb devices` listet das Gerät. (Alternativ *Kabelloses Debugging* mit `adb pair`.)
+
+### 2. Abhängigkeiten installieren
+
+```powershell
+cd app; npm install; cd ..
+cd backend; uv sync; cd ..
+```
+
+### 3. Lokale Supabase starten
+
+```powershell
+npx supabase start
+```
+
+Beim ersten Start werden die Docker-Images geladen (einige Minuten). Danach zeigt der Befehl u. a. **API URL**, **anon key** und **Studio URL** (Datenbank-Oberfläche im Browser, <http://127.0.0.1:54323>). Die Migrationen aus `supabase/migrations/` werden automatisch eingespielt.
+
+Nützlich:
+
+```powershell
+npx supabase status        # URLs und Keys erneut anzeigen
+npx supabase db reset      # Datenbank leeren und alle Migrationen neu einspielen
+npx supabase test db       # RLS-Tests ausführen
+npx supabase stop          # Container anhalten
+```
+
+### 4. App konfigurieren und starten
+
+```powershell
+cd app
+copy .env.example .env.local
+```
+
+In `.env.local` den **anon key** aus `npx supabase status` eintragen. Die URL hängt vom Gerät ab:
+
+- Emulator: `http://10.0.2.2:54321` (so erreicht der Emulator den Rechner)
+- Echtes Handy im selben WLAN: `http://<IP des Rechners>:54321` (IP über `ipconfig`, ggf. Windows-Firewall für Port 54321 freigeben)
+
+Die App braucht einen **Development Build** (eigene Entwickler-App statt „Expo Go“, weil wir native Module wie SQLite nutzen):
+
+```powershell
+npx expo run:android
+```
+
+Das baut die App einmalig (dauert beim ersten Mal 5–10 Minuten), installiert sie auf dem laufenden Emulator bzw. dem verbundenen Handy und startet den Entwicklungsserver. Danach reicht `npm start`; Code-Änderungen erscheinen sofort in der App. Ein neuer Build ist nur nötig, wenn native Pakete hinzukommen.
+
+### 5. Backend starten (erst ab V3 relevant)
+
+```powershell
+cd backend
+uv run uvicorn kuechenzettel_api.main:app --reload
+```
+
+→ <http://127.0.0.1:8000/health> und <http://127.0.0.1:8000/docs>
+
+### 6. Prüfen (wie in der CI)
+
+```powershell
+cd app; npm run check                                    # ESLint, Prettier, TypeScript, Jest
+cd backend; uv run ruff check .; uv run ruff format --check .; uv run pytest
+npx supabase test db                                     # aus dem Hauptordner, Supabase muss laufen
+```
+
+---
+
+## Deployment
+
+### Supabase (Cloud)
+
+1. Konto auf <https://supabase.com> anlegen, neues Projekt **kuechenzettel** in Region **Frankfurt (eu-central-1)** erstellen (Free Tier). Datenbank-Passwort im Passwortmanager ablegen.
+2. Lokal verknüpfen und Migrationen einspielen:
+   ```powershell
+   npx supabase login
+   npx supabase link --project-ref <project-ref>
+   npx supabase db push
+   ```
+3. *Authentication → URL Configuration*: `kuechenzettel://**` als Redirect-URL eintragen. Google-Login wird in M1 eingerichtet.
+4. Projekt-URL und anon key (*Project Settings → API*) werden als EAS-Umgebungsvariablen hinterlegt (nächster Abschnitt).
+
+### App (EAS)
+
+1. Konto auf <https://expo.dev> anlegen, dann:
+   ```powershell
+   cd app
+   npx eas-cli@latest login
+   npx eas-cli@latest init                      # verknüpft das Projekt, trägt projectId in app.json ein
+   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value <url> --environment preview --environment production --visibility plaintext
+   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --environment preview --environment production --visibility plaintext
+   ```
+2. APK bauen (in der Expo-Cloud, Free Tier):
+   ```powershell
+   npx eas-cli@latest build --platform android --profile production
+   ```
+   Am Ende gibt es einen Link/QR-Code zum APK. Auf beiden Handys öffnen und installieren („Installation aus unbekannten Quellen“ für den Browser einmalig erlauben).
+3. Kleine Änderungen ohne neue Installation (nur JavaScript/TypeScript) per Over-the-Air-Update:
+   ```powershell
+   npx eas-cli@latest update --channel production --message "Kurze Beschreibung"
+   ```
+   *(EAS Update wird mit `npx expo install expo-updates` aktiviert, sobald der erste echte Build ansteht – Teil von M4.)*
+
+Profile in [`app/eas.json`](app/eas.json): `development` (Entwickler-App), `preview` (Test-APK), `production` (Alltags-APK).
+
+### Backend (ab V3)
+
+Google Cloud Run, Region `europe-west3`, skaliert auf null. Anleitung folgt mit V3; das [`Dockerfile`](backend/Dockerfile) ist bereits vorbereitet.
+
+---
+
+## CI
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) prüft bei jedem Push und Pull Request: App (Lint, Format, Typecheck, Jest), Backend (Ruff, pytest) und Datenbank (Migrationen einspielen, RLS-Tests).

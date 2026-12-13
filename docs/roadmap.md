@@ -1,0 +1,86 @@
+# Roadmap – Küchenzettel
+
+> Stand: Phase 1 (Konzept). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+
+## Überblick
+
+```mermaid
+gantt
+    dateFormat  X
+    axisFormat  %s
+    title Meilensteine (Abende, kumuliert)
+    section MVP
+    M0 Setup              :m0, 0, 4
+    M1 Einkaufsliste      :m1, after m0, 7
+    M2 Vorrat             :m2, after m1, 4
+    M3 Rezepte            :m3, after m2, 4
+    M4 Umstieg            :m4, after m3, 2
+    section Später
+    V2 Essensplanung      :v2, after m4, 4
+    V3 KI                 :v3, after v2, 8
+    V4 Komfort            :v4, after v3, 6
+```
+
+| Meilenstein | Inhalt | Aufwand | Ergebnis |
+|---|---|---|---|
+| **M0 Setup** | Docker Desktop installieren, Konten anlegen (Supabase, Expo), Monorepo, Expo-Dev-Build auf beiden Handys, Supabase lokal + Cloud, Migrationen, RLS-Grundgerüst, Lint/Tests/CI, README, CLAUDE.md | 4 Abende | Leere App mit Login läuft auf beiden Geräten |
+| **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar |
+| **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander |
+| **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig |
+| **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** |
+| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung |
+| **V3 KI** | Cloud-Run-Backend, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen |
+| **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau |
+
+**Summe MVP (M0–M4): ca. 21 Abende** – bei zwei Abenden pro Woche gut zwei Monate.
+**Summe bis V4: ca. 39 Abende.**
+
+## Details und Risiken
+
+### M0 – Setup
+- Expo-Projekt mit TypeScript, Expo Router, React Native Paper, Drizzle + expo-sqlite.
+- FastAPI-Grundgerüst schon anlegen (Healthcheck, Dockerfile, Tests), aber noch nicht deployen.
+- **Docker Desktop ist noch nicht installiert** – erster Schritt von M0, mit Schritt-für-Schritt-Anleitung im README: Docker Desktop für Windows mit WSL-2-Backend installieren (Admin-Rechte und ein Neustart nötig), danach `docker run hello-world` als Test. Entwickelt wird auf dem privaten Rechner, Docker Desktop ist dort kostenlos.
+- **Testen auf Handy und Emulator:** Android Studio installieren (nur für den Emulator und die Android-SDK-Werkzeuge), ein Emulator-Gerät anlegen; dazu USB-/WLAN-Debugging auf dem eigenen Handy einrichten. Beides beschreibt das README.
+- Privates GitHub-Repo `kuechenzettel`; Supabase-Projekt in Frankfurt (`eu-central-1`).
+- Supabase CLI lokal (startet Postgres, Auth, Realtime und Storage als Docker-Container), erste Migration mit `household`/`household_member`/RLS.
+- GitHub Actions: Lint + Typecheck + Jest, Ruff + pytest, Migrationen gegen lokale Supabase.
+- ⚠ Erster EAS-Build und Installation auf dem Handy dauert erfahrungsgemäß länger als gedacht.
+
+### M1 – Einkaufsliste (größter Brocken)
+Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
+1. Login + Haushalt anlegen + Einladung (zweites Handy tritt bei)
+2. Lokales Schema + Startdaten, Liste nur lokal (ohne Sync) mit Schnell-Eingabe
+3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
+4. Realtime-Hinweise, Offline-Anzeige, Backoff
+5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
+6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
+7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)
+
+⚠ Risiko: Sync-Randfälle. Gegenmaßnahme: Sync-Engine als reines TS-Modul mit Jest-Tests, die zwei simulierte Clients und einen simulierten Server gegeneinander laufen lassen; zusätzlich ein Integrationstest gegen lokale Supabase.
+
+### M2 – Vorrat
+- Geschäftsregeln (Abhaken → `available`, `low`/`empty` → Liste) als reine Funktionen mit Tests.
+- MHD-Schnellwahl, „Läuft bald ab“-Banner.
+
+### M3 – Rezepte
+- Formular mit Zutaten-Vorschlägen (Wiederverwendung aus M1), Schritte umsortierbar.
+- Abgleich mit Vorrat und Auswahlblatt.
+
+### M4 – Umstieg
+- Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.
+- 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
+- Sentry (Free Tier) für Absturzberichte einbinden; nächtlicher Backup-Job (`pg_dump` als verschlüsseltes GitHub-Actions-Artefakt).
+
+### V3 – KI
+- ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.
+- ⚠ Vorrat per Foto ist fachlich die unsicherste Funktion (verdeckte Artikel, Packungen ohne Aufschrift) – bewusst als letzter Schritt in V3, mit Erwartung „Hilfe beim Erfassen“, nicht „Inventur“.
+- Google-Cloud- und Anthropic-Konto anlegen; Cloud Run in `europe-west3` (Frankfurt); Ausgabenlimit 5 €/Monat in der Claude Console.
+- Reihenfolge-Vorschlag: Profil → Vorschläge → Link-Import → Foto-Import → Vorrat per Foto.
+
+### V4 – Komfort
+- ⚠ Widget ist nativer Code (über Config-Plugin) und das aufwändigste Komfortthema.
+- MHD-Benachrichtigungen lokal sind günstig (1 Abend), Barcode mittel (2 Abende), Push „Liste geändert“ mittel (1–2 Abende).
+
+## Was bewusst nicht auf der Roadmap steht
+iOS, Play-Store-Veröffentlichung, exakte Mengen, Nährwerte, Preise/Angebote (siehe Nicht-Ziele).

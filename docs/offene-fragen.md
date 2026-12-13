@@ -1,0 +1,42 @@
+# Annahmen, Entscheidungen und offene Fragen – Küchenzettel
+
+> Stand: Phase 1 (Konzept), Runde 3. Bis auf eine Frage für V3 ist alles beantwortet; die Entscheidungen sind in alle Dokumente eingearbeitet.
+
+## A. Getroffene Entscheidungen
+
+| # | Thema | Entscheidung | Folgen in den Dokumenten |
+|---|---|---|---|
+| E1 | App-Name | **Küchenzettel** (Paketname z. B. `de.kuechenzettel.app`) | Arbeitstitel-Hinweis entfernt |
+| E2 | Codesprache | **Alles Englisch** in Datenbank und Code, Oberfläche deutsch | `datenmodell.md` komplett umgestellt, Zuordnungstabelle in Abschnitt 6; Architektur und UX-Flows angepasst |
+| E3 | Vorrat | **Ein MHD je Artikel** (frühestes Datum pflegen) | Annahme bestätigt |
+| E4 | Anmeldung | **Google + Magic Link** als Fallback | Wie in `architektur.md` beschrieben |
+| E5 | Bring-Daten | **Kein Import**, frischer Start | Story E2 entfällt, Startdaten (A3) werden Muss, M4 ohne Import |
+| E6 | Listen | **Eine Liste**, eine Kategorie-Reihenfolge | Annahmen bestätigt |
+| E7 | Konten | **Nur GitHub vorhanden**; Supabase und Expo werden in M0 angelegt, Google Cloud und Anthropic erst in V3 | M0 um Kontenanlage ergänzt |
+| E8 | Lokale Entwicklung | **Mit Docker Desktop** auf dem **privaten Rechner** (kostenlos), ist aber noch nicht installiert | Installation als erster Schritt in M0, M0 auf 4 Abende erhöht |
+| E9 | Testgerät | **Echtes Handy und Emulator** | M0 um Android Studio und Debugging-Einrichtung ergänzt |
+| E10 | Vorrat-Umfang | **Alles** erfassbar; Gewürze in den Startdaten mit „nicht automatisch auf die Liste“ | Startdaten entsprechend |
+| E11 | Mengen | **Freitext** („2 Stück“), keine +/−-Knöpfe | Wie in B1 beschrieben |
+| E12 | Wer hat’s hinzugefügt | **Farbpunkt, abschaltbar** | B9 präzisiert |
+| E13 | Einkaufsmodus | **In M1** | Neue Story B10, M1 Schritt 7 |
+| E14 | Mahlzeiten im Plan | **Mittag- und Abendessen**, kein Frühstück | P1 angepasst |
+| E15 | Infrastruktur | Supabase und Cloud Run in **Frankfurt**, privates GitHub-Repo **`kuechenzettel`**, nächtliches **Backup** als verschlüsseltes Artefakt, **KI-Limit 5 €/Monat**, **Sentry ab M4** | Roadmap und Architektur angepasst |
+
+## B. Weiterhin gültige Annahmen
+
+| # | Annahme | Auswirkung, falls falsch |
+|---|---|---|
+| A2 | **Ein Listeneintrag je Artikel.** „2× Milch“ steht als Spezifikation am selben Eintrag, nicht als zwei Einträge. | Wie in Bring – sollte passen. |
+| A5 | **Eigene Sync-Schicht** statt PowerSync o. ä. (Begründung in `architektur.md` 3.1). | PowerSync würde M1 um ca. 2 Abende verkürzen, aber einen weiteren Dienst ins Spiel bringen. |
+| A6 | Für den MVP **kein Backend-Deployment**; Cloud Run erst ab V3. | Keine. |
+| A7 | Rezeptschritte als eigene Zeilen statt ein Textfeld. | Ein Markdown-Feld wäre einfacher; Konflikte nur bei gleichzeitiger Bearbeitung desselben Rezepts. |
+| A9 | Startdaten (Kategorien, Lagerorte, ~150 Artikel) als JSON-Datei, die beim Anlegen des Haushalts eingespielt wird. | – |
+| A11 | Verteilung als **APK per EAS-Link**, kein Play-Store-Konto. | Native Änderungen müssen per neuem APK installiert werden; JS-Änderungen kommen per EAS Update. |
+| A12 | Kein Staging-System; Entwicklung gegen lokale Supabase, Produktion = echte Daten. | – |
+| A13 | Rezepte im MVP ohne Foto und ohne Tags, wenn es eng wird. | – |
+
+## C. Noch offene Fragen
+
+1. **Haushaltsprofil (erst für V3):** Gibt es bekannte Unverträglichkeiten, Abneigungen oder eine Ernährungsweise, die als Beispiel dienen sollen? Kann bis V3 warten.
+
+Für Phase 2 ist nichts mehr offen.
