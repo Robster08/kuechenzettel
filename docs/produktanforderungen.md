@@ -39,7 +39,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Ohne Netz startet die App mit den lokal gespeicherten Daten, auch wenn das Token abgelaufen ist.
 
 **A2 (M) Haushalt teilen**
-*Als Erstnutzer möchte ich meine Frau in den Haushalt einladen, damit wir dieselben Daten sehen.*
+*Als Erstnutzer möchte ich die zweite Person in den Haushalt einladen, damit wir dieselben Daten sehen.*
 - [ ] Beim ersten Start wird automatisch ein Haushalt angelegt.
 - [ ] Ich kann einen Einladungscode (6 Zeichen, 48 h gültig) erzeugen.
 - [ ] Wer den Code eingibt, wird Mitglied und sieht sofort alle Daten.

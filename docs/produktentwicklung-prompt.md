@@ -12,7 +12,7 @@ Arbeite in Phasen (siehe unten). **Schreibe keinen Produktivcode, bevor ich das 
 
 ## Nutzer und Kontext
 
-- Genau zwei Nutzer: ich und meine Frau. Ein gemeinsamer Haushalt, alle Listen und Pläne sind geteilt.
+- Genau zwei Nutzer in einem Haushalt. Ein gemeinsamer Haushalt, alle Listen und Pläne sind geteilt.
 - Beide nutzen Android-Smartphones.
 - Keine öffentliche Veröffentlichung, kein Multi-Tenant-Design nötig (aber sauber genug, dass ein zweiter Haushalt nicht unmöglich wäre).
 - App-Sprache: nur Deutsch.

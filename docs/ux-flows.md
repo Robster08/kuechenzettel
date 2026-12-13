@@ -196,10 +196,10 @@ Später (V3): Oben zusätzlich „🔗 Aus Link“ und „📷 Aus Foto“ – b
 
 ```mermaid
 sequenceDiagram
-    actor R as Ich
-    actor F as Frau
-    participant A1 as App (ich)
-    participant A2 as App (Frau)
+    actor R as Person 1
+    actor F as Person 2
+    participant A1 as App (Person 1)
+    participant A2 as App (Person 2)
     participant S as Supabase
     R->>A1: Mit Google anmelden
     A1->>S: create_household() + Startdaten

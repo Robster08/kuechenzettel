@@ -1,7 +1,36 @@
-# Allgemein (Unterordner haben eigene .gitignore-Dateien)
+# Das Repo ist ÖFFENTLICH. Hier landen alle Dateien, die Geheimnisse enthalten können.
+# Regeln dazu: CLAUDE.md, Abschnitt „Öffentliches Repo“.
+
+# Umgebungsvariablen (nur *.example-Dateien werden eingecheckt)
 .env
-.env.local
+.env.*
+!.env.example
+!**/.env.example
+
+# Schlüssel, Zertifikate, Signatur-Keystores
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Zugangsdaten von Google/Firebase/Cloud-Diensten
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+credentials*.json
+client_secret*.json
+
+# Datenbank-Dumps (Backups enthalten echte Haushaltsdaten)
+*.dump
+*.sql.gz
+backup*/
+
+# Sonstiges
 *.log
 .DS_Store
 Thumbs.db
 .idea/
+.vscode/

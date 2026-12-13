@@ -3,9 +3,23 @@
 Private Android-App (2 Nutzer, ein Haushalt): Einkaufsliste, Vorrat, Rezepte. Konzept in `docs/` – bei fachlichen Fragen zuerst dort nachlesen, Abweichungen dort nachziehen.
 
 ## Zusammenarbeit
-- Antworten und Erklärungen auf **Deutsch**. Robin ist Python-Entwickler; React-Native-/Expo-Konzepte kurz erklären, wenn sie neu sind.
+- Antworten und Erklärungen auf **Deutsch**. Der Entwickler kennt Python gut; React-Native-/Expo-Konzepte kurz erklären, wenn sie neu sind.
 - In kleinen, testbaren Schritten arbeiten (Reihenfolge laut `docs/roadmap.md`). Nach jedem Schritt: was ist fertig, wie teste ich es auf dem Handy.
 - Wartbarkeit vor Eleganz: wenig Abhängigkeiten, wenig Infrastruktur, keine Abstraktion auf Vorrat.
+
+## Öffentliches Repo – keine Geheimnisse, keine persönlichen Daten
+Das GitHub-Repo ist **öffentlich**. Der Code darf einsehbar sein, aber Folgendes darf **nie** eingecheckt werden – auch nicht in Tests, Kommentaren, Doku, Seed-Daten oder Commit-Nachrichten:
+- **Schlüssel und Zugangsdaten:** Supabase `service_role`-Key, JWT-Secret, Datenbank-Passwort, Claude-API-Key, Google-OAuth-Client-Secret, Expo-/EAS-Tokens, GitHub-Tokens, Signatur-Keystores (`*.jks`, `*.keystore`), `google-services.json`, Service-Account-Dateien.
+  - Erlaubt sind nur öffentliche Werte: Supabase-Projekt-URL und anon-Key (durch RLS geschützt) – und auch die nur über Umgebungsvariablen (`.env.local`, EAS-Umgebungsvariablen), nicht im Code.
+- **Persönliche Daten:** echte Namen, E-Mail-Adressen, Telefonnummern, Adressen, Arbeitgeber, lokale Pfade mit Nutzernamen. In Doku und Tests neutral formulieren („Person 1“, „Person 2“, `a@test.local`).
+- **Echte Haushaltsdaten:** Datenbank-Dumps, Backups, Exporte, Screenshots mit echten Listen.
+
+Umsetzung:
+- Geheimnisse liegen lokal in `.env.local` / `backend/.env` (per `.gitignore` ausgeschlossen), in der Cloud in EAS-Umgebungsvariablen, GitHub-Actions-Secrets bzw. Google Secret Manager. Für jede neue Variable eine `.env.example` mit leerem Wert pflegen.
+- Neue Dateiarten mit Geheimnissen sofort in die `.gitignore` aufnehmen.
+- **Vor jedem Commit** `git diff --cached` auf Geheimnisse und persönliche Daten durchsehen. Die CI prüft zusätzlich die ganze Historie mit gitleaks (Job „Secret-Scan“).
+- Commits laufen unter der anonymen GitHub-Adresse (`…@users.noreply.github.com`, in der lokalen Git-Config gesetzt) – nie eine private E-Mail eintragen.
+- Ist doch etwas Geheimes gepusht worden: **Schlüssel sofort beim Anbieter widerrufen und neu erzeugen** (Löschen aus der Historie allein reicht nicht, das Repo kann bereits kopiert sein), danach Historie bereinigen.
 
 ## Sprache im Code
 - **Bezeichner englisch** (Tabellen, Spalten, Funktionen, Variablen, Dateinamen). Zuordnung zu den deutschen Fachbegriffen: `docs/datenmodell.md`, Abschnitt 6.
