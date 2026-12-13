@@ -17,9 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Offizielles Image statt gitleaks-action: scannt immer die komplette Historie,
+      # auch nach einem Force-Push (die Action scannt nur den Push-Bereich).
+      - name: gitleaks
+        run: >
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:latest
+          git /repo --no-banner --redact --verbose
 
   app:
     name: App (Lint, Format, Typecheck, Jest)

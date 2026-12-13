@@ -17,8 +17,8 @@ Das GitHub-Repo ist **öffentlich**. Der Code darf einsehbar sein, aber Folgende
 Umsetzung:
 - Geheimnisse liegen lokal in `.env.local` / `backend/.env` (per `.gitignore` ausgeschlossen), in der Cloud in EAS-Umgebungsvariablen, GitHub-Actions-Secrets bzw. Google Secret Manager. Für jede neue Variable eine `.env.example` mit leerem Wert pflegen.
 - Neue Dateiarten mit Geheimnissen sofort in die `.gitignore` aufnehmen.
-- **Vor jedem Commit** `git diff --cached` auf Geheimnisse und persönliche Daten durchsehen. Die CI prüft zusätzlich die ganze Historie mit gitleaks (Job „Secret-Scan“).
-- Commits laufen unter der anonymen GitHub-Adresse (`…@users.noreply.github.com`, in der lokalen Git-Config gesetzt) – nie eine private E-Mail eintragen.
+- **Vor jedem Commit** `git diff --cached` auf Geheimnisse und persönliche Daten durchsehen und `gitleaks git --redact .` ausführen (lokal per winget installiert). Die CI prüft zusätzlich die ganze Historie mit gitleaks (Job „Secret-Scan“).
+- Commits laufen unter dem GitHub-Namen und der anonymen GitHub-Adresse (`…@users.noreply.github.com`, in der lokalen Git-Config gesetzt) – nie Klarnamen oder private E-Mail eintragen.
 - Ist doch etwas Geheimes gepusht worden: **Schlüssel sofort beim Anbieter widerrufen und neu erzeugen** (Löschen aus der Historie allein reicht nicht, das Repo kann bereits kopiert sein), danach Historie bereinigen.
 
 ## Sprache im Code
