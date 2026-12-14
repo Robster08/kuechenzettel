@@ -6,19 +6,28 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { perItemId } from '@/domain/ids';
-import { decidePantryAdd, type PantryAddDecision } from '@/domain/pantry';
+import {
+  decidePantryAdd,
+  listEffectOfPantryStatus,
+  type ListEffect,
+  type PantryAddDecision,
+  type ShoppingSnapshot,
+} from '@/domain/pantry';
 import { parseQuickInput, type PantryStatus } from '@/domain/shopping';
 
 import { db, type Transaction } from './client';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
-import { item, pantryItem, storageLocation } from './schema';
+import { item, pantryItem, shoppingItem, storageLocation } from './schema';
 import { findOrCreateItem, knownItemNames, type Actor } from './shopping';
 
 // ---------------------------------------------------------------------------
 // Lesen
 // ---------------------------------------------------------------------------
 
-/** Alle Vorratseinträge des Haushalts mit Artikelname (nur Artikel, die im Vorrat geführt werden). */
+/**
+ * Alle Vorratseinträge des Haushalts mit Artikelname (nur Artikel, die im Vorrat geführt werden)
+ * und ob der Artikel gerade offen auf der Einkaufsliste steht.
+ */
 export function usePantryItems(householdId: string) {
   const { data } = useLiveQuery(
     db
@@ -29,9 +38,20 @@ export function usePantryItems(householdId: string) {
         status: pantryItem.status,
         bestBefore: pantryItem.bestBefore,
         locationId: pantryItem.locationId,
+        /** Id des offenen Listeneintrags, falls der Artikel gerade auf der Liste steht. */
+        onListId: shoppingItem.id,
       })
       .from(pantryItem)
       .innerJoin(item, eq(item.id, pantryItem.itemId))
+      .leftJoin(
+        shoppingItem,
+        and(
+          eq(shoppingItem.itemId, pantryItem.itemId),
+          eq(shoppingItem.householdId, pantryItem.householdId),
+          eq(shoppingItem.state, 'open'),
+          isNull(shoppingItem.deletedAt),
+        ),
+      )
       .where(
         and(
           eq(pantryItem.householdId, householdId),
@@ -62,13 +82,130 @@ export function useStorageLocations(householdId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Status ändern (C2)
+// Status ändern (C2) mit Wirkung auf die Liste (C3)
 // ---------------------------------------------------------------------------
 
-export function setPantryStatus(pantryItemId: string, status: PantryStatus): void {
-  db.transaction((tx) => {
-    updateWithOutbox(tx, pantryItem, pantryItemId, { status }, new Date().toISOString());
+/** Alles, was Rückgängig braucht, um eine Statusänderung samt Listen-Effekt zurückzunehmen. */
+export type PantryChange = {
+  pantryItemId: string;
+  previousStatus: PantryStatus;
+  shoppingItemId: string;
+  list: ListEffect;
+  itemName: string;
+};
+
+/**
+ * Setzt den Status eines Vorratseintrags – in einer Transaktion zusammen mit der Einkaufsliste:
+ * knapp/leer → auf die Liste, da → automatisch angelegten Eintrag entfernen.
+ */
+export function changePantryStatus(
+  actor: Actor,
+  pantryItemId: string,
+  status: PantryStatus,
+): PantryChange | null {
+  return db.transaction((tx): PantryChange | null => {
+    const [row] = tx
+      .select({ itemId: pantryItem.itemId, status: pantryItem.status, itemName: item.name })
+      .from(pantryItem)
+      .innerJoin(item, eq(item.id, pantryItem.itemId))
+      .where(eq(pantryItem.id, pantryItemId))
+      .all();
+    if (!row) return null;
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, pantryItem, pantryItemId, { status }, now);
+    const { shoppingItemId, list } = applyListEffect(tx, actor, row.itemId, status, now);
+    return {
+      pantryItemId,
+      previousStatus: row.status,
+      shoppingItemId,
+      list,
+      itemName: row.itemName,
+    };
   });
+}
+
+/** Nimmt eine Statusänderung zurück: Vorrat wie vorher, Listeneintrag wie vorher. */
+export function undoPantryChange(change: PantryChange): void {
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, pantryItem, change.pantryItemId, { status: change.previousStatus }, now);
+    undoListEffect(tx, change.shoppingItemId, change.list, now);
+  });
+}
+
+/** Liest den Listeneintrag des Artikels und wendet die Regel C3 an. */
+function applyListEffect(
+  tx: Transaction,
+  actor: Actor,
+  itemId: string,
+  status: PantryStatus,
+  now: string,
+): { shoppingItemId: string; list: ListEffect } {
+  const shoppingItemId = perItemId('shopping_item', actor.householdId, itemId);
+  const [itemRow] = tx
+    .select({ autoAddToList: item.autoAddToList, trackInPantry: item.trackInPantry })
+    .from(item)
+    .where(eq(item.id, itemId))
+    .all();
+  const [shopping] = tx
+    .select({
+      state: shoppingItem.state,
+      source: shoppingItem.source,
+      note: shoppingItem.note,
+      recipeId: shoppingItem.recipeId,
+      addedBy: shoppingItem.addedBy,
+      doneAt: shoppingItem.doneAt,
+      doneBy: shoppingItem.doneBy,
+      deletedAt: shoppingItem.deletedAt,
+    })
+    .from(shoppingItem)
+    .where(eq(shoppingItem.id, shoppingItemId))
+    .all();
+  if (!itemRow) return { shoppingItemId, list: { kind: 'none' } };
+
+  const list = listEffectOfPantryStatus(status, itemRow, shopping ?? null);
+  const opened = {
+    state: 'open' as const,
+    source: 'pantry' as const,
+    note: null,
+    recipeId: null,
+    addedBy: actor.userId,
+    doneAt: null,
+    doneBy: null,
+    deletedAt: null,
+  };
+  if (list.kind === 'add' && list.previous === null) {
+    insertWithOutbox(
+      tx,
+      shoppingItem,
+      [
+        {
+          id: shoppingItemId,
+          householdId: actor.householdId,
+          itemId,
+          ...opened,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      now,
+    );
+  } else if (list.kind === 'add') {
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, opened, now);
+  } else if (list.kind === 'remove') {
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, { state: 'removed' }, now);
+  }
+  return { shoppingItemId, list };
+}
+
+function undoListEffect(tx: Transaction, shoppingItemId: string, list: ListEffect, now: string) {
+  if (list.kind === 'add') {
+    // Nie hart löschen: ein neu angelegter Listeneintrag wird „entfernt“, sonst alter Stand.
+    const previous: Partial<ShoppingSnapshot> = list.previous ?? { state: 'removed' };
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, previous, now);
+  } else if (list.kind === 'remove') {
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, { state: 'open' }, now);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +217,8 @@ export type PantryAddResult = {
   pantryItemId: string;
   itemName: string;
   createdItem: boolean;
+  /** Wurde ein automatisch angelegter Listeneintrag entfernt (Artikel ist ja wieder da)? */
+  removedFromList: boolean;
 };
 
 /** Setzt einen bekannten Artikel auf „da“ (Tipp auf einen Vorschlag). */
@@ -159,5 +298,15 @@ function addInTx(
     updateWithOutbox(tx, pantryItem, id, { status: 'available' }, now);
   }
 
-  return { kind: decision.kind, pantryItemId: id, itemName: itemRow?.name ?? '', createdItem };
+  const { list } =
+    decision.kind === 'alreadyAvailable'
+      ? { list: { kind: 'none' } as ListEffect }
+      : applyListEffect(tx, actor, itemId, 'available', now);
+  return {
+    kind: decision.kind,
+    pantryItemId: id,
+    itemName: itemRow?.name ?? '',
+    createdItem,
+    removedFromList: list.kind === 'remove',
+  };
 }

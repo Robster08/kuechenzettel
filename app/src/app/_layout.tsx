@@ -1,6 +1,7 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider, useTheme } from 'react-native-paper';
 
 import { DatabaseGate } from '@/db/DatabaseGate';
@@ -22,21 +23,26 @@ export default function RootLayout() {
   const theme = scheme === 'dark' ? MD3DarkTheme : MD3LightTheme;
 
   return (
-    <PaperProvider theme={theme}>
-      <StatusBar style="auto" />
-      <DatabaseGate>
-        <AuthProvider>
-          <HouseholdProvider>
-            <SyncProvider>
-              <SplashScreenController />
-              <RootNavigator />
-            </SyncProvider>
-          </HouseholdProvider>
-        </AuthProvider>
-      </DatabaseGate>
-    </PaperProvider>
+    // Wurzel für Gesten (Wischen im Vorrat); muss außen um alles liegen.
+    <GestureHandlerRootView style={styles.root}>
+      <PaperProvider theme={theme}>
+        <StatusBar style="auto" />
+        <DatabaseGate>
+          <AuthProvider>
+            <HouseholdProvider>
+              <SyncProvider>
+                <SplashScreenController />
+                <RootNavigator />
+              </SyncProvider>
+            </HouseholdProvider>
+          </AuthProvider>
+        </DatabaseGate>
+      </PaperProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
 
 /** Startbildschirm erst ausblenden, wenn Sitzung und – falls angemeldet – Haushalt bekannt sind. */
 function SplashScreenController() {

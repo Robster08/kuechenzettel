@@ -78,6 +78,12 @@ export const de = {
     bestBefore: (date: string) => `MHD ${date}`,
     statusHint: 'Antippen schaltet weiter: da, knapp, leer',
     statusLabel: (status: string) => `Status: ${status}`,
+    putOnList: (name: string) => `„${name}“ steht jetzt auf der Einkaufsliste.`,
+    takenOffList: (name: string) => `„${name}“ ist wieder da – von der Liste genommen.`,
+    onList: 'Steht auf der Einkaufsliste',
+    swipeEmpty: 'leer',
+    swipeHint: 'Nach links wischen setzt auf leer',
+    undo: 'Rückgängig',
   },
   auth: {
     subtitle: 'Eure gemeinsame Einkaufsliste',

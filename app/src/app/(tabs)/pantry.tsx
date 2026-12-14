@@ -4,21 +4,26 @@ import { Divider, List, Snackbar, Surface, Text, TextInput, useTheme } from 'rea
 
 import { normalizeItemName } from '@/domain/names';
 import { formatBestBefore, groupByLocation, nextPantryStatus } from '@/domain/pantry';
-import { parseQuickInput, searchItems } from '@/domain/shopping';
+import { parseQuickInput, searchItems, type PantryStatus } from '@/domain/shopping';
 import {
   addItemToPantry,
   addTextToPantry,
-  setPantryStatus,
+  changePantryStatus,
+  undoPantryChange,
   usePantryItems,
   useStorageLocations,
   type PantryAddResult,
+  type PantryChange,
 } from '@/db/pantry';
 import { useSearchableItems, type Actor } from '@/db/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
-import { PantryStatusChip } from '@/ui/PantryStatusChip';
+import { PantryRow } from '@/ui/PantryRow';
 import { useSync } from '@/sync/SyncProvider';
+
+/** Hinweis unten; nach einer Änderung an der Liste mit „Rückgängig“. */
+type Notice = { text: string; change?: PantryChange };
 
 /**
  * Vorrat: was zuhause ist, nach Lagerort gruppiert, mit Status-Chip und MHD.
@@ -38,7 +43,7 @@ export default function PantryScreen() {
   const [today] = useState(() => new Date());
 
   const [text, setText] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const { syncNow } = useSync();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -47,7 +52,7 @@ export default function PantryScreen() {
     try {
       await syncNow();
     } catch {
-      setNotice(de.shopping.syncFailed);
+      setNotice({ text: de.shopping.syncFailed });
     } finally {
       setRefreshing(false);
     }
@@ -68,15 +73,32 @@ export default function PantryScreen() {
     setText('');
     if (!result) return;
     const name = result.itemName;
-    setNotice(
-      result.createdItem
-        ? de.pantry.createdItem(name)
-        : result.kind === 'alreadyAvailable'
-          ? de.pantry.alreadyAvailable(name)
+    const text = result.createdItem
+      ? de.pantry.createdItem(name)
+      : result.kind === 'alreadyAvailable'
+        ? de.pantry.alreadyAvailable(name)
+        : result.removedFromList
+          ? de.pantry.takenOffList(name)
           : result.kind === 'restock'
             ? de.pantry.restocked(name)
-            : de.pantry.added(name),
-    );
+            : de.pantry.added(name);
+    setNotice({ text });
+  }
+
+  /** Status setzen; landet der Artikel dabei auf der Liste oder fliegt runter, mit Rückgängig. */
+  function onChangeStatus(pantryItemId: string, status: PantryStatus) {
+    const change = changePantryStatus(actor, pantryItemId, status);
+    if (!change || change.list.kind === 'none') {
+      setNotice(null);
+      return;
+    }
+    setNotice({
+      text:
+        change.list.kind === 'add'
+          ? de.pantry.putOnList(change.itemName)
+          : de.pantry.takenOffList(change.itemName),
+      change,
+    });
   }
 
   /** Enter übergibt den Text des Ereignisses (siehe Einkaufsliste: React-Zustand hinkt evtl. nach). */
@@ -145,29 +167,39 @@ export default function PantryScreen() {
           </List.Subheader>
         )}
         renderItem={({ item: entry }) => (
-          <List.Item
-            title={entry.itemName}
+          <PantryRow
+            name={entry.itemName}
             description={
               entry.bestBefore
                 ? de.pantry.bestBefore(formatBestBefore(entry.bestBefore, today))
                 : undefined
             }
-            right={() => (
-              <View style={styles.right}>
-                <PantryStatusChip
-                  status={entry.status}
-                  onPress={() => setPantryStatus(entry.id, nextPantryStatus(entry.status))}
-                />
-              </View>
-            )}
+            status={entry.status}
+            onList={entry.onListId !== null}
+            onTapStatus={() => onChangeStatus(entry.id, nextPantryStatus(entry.status))}
+            onSwipeEmpty={() => onChangeStatus(entry.id, 'empty')}
           />
         )}
         ItemSeparatorComponent={Divider}
         stickySectionHeadersEnabled
       />
 
-      <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={4000}>
-        {notice}
+      <Snackbar
+        visible={notice !== null}
+        onDismiss={() => setNotice(null)}
+        duration={5000}
+        action={
+          notice?.change
+            ? {
+                label: de.pantry.undo,
+                onPress: () => {
+                  if (notice.change) undoPantryChange(notice.change);
+                },
+              }
+            : undefined
+        }
+      >
+        {notice?.text}
       </Snackbar>
     </KeyboardAvoidingView>
   );
@@ -177,7 +209,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
   suggestions: { borderRadius: 12, overflow: 'hidden' },
-  right: { justifyContent: 'center' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
 });

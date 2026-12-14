@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { decidePantryAdd, formatBestBefore, groupByLocation, nextPantryStatus } from '../pantry';
+import {
+  decidePantryAdd,
+  formatBestBefore,
+  groupByLocation,
+  listEffectOfPantryStatus,
+  nextPantryStatus,
+  type ShoppingSnapshot,
+} from '../pantry';
 
 describe('nextPantryStatus', () => {
   it('schaltet da → knapp → leer → da', () => {
@@ -94,6 +101,79 @@ describe('decidePantryAdd', () => {
   it('tut nichts, wenn der Artikel schon da ist', () => {
     expect(decidePantryAdd({ status: 'available', deletedAt: null })).toEqual({
       kind: 'alreadyAvailable',
+    });
+  });
+});
+
+describe('listEffectOfPantryStatus', () => {
+  const tracked = { autoAddToList: true, trackInPantry: true };
+  const snapshot = (over: Partial<ShoppingSnapshot>): ShoppingSnapshot => ({
+    state: 'open',
+    source: 'manual',
+    note: null,
+    recipeId: null,
+    addedBy: 'u1',
+    doneAt: null,
+    doneBy: null,
+    deletedAt: null,
+    ...over,
+  });
+
+  it('setzt knappe und leere Artikel auf die Liste, wenn noch kein Eintrag existiert', () => {
+    expect(listEffectOfPantryStatus('low', tracked, null)).toEqual({ kind: 'add', previous: null });
+    expect(listEffectOfPantryStatus('empty', tracked, null)).toEqual({
+      kind: 'add',
+      previous: null,
+    });
+  });
+
+  it('öffnet einen erledigten oder entfernten Eintrag wieder und merkt sich den alten Stand', () => {
+    const done = snapshot({ state: 'done', doneAt: '2026-12-01T10:00:00Z', doneBy: 'u2' });
+    expect(listEffectOfPantryStatus('empty', tracked, done)).toEqual({
+      kind: 'add',
+      previous: done,
+    });
+    const removed = snapshot({ state: 'removed', source: 'pantry' });
+    expect(listEffectOfPantryStatus('low', tracked, removed)).toEqual({
+      kind: 'add',
+      previous: removed,
+    });
+  });
+
+  it('legt nichts doppelt an, wenn der Artikel schon offen auf der Liste steht', () => {
+    expect(listEffectOfPantryStatus('low', tracked, snapshot({}))).toEqual({ kind: 'none' });
+    expect(listEffectOfPantryStatus('empty', tracked, snapshot({ source: 'pantry' }))).toEqual({
+      kind: 'none',
+    });
+  });
+
+  it('respektiert „nie automatisch auf die Liste“', () => {
+    expect(
+      listEffectOfPantryStatus('empty', { autoAddToList: false, trackInPantry: true }, null),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('entfernt beim Wechsel auf da nur automatisch angelegte, offene Einträge', () => {
+    expect(listEffectOfPantryStatus('available', tracked, snapshot({ source: 'pantry' }))).toEqual({
+      kind: 'remove',
+    });
+    expect(listEffectOfPantryStatus('available', tracked, snapshot({ source: 'manual' }))).toEqual({
+      kind: 'none',
+    });
+    expect(listEffectOfPantryStatus('available', tracked, snapshot({ source: 'recipe' }))).toEqual({
+      kind: 'none',
+    });
+    expect(
+      listEffectOfPantryStatus('available', tracked, snapshot({ source: 'pantry', state: 'done' })),
+    ).toEqual({ kind: 'none' });
+    expect(listEffectOfPantryStatus('available', tracked, null)).toEqual({ kind: 'none' });
+  });
+
+  it('behandelt einen gelöschten Listeneintrag wie keinen', () => {
+    const deleted = snapshot({ deletedAt: '2026-12-01T00:00:00Z' });
+    expect(listEffectOfPantryStatus('low', tracked, deleted)).toEqual({
+      kind: 'add',
+      previous: deleted,
     });
   });
 });

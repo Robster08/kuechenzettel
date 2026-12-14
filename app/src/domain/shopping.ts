@@ -6,6 +6,7 @@ import { normalizeItemName } from './names';
 
 export type PantryStatus = 'available' | 'low' | 'empty';
 export type ShoppingState = 'open' | 'done' | 'removed';
+export type ShoppingSource = 'manual' | 'pantry' | 'recipe' | 'plan';
 
 // ---------------------------------------------------------------------------
 // Eingabe zerlegen: „Milch 2 l“ → Artikel „Milch“, Spezifikation „2 l“

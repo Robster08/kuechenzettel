@@ -1,7 +1,14 @@
 /**
  * Geschäftsregeln für den Vorrat (Epic C) als reine Funktionen – ohne Datenbank, mit Jest testbar.
  */
-import { groupEntries, type GroupInfo, type ListSection, type PantryStatus } from './shopping';
+import {
+  groupEntries,
+  type GroupInfo,
+  type ListSection,
+  type PantryStatus,
+  type ShoppingSource,
+  type ShoppingState,
+} from './shopping';
 
 // ---------------------------------------------------------------------------
 // Status (C2)
@@ -69,4 +76,50 @@ export function decidePantryAdd(
   if (existing.deletedAt) return { kind: 'revive' };
   if (existing.status === 'available') return { kind: 'alreadyAvailable' };
   return { kind: 'restock', previousStatus: existing.status };
+}
+
+// ---------------------------------------------------------------------------
+// Vorrat → Liste (C3)
+// ---------------------------------------------------------------------------
+
+/** Die Felder eines Listeneintrags, die der Vorrat ändern kann – zum exakten Zurücksetzen. */
+export type ShoppingSnapshot = {
+  state: ShoppingState;
+  source: ShoppingSource;
+  note: string | null;
+  recipeId: string | null;
+  addedBy: string | null;
+  doneAt: string | null;
+  doneBy: string | null;
+  deletedAt: string | null;
+};
+
+/** Was eine Statusänderung im Vorrat mit der Einkaufsliste macht. */
+export type ListEffect =
+  | { kind: 'none' }
+  /** Auf die Liste setzen (Quelle „Vorrat“): neu anlegen (`previous` null) oder wieder öffnen. */
+  | { kind: 'add'; previous: ShoppingSnapshot | null }
+  /** Den automatisch angelegten, noch offenen Eintrag wieder entfernen. */
+  | { kind: 'remove' };
+
+function isOpen(shopping: ShoppingSnapshot | null): shopping is ShoppingSnapshot {
+  return shopping !== null && shopping.deletedAt === null && shopping.state === 'open';
+}
+
+/**
+ * C3: Knapp oder leer → auf die Liste, sofern der Artikel automatisch nachgekauft wird und noch
+ * nicht offen draufsteht. Wieder da → einen vom Vorrat angelegten, offenen Eintrag entfernen;
+ * von Hand oder aus Rezepten angelegte Einträge bleiben.
+ */
+export function listEffectOfPantryStatus(
+  newStatus: PantryStatus,
+  item: { autoAddToList: boolean; trackInPantry: boolean },
+  shopping: ShoppingSnapshot | null,
+): ListEffect {
+  if (!item.trackInPantry) return { kind: 'none' };
+  if (newStatus === 'available') {
+    return isOpen(shopping) && shopping.source === 'pantry' ? { kind: 'remove' } : { kind: 'none' };
+  }
+  if (!item.autoAddToList || isOpen(shopping)) return { kind: 'none' };
+  return { kind: 'add', previous: shopping };
 }
