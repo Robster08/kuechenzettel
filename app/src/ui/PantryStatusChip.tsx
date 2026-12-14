@@ -18,6 +18,11 @@ const COLORS: Record<'light' | 'dark', Record<PantryStatus, { bg: string; fg: st
   },
 };
 
+/** Farben eines Status für das aktuelle Theme (auch für den „da“-Hinweis in der Liste). */
+export function pantryStatusColors(status: PantryStatus, dark: boolean) {
+  return COLORS[dark ? 'dark' : 'light'][status];
+}
+
 /** Status als Farbchip; ein Tipp schaltet weiter (da → knapp → leer → da). */
 export function PantryStatusChip({
   status,
@@ -27,7 +32,7 @@ export function PantryStatusChip({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const colors = COLORS[theme.dark ? 'dark' : 'light'][status];
+  const colors = pantryStatusColors(status, theme.dark);
   return (
     <Chip
       compact

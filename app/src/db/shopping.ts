@@ -39,9 +39,20 @@ export function useOpenShoppingItems(householdId: string) {
         categoryId: item.categoryId,
         addedBy: shoppingItem.addedBy,
         source: shoppingItem.source,
+        // Vorratsstatus für den Hinweis „da“ (C1); null = nicht im Vorrat oder nicht verfolgt.
+        pantryStatus: pantryItem.status,
       })
       .from(shoppingItem)
       .innerJoin(item, eq(item.id, shoppingItem.itemId))
+      .leftJoin(
+        pantryItem,
+        and(
+          eq(pantryItem.itemId, shoppingItem.itemId),
+          eq(pantryItem.householdId, shoppingItem.householdId),
+          isNull(pantryItem.deletedAt),
+          eq(item.trackInPantry, true),
+        ),
+      )
       .where(
         and(
           eq(shoppingItem.householdId, householdId),

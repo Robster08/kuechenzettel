@@ -54,6 +54,7 @@ import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
 import { rememberUnit, rememberedUnit, useShowAddedBy } from '@/lib/preferences';
+import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { QuantityDialog } from '@/ui/QuantityDialog';
 import { useSync } from '@/sync/SyncProvider';
 
@@ -378,6 +379,9 @@ export default function ShoppingListScreen() {
               : entry.source === 'recipe'
                 ? 'book-open-variant'
                 : null;
+          // Hinweis „da“: steht auf der Liste, ist laut Vorrat aber schon zuhause (C1).
+          const inPantry = entry.pantryStatus === 'available';
+          const inPantryColors = pantryStatusColors('available', theme.dark);
           return (
             <List.Item
               title={entry.itemName}
@@ -390,8 +394,20 @@ export default function ShoppingListScreen() {
               accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}`}
               left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
               right={() =>
-                sourceIcon || dotColor ? (
+                sourceIcon || dotColor || inPantry ? (
                   <View style={styles.marks}>
+                    {inPantry ? (
+                      <Text
+                        variant="labelMedium"
+                        accessibilityLabel={de.shopping.inPantryLabel}
+                        style={[
+                          styles.inPantry,
+                          { backgroundColor: inPantryColors.bg, color: inPantryColors.fg },
+                        ]}
+                      >
+                        {de.shopping.inPantry}
+                      </Text>
+                    ) : null}
                     {sourceIcon ? (
                       <View
                         accessible
@@ -480,6 +496,13 @@ const styles = StyleSheet.create({
   modeBar: { gap: 4 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  inPantry: {
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+    fontWeight: '600',
+  },
   bigRow: { paddingVertical: 14 },
   bigTitle: { fontSize: 22 },
   bigDescription: { fontSize: 16 },

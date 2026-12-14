@@ -32,6 +32,8 @@ export const de = {
     shoppingModeActive: 'Einkaufsmodus – Display bleibt an',
     showInput: 'Artikel hinzufügen',
     fromPantry: 'aus dem Vorrat',
+    inPantry: 'da',
+    inPantryLabel: 'Laut Vorrat schon da',
     fromRecipe: 'aus einem Rezept',
     addedByMe: 'von dir hinzugefügt',
     addedByOther: 'von der anderen Person hinzugefügt',
