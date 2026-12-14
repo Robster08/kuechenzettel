@@ -20,7 +20,7 @@
 | E12 | Wer hat’s hinzugefügt | **Farbpunkt, abschaltbar** | B9 präzisiert |
 | E13 | Einkaufsmodus | **In M1** | Neue Story B10, M1 Schritt 7 |
 | E14 | Mahlzeiten im Plan | **Mittag- und Abendessen**, kein Frühstück | P1 angepasst |
-| E15 | Infrastruktur | Supabase und Cloud Run in **Frankfurt**, privates GitHub-Repo **`kuechenzettel`**, nächtliches **Backup** als verschlüsseltes Artefakt, **KI-Limit 5 €/Monat**, **Sentry ab M4** | Roadmap und Architektur angepasst |
+| E15 | Infrastruktur | Supabase und Cloud Run in **Frankfurt**, GitHub-Repo **`kuechenzettel`** (inzwischen öffentlich, siehe `CLAUDE.md`), nächtliches **Backup** als verschlüsseltes Artefakt, **KI-Limit 5 €/Monat**, **Sentry ab M4** | Roadmap und Architektur angepasst |
 
 ## B. Weiterhin gültige Annahmen
 

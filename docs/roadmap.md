@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Phase 1 (Konzept). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. Als Nächstes M2. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -21,16 +21,16 @@ gantt
     V4 Komfort            :v4, after v3, 6
 ```
 
-| Meilenstein | Inhalt | Aufwand | Ergebnis |
-|---|---|---|---|
-| **M0 Setup** | Docker Desktop installieren, Konten anlegen (Supabase, Expo), Monorepo, Expo-Dev-Build auf beiden Handys, Supabase lokal + Cloud, Migrationen, RLS-Grundgerüst, Lint/Tests/CI, README, CLAUDE.md | 4 Abende | Leere App mit Login läuft auf beiden Geräten |
-| **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar |
-| **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander |
-| **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig |
-| **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** |
-| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung |
-| **V3 KI** | Cloud-Run-Backend, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen |
-| **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau |
+| Meilenstein | Inhalt | Aufwand | Ergebnis | Stand |
+|---|---|---|---|---|
+| **M0 Setup** | Docker Desktop installieren, Konten anlegen (Supabase, Expo), Monorepo, Expo-Dev-Build auf beiden Handys, Supabase lokal + Cloud, Migrationen, RLS-Grundgerüst, Lint/Tests/CI, README, CLAUDE.md | 4 Abende | Leere App mit Login läuft auf beiden Geräten | ✅ erledigt |
+| **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar | ✅ erledigt (kleine Reste, siehe Details) |
+| **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | offen |
+| **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | offen |
+| **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
+| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | später |
+| **V3 KI** | Cloud-Run-Backend, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
+| **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | später |
 
 **Summe MVP (M0–M4): ca. 21 Abende** – bei zwei Abenden pro Woche gut zwei Monate.
 **Summe bis V4: ca. 39 Abende.**
@@ -42,7 +42,7 @@ gantt
 - FastAPI-Grundgerüst schon anlegen (Healthcheck, Dockerfile, Tests), aber noch nicht deployen.
 - **Docker Desktop ist noch nicht installiert** – erster Schritt von M0, mit Schritt-für-Schritt-Anleitung im README: Docker Desktop für Windows mit WSL-2-Backend installieren (Admin-Rechte und ein Neustart nötig), danach `docker run hello-world` als Test. Entwickelt wird auf dem privaten Rechner, Docker Desktop ist dort kostenlos.
 - **Testen auf Handy und Emulator:** Android Studio installieren (nur für den Emulator und die Android-SDK-Werkzeuge), ein Emulator-Gerät anlegen; dazu USB-/WLAN-Debugging auf dem eigenen Handy einrichten. Beides beschreibt das README.
-- Privates GitHub-Repo `kuechenzettel`; Supabase-Projekt in Frankfurt (`eu-central-1`).
+- Öffentliches GitHub-Repo `kuechenzettel` (daher keine Geheimnisse und keine persönlichen Daten im Repo, siehe `CLAUDE.md`); Supabase-Projekt in Frankfurt (`eu-central-1`).
 - Supabase CLI lokal (startet Postgres, Auth, Realtime und Storage als Docker-Container), erste Migration mit `household`/`household_member`/RLS.
 - GitHub Actions: Lint + Typecheck + Jest, Ruff + pytest, Migrationen gegen lokale Supabase.
 - ⚠ Erster EAS-Build und Installation auf dem Handy dauert erfahrungsgemäß länger als gedacht.
@@ -80,13 +80,13 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 - Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.
 - 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
 - Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). EAS-Projekt eingerichtet, erster Produktions-Build (APK, Kanal `production`) auf beiden Handys installiert; Google-Anmeldung und Sync zwischen beiden Geräten bestätigt (Anleitung im README, Abschnitt Deployment). Damit beginnt der Parallelbetrieb.
-- Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“.
+- Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“. Offen: Wiederherstellen einmal ausprobieren (Artefakt entschlüsseln).
 - Sentry (Free Tier) für Absturzberichte einbinden.
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.
 - ⚠ Vorrat per Foto ist fachlich die unsicherste Funktion (verdeckte Artikel, Packungen ohne Aufschrift) – bewusst als letzter Schritt in V3, mit Erwartung „Hilfe beim Erfassen“, nicht „Inventur“.
-- Google-Cloud- und Anthropic-Konto anlegen; Cloud Run in `europe-west3` (Frankfurt); Ausgabenlimit 5 €/Monat in der Claude Console.
+- Google-Cloud-Konto besteht bereits (Projekt `kuechenzettel` aus der Google-Anmeldung, M4); Anthropic-Konto anlegen; Cloud Run in `europe-west3` (Frankfurt); Ausgabenlimit 5 €/Monat in der Claude Console.
 - Reihenfolge-Vorschlag: Profil → Vorschläge → Link-Import → Foto-Import → Vorrat per Foto.
 
 ### V4 – Komfort
