@@ -76,7 +76,8 @@ export const de = {
     added: (name: string) => `„${name}“ ist jetzt im Vorrat.`,
     restocked: (name: string) => `„${name}“ ist wieder da.`,
     alreadyAvailable: (name: string) => `„${name}“ ist schon da.`,
-    createdItem: (name: string) => `„${name}“ neu angelegt (ohne Lagerort).`,
+    createdItem: (name: string, location: string | null) =>
+      `„${name}“ neu angelegt (${location ?? 'ohne Lagerort'}).`,
     bestBefore: (date: string) => `MHD ${date}`,
     statusHint: 'Antippen schaltet weiter: da, knapp, leer',
     statusLabel: (status: string) => `Status: ${status}`,

@@ -269,6 +269,8 @@ export type PantryAddResult = {
   kind: PantryAddDecision['kind'];
   pantryItemId: string;
   itemName: string;
+  /** Standard-Lagerort des Artikels (null = ohne) – für den Hinweis nach dem Neuanlegen. */
+  locationName: string | null;
   createdItem: boolean;
   /** Wurde ein automatisch angelegter Listeneintrag entfernt (Artikel ist ja wieder da)? */
   removedFromList: boolean;
@@ -305,8 +307,13 @@ function addInTx(
       name: item.name,
       defaultLocationId: item.defaultLocationId,
       trackInPantry: item.trackInPantry,
+      locationName: storageLocation.name,
     })
     .from(item)
+    .leftJoin(
+      storageLocation,
+      and(eq(storageLocation.id, item.defaultLocationId), isNull(storageLocation.deletedAt)),
+    )
     .where(eq(item.id, itemId))
     .all();
   const [existing] = tx
@@ -359,6 +366,7 @@ function addInTx(
     kind: decision.kind,
     pantryItemId: id,
     itemName: itemRow?.name ?? '',
+    locationName: itemRow?.locationName ?? null,
     createdItem,
     removedFromList: list.kind === 'remove',
   };

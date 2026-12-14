@@ -5,7 +5,8 @@
 import { and, asc, count, desc, eq, gte, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
-import { newId, perItemId } from '@/domain/ids';
+import { guessCategory, CATEGORY_KEYWORDS } from '@/domain/categoryGuess';
+import { newId, perItemId, seedId } from '@/domain/ids';
 import { displayItemName, normalizeItemName } from '@/domain/names';
 import {
   decideAdd,
@@ -134,6 +135,8 @@ export type AddResult = {
   shoppingItemId: string;
   itemId: string;
   itemName: string;
+  /** Kategorie des Artikels (null = „Sonstiges“) – für den Hinweis nach dem Neuanlegen. */
+  categoryName: string | null;
   createdItem: boolean;
   /** Nur bei „steht schon drauf“: wurde die Spezifikation ergänzt? */
   noteChanged: boolean;
@@ -146,7 +149,7 @@ export function addItemToList(actor: Actor, itemId: string, note: string | null)
 
 /**
  * Schnell-Eingabe + Enter: „Milch 2 l“ → Artikel „Milch“ mit Spezifikation „2 l“.
- * Unbekannte Artikel werden neu angelegt (ohne Kategorie → „Sonstiges“).
+ * Unbekannte Artikel werden neu angelegt (Kategorie geraten, sonst „Sonstiges“).
  * `note` ersetzt die Spezifikation aus dem Text (z. B. aus dem Mengen-Dialog).
  */
 export function addTextToList(actor: Actor, text: string, note?: string | null): AddResult | null {
@@ -171,8 +174,9 @@ export function knownItemNames(tx: Transaction, householdId: string): string[] {
 }
 
 /**
- * Sucht den Artikel mit diesem Namen im Haushalt oder legt ihn neu an
- * (ohne Kategorie → „Sonstiges“, ohne Lagerort, im Vorrat geführt).
+ * Sucht den Artikel mit diesem Namen im Haushalt oder legt ihn neu an. Kategorie und
+ * Standard-Lagerort werden geraten (domain `guessCategory`); ohne Treffer „Sonstiges“
+ * und ohne Lagerort. Neue Artikel werden im Vorrat geführt.
  */
 export function findOrCreateItem(
   tx: Transaction,
@@ -193,6 +197,19 @@ export function findOrCreateItem(
     .all();
   if (existing) return { itemId: existing.id, created: false };
 
+  const guess = guessCategory(
+    name,
+    tx
+      .select({
+        nameNormalized: item.nameNormalized,
+        categoryId: item.categoryId,
+        defaultLocationId: item.defaultLocationId,
+      })
+      .from(item)
+      .where(and(eq(item.householdId, householdId), isNull(item.deletedAt)))
+      .all(),
+    keywordCategoryIds(tx, householdId),
+  );
   const now = new Date().toISOString();
   const itemId = newId();
   insertWithOutbox(
@@ -204,8 +221,8 @@ export function findOrCreateItem(
         householdId,
         name: displayItemName(name),
         nameNormalized,
-        categoryId: null,
-        defaultLocationId: null,
+        categoryId: guess.categoryId,
+        defaultLocationId: guess.locationId,
         trackInPantry: true,
         autoAddToList: true,
         createdAt: now,
@@ -217,6 +234,27 @@ export function findOrCreateItem(
   return { itemId, created: true };
 }
 
+/**
+ * Ordnet die Schlüssel der Stichwortliste den Kategorien des Haushalts zu. Die Kategorien aus
+ * den Startdaten haben deterministische IDs (`seedId`); gelöschte fallen weg (→ null).
+ */
+function keywordCategoryIds(tx: Transaction, householdId: string): Record<string, string | null> {
+  const active = new Set(
+    tx
+      .select({ id: category.id })
+      .from(category)
+      .where(and(eq(category.householdId, householdId), isNull(category.deletedAt)))
+      .all()
+      .map((c) => c.id),
+  );
+  return Object.fromEntries(
+    Object.keys(CATEGORY_KEYWORDS).map((key) => {
+      const id = seedId('category', householdId, key);
+      return [key, active.has(id) ? id : null];
+    }),
+  );
+}
+
 function addInTx(
   tx: Transaction,
   actor: Actor,
@@ -226,7 +264,12 @@ function addInTx(
 ): AddResult {
   const now = new Date().toISOString();
   const id = perItemId('shopping_item', actor.householdId, itemId);
-  const [itemRow] = tx.select({ name: item.name }).from(item).where(eq(item.id, itemId)).all();
+  const [itemRow] = tx
+    .select({ name: item.name, categoryName: category.name })
+    .from(item)
+    .leftJoin(category, and(eq(category.id, item.categoryId), isNull(category.deletedAt)))
+    .where(eq(item.id, itemId))
+    .all();
   const [existing] = tx
     .select({ state: shoppingItem.state, note: shoppingItem.note })
     .from(shoppingItem)
@@ -263,6 +306,7 @@ function addInTx(
     shoppingItemId: id,
     itemId,
     itemName: itemRow?.name ?? '',
+    categoryName: itemRow?.categoryName ?? null,
     createdItem,
     noteChanged: decision.kind === 'alreadyOpen' && decision.noteChanged,
   };

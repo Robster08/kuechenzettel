@@ -161,7 +161,7 @@ export default function ShoppingListScreen() {
           ? de.shopping.noteAdded(result.itemName)
           : de.shopping.alreadyOpen(result.itemName)
         : result.createdItem
-          ? de.shopping.createdItem(result.itemName, de.shopping.other)
+          ? de.shopping.createdItem(result.itemName, result.categoryName ?? de.shopping.other)
           : de.shopping.added(result.itemName);
     // „Menge“ nur anbieten, wenn sie nicht gerade schon gewählt wurde.
     setNotice(quantityChosen ? { text } : { text, quantityFor: result.shoppingItemId });

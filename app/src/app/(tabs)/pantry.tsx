@@ -131,7 +131,7 @@ export default function PantryScreen() {
     if (!result) return;
     const name = result.itemName;
     const text = result.createdItem
-      ? de.pantry.createdItem(name)
+      ? de.pantry.createdItem(name, result.locationName)
       : result.kind === 'alreadyAvailable'
         ? de.pantry.alreadyAvailable(name)
         : result.removedFromList
