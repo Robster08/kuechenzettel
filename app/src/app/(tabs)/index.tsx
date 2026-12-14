@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   RefreshControl,
@@ -8,8 +10,10 @@ import {
   View,
 } from 'react-native';
 import {
+  Button,
   Chip,
   Divider,
+  IconButton,
   List,
   Snackbar,
   Surface,
@@ -43,9 +47,13 @@ import {
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { useMemberColors } from '@/lib/members';
+import { useShowAddedBy } from '@/lib/preferences';
 import { useSync } from '@/sync/SyncProvider';
 
 type Notice = { text: string; undo?: CheckOffUndo };
+
+const KEEP_AWAKE_TAG = 'shopping-mode';
 
 /**
  * Einkaufsliste: oben die Schnell-Eingabe mit Vorschlägen, darunter die offenen Einträge
@@ -70,6 +78,31 @@ export default function ShoppingListScreen() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const { syncNow } = useSync();
   const [refreshing, setRefreshing] = useState(false);
+
+  // Einkaufsmodus (B10): Display bleibt an, größere Zeilen, Eingabe eingeklappt.
+  const [shoppingMode, setShoppingMode] = useState(false);
+  const [inputOpen, setInputOpen] = useState(false);
+  const showInput = !shoppingMode || inputOpen;
+  // Der Modus endet, sobald die Liste verlassen wird (anderer Tab, Einstellungen).
+  useFocusEffect(useCallback(() => () => setShoppingMode(false), []));
+  useEffect(() => {
+    if (!shoppingMode) return;
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    return () => void deactivateKeepAwake(KEEP_AWAKE_TAG);
+  }, [shoppingMode]);
+
+  function toggleShoppingMode() {
+    setShoppingMode((on) => !on);
+    setInputOpen(false);
+    setText('');
+  }
+
+  // Farbpunkt „wer hat’s hinzugefügt“ (B9).
+  const [showAddedBy] = useShowAddedBy();
+  const memberColors = useMemberColors(
+    householdId,
+    openItems.flatMap((i) => (i.addedBy ? [i.addedBy] : [])),
+  );
 
   /** Wischen nach unten: sofort senden und abholen. */
   async function onRefresh() {
@@ -145,20 +178,44 @@ export default function ShoppingListScreen() {
       behavior="padding"
     >
       <View style={styles.inputArea}>
-        <TextInput
-          mode="outlined"
-          dense
-          placeholder={de.shopping.inputPlaceholder}
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={(e) => onSubmit(e.nativeEvent.text)}
-          // Enter fügt hinzu, ohne die Tastatur zu schließen – nächster Artikel direkt hinterher.
-          submitBehavior="submit"
-          returnKeyType="done"
-          autoCorrect={false}
-          left={<TextInput.Icon icon="plus" />}
-          right={text ? <TextInput.Icon icon="close" onPress={() => setText('')} /> : undefined}
-        />
+        <View style={styles.inputRow}>
+          {showInput ? (
+            <TextInput
+              style={styles.flex}
+              mode="outlined"
+              dense
+              placeholder={de.shopping.inputPlaceholder}
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={(e) => onSubmit(e.nativeEvent.text)}
+              // Enter fügt hinzu, ohne die Tastatur zu schließen – nächster Artikel direkt hinterher.
+              submitBehavior="submit"
+              returnKeyType="done"
+              autoCorrect={false}
+              left={<TextInput.Icon icon="plus" />}
+              right={text ? <TextInput.Icon icon="close" onPress={() => setText('')} /> : undefined}
+              autoFocus={shoppingMode}
+            />
+          ) : (
+            <View style={[styles.flex, styles.modeBar]}>
+              <Button icon="plus" mode="outlined" onPress={() => setInputOpen(true)}>
+                {de.shopping.showInput}
+              </Button>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {de.shopping.shoppingModeActive}
+              </Text>
+            </View>
+          )}
+          <IconButton
+            icon={shoppingMode ? 'cart' : 'cart-outline'}
+            mode={shoppingMode ? 'contained' : undefined}
+            selected={shoppingMode}
+            accessibilityLabel={
+              shoppingMode ? de.shopping.shoppingModeOff : de.shopping.shoppingModeOn
+            }
+            onPress={toggleShoppingMode}
+          />
+        </View>
         {parsed.name ? (
           <Surface style={styles.suggestions} elevation={2}>
             {suggestions.map((s) => (
@@ -179,7 +236,7 @@ export default function ShoppingListScreen() {
               />
             ) : null}
           </Surface>
-        ) : chips.length > 0 ? (
+        ) : showInput && chips.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -236,15 +293,55 @@ export default function ShoppingListScreen() {
             {section.title.toUpperCase()}
           </List.Subheader>
         )}
-        renderItem={({ item: entry }) => (
-          <List.Item
-            title={entry.itemName}
-            description={entry.note ?? undefined}
-            onPress={() => onCheckOff(entry.id, entry.itemName)}
-            accessibilityHint={de.shopping.checkOffHint}
-            left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
-          />
-        )}
+        renderItem={({ item: entry }) => {
+          const dotColor = showAddedBy && entry.addedBy ? memberColors[entry.addedBy] : undefined;
+          const sourceIcon =
+            entry.source === 'pantry'
+              ? 'home-outline'
+              : entry.source === 'recipe'
+                ? 'book-open-variant'
+                : null;
+          return (
+            <List.Item
+              title={entry.itemName}
+              description={entry.note ?? undefined}
+              style={shoppingMode ? styles.bigRow : undefined}
+              titleStyle={shoppingMode ? styles.bigTitle : undefined}
+              descriptionStyle={shoppingMode ? styles.bigDescription : undefined}
+              onPress={() => onCheckOff(entry.id, entry.itemName)}
+              accessibilityHint={de.shopping.checkOffHint}
+              left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
+              right={() =>
+                sourceIcon || dotColor ? (
+                  <View style={styles.marks}>
+                    {sourceIcon ? (
+                      <View
+                        accessible
+                        accessibilityLabel={
+                          entry.source === 'pantry'
+                            ? de.shopping.fromPantry
+                            : de.shopping.fromRecipe
+                        }
+                      >
+                        <List.Icon icon={sourceIcon} color={theme.colors.onSurfaceVariant} />
+                      </View>
+                    ) : null}
+                    {dotColor ? (
+                      <View
+                        style={[styles.dot, { backgroundColor: dotColor }]}
+                        accessibilityLabel={
+                          entry.addedBy === actor.userId
+                            ? de.shopping.addedByMe
+                            : de.shopping.addedByOther
+                        }
+                      />
+                    ) : null}
+                  </View>
+                ) : null
+              }
+            />
+          );
+        }}
         ItemSeparatorComponent={Divider}
         stickySectionHeadersEnabled
       />
@@ -275,6 +372,13 @@ const styles = StyleSheet.create({
   inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
   suggestions: { borderRadius: 12, overflow: 'hidden' },
   chips: { gap: 8 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  modeBar: { gap: 4 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  bigRow: { paddingVertical: 14 },
+  bigTitle: { fontSize: 22 },
+  bigDescription: { fontSize: 16 },
   done: { textDecorationLine: 'line-through' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },

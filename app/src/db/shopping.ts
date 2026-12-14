@@ -37,6 +37,8 @@ export function useOpenShoppingItems(householdId: string) {
         itemName: item.name,
         note: shoppingItem.note,
         categoryId: item.categoryId,
+        addedBy: shoppingItem.addedBy,
+        source: shoppingItem.source,
       })
       .from(shoppingItem)
       .innerJoin(item, eq(item.id, shoppingItem.itemId))

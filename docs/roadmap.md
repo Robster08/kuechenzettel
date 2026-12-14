@@ -62,6 +62,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
    - Stand: erledigt. Einstellungen → Kategorien (Pfeile statt Drag & Drop), „Zuletzt gekauft“ eingeklappt unter der Liste (30 Tage, Antippen = Rückgängig bis 15 min, sonst wieder öffnen), Chips mit den häufigsten Artikeln bei leerem Eingabefeld.
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)
+   - Stand: erledigt. Einkaufswagen-Schalter neben dem Eingabefeld: Display bleibt an (`expo-keep-awake`, neuer Development-Build nötig), größere Zeilen, Eingabe eingeklappt; endet beim Verlassen der Liste. Farbpunkt je Person (eigene Farbe aus `household_member.color`, sonst Palette in Beitrittsreihenfolge), abschaltbar in den Einstellungen; Symbol für Einträge aus Vorrat/Rezept.
 
 ⚠ Risiko: Sync-Randfälle. Gegenmaßnahme: Sync-Engine als reines TS-Modul mit Jest-Tests, die zwei simulierte Clients und einen simulierten Server gegeneinander laufen lassen; zusätzlich ein Integrationstest gegen lokale Supabase.
 

@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Button, Divider, HelperText, List, Text, useTheme } from 'react-native-paper';
+import { Button, Divider, HelperText, List, Switch, Text, useTheme } from 'react-native-paper';
 
 import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
+import { useShowAddedBy } from '@/lib/preferences';
 
 /**
  * Einstellungen: Haushalt, Kategorie-Reihenfolge, Abgleich und Konto. Bearbeiten von Lagerorten,
@@ -18,6 +19,7 @@ export default function SettingsScreen() {
   const { household } = useHousehold();
   const catalog = useCatalogCounts(household?.id ?? '');
   const outboxCounts = useOutboxCounts();
+  const [showAddedBy, setShowAddedBy] = useShowAddedBy();
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,13 @@ export default function SettingsScreen() {
           onPress={() => router.push('/categories')}
           left={(props) => <List.Icon {...props} icon="sort" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
+        />
+        <List.Item
+          title={de.settings.showAddedBy}
+          description={de.settings.showAddedByHint}
+          onPress={() => setShowAddedBy(!showAddedBy)}
+          left={(props) => <List.Icon {...props} icon="circle-medium" />}
+          right={() => <Switch value={showAddedBy} onValueChange={setShowAddedBy} />}
         />
         <List.Item
           title={de.settings.syncTitle}
