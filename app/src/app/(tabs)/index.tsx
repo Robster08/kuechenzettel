@@ -38,6 +38,9 @@ import {
   checkOff,
   getItemContext,
   getQuantityContext,
+  removeFromList,
+  restoreToList,
+  setItemCategory,
   setShoppingNote,
   tapRecentlyBought,
   undoCheckOff,
@@ -56,6 +59,7 @@ import { useMemberColors } from '@/lib/members';
 import { rememberUnit, rememberedUnit, useShowAddedBy } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { QuantityDialog } from '@/ui/QuantityDialog';
+import { SwipeAction } from '@/ui/SwipeAction';
 import { useSync } from '@/sync/SyncProvider';
 
 /** Ziel des Mengen-Dialogs; `apply` speichert und liefert die Artikel-ID (zum Merken der Einheit). */
@@ -65,10 +69,15 @@ type QuantityTarget = {
   categoryName: string | null;
   note: string | null;
   apply: (note: string | null) => string | null;
+  /** Nur für Einträge auf der Liste: Kategorie ändern und entfernen. */
+  edit?: { shoppingItemId: string; categoryId: string | null };
 };
 
-/** Hinweis unten: nach Abhaken mit „Rückgängig“, nach Hinzufügen mit „Menge“. */
-type Notice = { text: string; undo?: CheckOffUndo; quantityFor?: string };
+/**
+ * Hinweis unten: nach Abhaken bzw. Entfernen mit „Rückgängig“ (`undo` bzw. `restore` =
+ * ID des Eintrags), nach Hinzufügen mit „Menge“.
+ */
+type Notice = { text: string; undo?: CheckOffUndo; restore?: string; quantityFor?: string };
 
 const KEEP_AWAKE_TAG = 'shopping-mode';
 
@@ -181,7 +190,15 @@ export default function ShoppingListScreen() {
         setShoppingNote(shoppingItemId, note);
         return ctx.itemId;
       },
+      edit: { shoppingItemId, categoryId: ctx.categoryId },
     });
+  }
+
+  /** Wischen oder „Von der Liste nehmen“: Eintrag weg, Rückgängig im Hinweis. */
+  function onRemove(shoppingItemId: string, name: string) {
+    if (removeFromList(shoppingItemId)) {
+      setNotice({ text: de.shopping.removed(name), restore: shoppingItemId });
+    }
   }
 
   /** Langes Drücken auf einen Vorschlag/Chip: erst Menge wählen, dann hinzufügen. */
@@ -383,57 +400,66 @@ export default function ShoppingListScreen() {
           const inPantry = entry.pantryStatus === 'available';
           const inPantryColors = pantryStatusColors('available', theme.dark);
           return (
-            <List.Item
-              title={entry.itemName}
-              description={entry.note ?? undefined}
-              style={shoppingMode ? styles.bigRow : undefined}
-              titleStyle={shoppingMode ? styles.bigTitle : undefined}
-              descriptionStyle={shoppingMode ? styles.bigDescription : undefined}
-              onPress={() => onCheckOff(entry.id, entry.itemName)}
-              onLongPress={() => openQuantity(entry.id)}
-              accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}`}
-              left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
-              right={() =>
-                sourceIcon || dotColor || inPantry ? (
-                  <View style={styles.marks}>
-                    {inPantry ? (
-                      <Text
-                        variant="labelMedium"
-                        accessibilityLabel={de.shopping.inPantryLabel}
-                        style={[
-                          styles.inPantry,
-                          { backgroundColor: inPantryColors.bg, color: inPantryColors.fg },
-                        ]}
-                      >
-                        {de.shopping.inPantry}
-                      </Text>
-                    ) : null}
-                    {sourceIcon ? (
-                      <View
-                        accessible
-                        accessibilityLabel={
-                          entry.source === 'pantry'
-                            ? de.shopping.fromPantry
-                            : de.shopping.fromRecipe
-                        }
-                      >
-                        <List.Icon icon={sourceIcon} color={theme.colors.onSurfaceVariant} />
-                      </View>
-                    ) : null}
-                    {dotColor ? (
-                      <View
-                        style={[styles.dot, { backgroundColor: dotColor }]}
-                        accessibilityLabel={
-                          entry.addedBy === actor.userId
-                            ? de.shopping.addedByMe
-                            : de.shopping.addedByOther
-                        }
-                      />
-                    ) : null}
-                  </View>
-                ) : null
-              }
-            />
+            <SwipeAction
+              label={de.shopping.swipeRemove}
+              onSwipe={() => onRemove(entry.id, entry.itemName)}
+            >
+              <List.Item
+                title={entry.itemName}
+                description={entry.note ?? undefined}
+                // Deckend, damit die rote Wisch-Fläche erst beim Wischen sichtbar wird.
+                style={[
+                  { backgroundColor: theme.colors.background },
+                  shoppingMode && styles.bigRow,
+                ]}
+                titleStyle={shoppingMode ? styles.bigTitle : undefined}
+                descriptionStyle={shoppingMode ? styles.bigDescription : undefined}
+                onPress={() => onCheckOff(entry.id, entry.itemName)}
+                onLongPress={() => openQuantity(entry.id)}
+                accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}. ${de.shopping.swipeHint}`}
+                left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
+                right={() =>
+                  sourceIcon || dotColor || inPantry ? (
+                    <View style={styles.marks}>
+                      {inPantry ? (
+                        <Text
+                          variant="labelMedium"
+                          accessibilityLabel={de.shopping.inPantryLabel}
+                          style={[
+                            styles.inPantry,
+                            { backgroundColor: inPantryColors.bg, color: inPantryColors.fg },
+                          ]}
+                        >
+                          {de.shopping.inPantry}
+                        </Text>
+                      ) : null}
+                      {sourceIcon ? (
+                        <View
+                          accessible
+                          accessibilityLabel={
+                            entry.source === 'pantry'
+                              ? de.shopping.fromPantry
+                              : de.shopping.fromRecipe
+                          }
+                        >
+                          <List.Icon icon={sourceIcon} color={theme.colors.onSurfaceVariant} />
+                        </View>
+                      ) : null}
+                      {dotColor ? (
+                        <View
+                          style={[styles.dot, { backgroundColor: dotColor }]}
+                          accessibilityLabel={
+                            entry.addedBy === actor.userId
+                              ? de.shopping.addedByMe
+                              : de.shopping.addedByOther
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  ) : null
+                }
+              />
+            </SwipeAction>
           );
         }}
         ItemSeparatorComponent={Divider}
@@ -445,11 +471,12 @@ export default function ShoppingListScreen() {
         onDismiss={() => setNotice(null)}
         duration={5000}
         action={
-          notice?.undo
+          notice?.undo || notice?.restore
             ? {
                 label: de.shopping.undo,
                 onPress: () => {
                   if (notice.undo) undoCheckOff(notice.undo);
+                  if (notice.restore) restoreToList(notice.restore);
                 },
               }
             : notice?.quantityFor
@@ -481,6 +508,22 @@ export default function ShoppingListScreen() {
             if (itemId && unit) rememberUnit(itemId, unit);
             setQuantity(null);
           }}
+          edit={
+            quantity.edit && quantity.itemId
+              ? {
+                  categories,
+                  categoryId: quantity.edit.categoryId,
+                  onCategory: (categoryId) => {
+                    if (quantity.itemId) setItemCategory(quantity.itemId, categoryId);
+                  },
+                  onRemove: () => {
+                    const { shoppingItemId } = quantity.edit ?? {};
+                    setQuantity(null);
+                    if (shoppingItemId) onRemove(shoppingItemId, quantity.itemName);
+                  },
+                }
+              : undefined
+          }
         />
       ) : null}
     </KeyboardAvoidingView>

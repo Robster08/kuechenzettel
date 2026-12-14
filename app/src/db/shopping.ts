@@ -485,6 +485,7 @@ export type QuantityContext = {
   shoppingItemId: string;
   itemId: string;
   itemName: string;
+  categoryId: string | null;
   categoryName: string | null;
   note: string | null;
 };
@@ -494,6 +495,7 @@ export function getQuantityContext(shoppingItemId: string): QuantityContext | nu
     .select({
       itemId: shoppingItem.itemId,
       itemName: item.name,
+      categoryId: item.categoryId,
       categoryName: category.name,
       note: shoppingItem.note,
     })
@@ -522,5 +524,52 @@ export function getItemContext(
 export function setShoppingNote(shoppingItemId: string, note: string | null): void {
   db.transaction((tx) => {
     updateWithOutbox(tx, shoppingItem, shoppingItemId, { note }, new Date().toISOString());
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Bearbeiten: Kategorie ändern, von der Liste nehmen (B1, B8)
+// ---------------------------------------------------------------------------
+
+/** Ändert die Kategorie eines Artikels (null = „Sonstiges“); gilt auch für künftige Einträge. */
+export function setItemCategory(itemId: string, categoryId: string | null): void {
+  db.transaction((tx) => {
+    updateWithOutbox(tx, item, itemId, { categoryId }, new Date().toISOString());
+  });
+}
+
+/**
+ * Nimmt einen offenen Eintrag von der Liste – nicht löschen, sondern `state = 'removed'`
+ * (synchronisierte Tabelle). Kein Kauf, der Vorrat bleibt unverändert. true = entfernt.
+ */
+export function removeFromList(shoppingItemId: string): boolean {
+  return db.transaction((tx) => {
+    const [row] = tx
+      .select({ state: shoppingItem.state })
+      .from(shoppingItem)
+      .where(eq(shoppingItem.id, shoppingItemId))
+      .all();
+    if (row?.state !== 'open') return false;
+    updateWithOutbox(
+      tx,
+      shoppingItem,
+      shoppingItemId,
+      { state: 'removed' },
+      new Date().toISOString(),
+    );
+    return true;
+  });
+}
+
+/** Rückgängig für `removeFromList`: der Eintrag ist wieder offen (Spezifikation bleibt erhalten). */
+export function restoreToList(shoppingItemId: string): void {
+  db.transaction((tx) => {
+    const [row] = tx
+      .select({ state: shoppingItem.state })
+      .from(shoppingItem)
+      .where(eq(shoppingItem.id, shoppingItemId))
+      .all();
+    if (row?.state !== 'removed') return;
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, { state: 'open' }, new Date().toISOString());
   });
 }

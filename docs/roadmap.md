@@ -52,7 +52,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 1. Login + Haushalt anlegen + Einladung (zweites Handy tritt bei)
 2. Lokales Schema + Startdaten, Liste nur lokal (ohne Sync) mit Schnell-Eingabe
    - Stand: erledigt. Schnell-Eingabe mit Vorschlägen (unscharf), Spezifikation aus der Eingabe („Milch 2 l“), keine Doppelten, Gruppierung nach Kategorie, Abhaken mit Kauf-Log und Vorrat → `da`, Rückgängig per Snackbar.
-   - Noch offen aus B1: Kategorie für neue Artikel raten (Stichwortliste) und nachträglich ändern – neue Artikel landen vorerst unter „Sonstiges“. Kommt mit Schritt 6.
+   - Nachgezogen (Dezember 2026): Kategorie und Standard-Lagerort neuer Artikel werden geraten (`src/domain/categoryGuess.ts`): Vorbild ist ein bestehender Artikel mit passendem Wortende („Kirschtomaten“ → „Tomaten“), sonst eine Stichwortliste; ohne Treffer „Sonstiges“. Ändern per langem Drücken, siehe Schritt 8.
 3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
    - Stand: erledigt. `sync_push` (Migration `…_sync_push.sql`, pgTAP-Tests), Push aus der Outbox, Pull je Tabelle ab Cursor, abgelehnte Patches bleiben markiert stehen. Doppelte neue Artikel leitet seit Schritt 5 der Server um.
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
@@ -64,7 +64,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)
    - Stand: erledigt. Einkaufswagen-Schalter neben dem Eingabefeld: Display bleibt an (`expo-keep-awake`, neuer Development-Build nötig), größere Zeilen, Eingabe eingeklappt; endet beim Verlassen der Liste. Farbpunkt je Person (eigene Farbe aus `household_member.color`, sonst Palette in Beitrittsreihenfolge), abschaltbar in den Einstellungen; Symbol für Einträge aus Vorrat/Rezept.
 8. Mengen (nachgezogen nach dem ersten Handytest, E11 geändert)
-   - Stand: erledigt. Langes Drücken auf Vorschlag/Chip/„neu anlegen“ wählt die Menge vor dem Hinzufügen; „Menge“ im Hinweis danach und langes Drücken auf einen Eintrag öffnen denselben Dialog; Ergebnis steht in `shopping_item.note`, kein Schemawechsel. Die zuletzt gewählte Einheit je Artikel merkt sich jedes Gerät für sich (nicht synchronisiert). Kategorie ändern und Löschen per langem Drücken (Rest von B8) stehen noch aus.
+   - Stand: erledigt. Langes Drücken auf Vorschlag/Chip/„neu anlegen“ wählt die Menge vor dem Hinzufügen; „Menge“ im Hinweis danach und langes Drücken auf einen Eintrag öffnen denselben Dialog; Ergebnis steht in `shopping_item.note`, kein Schemawechsel. Die zuletzt gewählte Einheit je Artikel merkt sich jedes Gerät für sich (nicht synchronisiert). Nachgezogen: Der Dialog bei langem Drücken auf einen Eintrag ändert auch die Kategorie des Artikels (gilt für künftige Einträge) und nimmt den Eintrag von der Liste; nach links wischen entfernt ebenfalls. Entfernen setzt `state = 'removed'`, Rückgängig im Hinweis. Ein leeres Mengenfeld heißt beim Übernehmen „ohne Menge“.
 
 ⚠ Risiko: Sync-Randfälle. Gegenmaßnahme: Sync-Engine als reines TS-Modul mit Jest-Tests, die zwei simulierte Clients und einen simulierten Server gegeneinander laufen lassen; zusätzlich ein Integrationstest gegen lokale Supabase.
 
