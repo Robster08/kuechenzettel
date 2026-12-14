@@ -79,7 +79,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 ### M4 – Umstieg
 - Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.
 - 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
-- Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). Offen: `eas init`/`update:configure` und erster EAS-Build (Anleitung im README, Abschnitt Deployment).
+- Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). EAS-Projekt eingerichtet, erster Produktions-Build (APK, Kanal `production`) auf beiden Handys installiert; Google-Anmeldung und Sync zwischen beiden Geräten bestätigt (Anleitung im README, Abschnitt Deployment). Damit beginnt der Parallelbetrieb.
 - Sentry (Free Tier) für Absturzberichte einbinden; nächtlicher Backup-Job (`pg_dump` als verschlüsseltes GitHub-Actions-Artefakt).
 
 ### V3 – KI
