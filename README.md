@@ -186,6 +186,38 @@ npx supabase test db                                     # aus dem Hauptordner, 
 
 Profile in [`app/eas.json`](app/eas.json): `development` (Entwickler-App), `preview` (Test-APK), `production` (Alltags-APK).
 
+### Backup
+
+Jede Nacht sichert der Workflow [`backup.yml`](.github/workflows/backup.yml) die Produktionsdatenbank: `supabase db dump` in drei Teilen (`roles.sql`, `schema.sql`, `data.sql`, Daten inklusive Konten aus `auth`), gepackt und mit [age](https://age-encryption.org) verschlüsselt, als Artefakt des Workflow-Laufs (30 Tage aufbewahrt). Das Repo ist öffentlich – deshalb liegt in GitHub nur der **öffentliche** Schlüssel; den privaten hat nur ihr.
+
+Einrichten (einmalig):
+1. Schlüsselpaar erzeugen (age kommt per `scripts/bootstrap.ps1`), die Datei **nicht** ins Repo legen und zusätzlich im Passwortmanager sichern:
+   ```powershell
+   & "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\FiloSottile.age_Microsoft.Winget.Source_8wekyb3d8bbwe\age\age-keygen.exe" -o "$env:USERPROFILE\Documents\kuechenzettel-backup.agekey"
+   ```
+   Die Ausgabe `Public key: age1…` ist der öffentliche Schlüssel.
+2. GitHub → *Settings → Secrets and variables → Actions*:
+   - *Variables*: `BACKUP_AGE_RECIPIENT` = öffentlicher Schlüssel (`age1…`).
+   - *Secrets*: `SUPABASE_DB_URL` = Verbindungs-URL aus dem Supabase-Dashboard (*Connect → Session pooler*, IPv4), mit eingesetztem Datenbank-Passwort.
+3. *Actions → Backup → Run workflow* einmal von Hand starten und prüfen, dass ein Artefakt entsteht.
+
+Hinweise: GitHub schickt bei einem fehlgeschlagenen Lauf eine Mail. Zeitgesteuerte Workflows werden in öffentlichen Repos nach 60 Tagen ohne Commit pausiert – dann unter *Actions → Backup* wieder einschalten.
+
+Wiederherstellen:
+1. Artefakt beim gewünschten Lauf herunterladen und entpacken (`kuechenzettel-JJJJ-MM-TT.tar.gz.age`).
+2. Entschlüsseln und auspacken:
+   ```powershell
+   age -d -i "$env:USERPROFILE\Documents\kuechenzettel-backup.agekey" -o backup.tar.gz kuechenzettel-JJJJ-MM-TT.tar.gz.age
+   tar -xzf backup.tar.gz
+   ```
+3. In ein **neues, leeres** Supabase-Projekt einspielen (Supabase-Anleitung „Backup and Restore using the CLI“), `psql` aus einer PostgreSQL-Installation oder per Docker:
+   ```powershell
+   psql --single-transaction --variable ON_ERROR_STOP=1 --file roles.sql --file schema.sql --command 'SET session_replication_role = replica' --file data.sql --dbname "<Verbindungs-URL des neuen Projekts>"
+   ```
+   Danach App-Umgebungsvariablen (URL, anon-Key) auf das neue Projekt umstellen und neu bauen.
+
+Entschlüsselte Dumps enthalten echte Haushaltsdaten: nie ins Repo, nach Gebrauch löschen.
+
 ### Backend (ab V3)
 
 Google Cloud Run, Region `europe-west3`, skaliert auf null. Anleitung folgt mit V3; das [`Dockerfile`](backend/Dockerfile) ist bereits vorbereitet.

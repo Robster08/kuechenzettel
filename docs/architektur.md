@@ -192,7 +192,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 - **Keys**: In der App nur Supabase-URL und `anon`-Key (öffentlich gedacht, durch RLS geschützt). Claude-API-Key nur in Google Secret Manager → Cloud Run.
 - **Backend-Schutz**: nur authentifizierte Haushaltsmitglieder; Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); Ausgabenlimit von 5 €/Monat in der Claude Console als letzte Sicherung.
 - **KI-Ergebnisse** werden nie direkt gespeichert: Das Backend liefert Vorschläge, die App schreibt erst nach Bestätigung über den normalen Sync-Pfad.
-- **Backups**: Free Tier bietet keine verlässlichen eigenen Backups → nächtlicher GitHub-Actions-Job mit `pg_dump` als verschlüsseltes Artefakt im privaten Repo `kuechenzettel` (entschieden). Zusätzlich JSON-Export in der App.
+- **Backups**: Free Tier bietet keine verlässlichen eigenen Backups → nächtlicher GitHub-Actions-Job (`.github/workflows/backup.yml`) mit `supabase db dump`, mit age verschlüsselt (nur der öffentliche Schlüssel liegt in GitHub), als Artefakt im – öffentlichen – Repo `kuechenzettel`, 30 Tage aufbewahrt (entschieden). Zusätzlich JSON-Export in der App.
 
 ## 6. KI-Backend (ab V3)
 

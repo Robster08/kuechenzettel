@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Kann beliebig oft ausgeführt werden; bereits Erledigtes wird übersprungen.
-    1. Werkzeuge prüfen (Git, Node.js, uv, gitleaks per winget; Docker Desktop und Android Studio nur Hinweis)
+    1. Werkzeuge prüfen (Git, Node.js, uv, gitleaks, age per winget; Docker Desktop und Android Studio nur Hinweis)
     2. Git-Identität prüfen: Commits nur mit anonymer GitHub-Adresse (Repo ist öffentlich)
     3. Abhängigkeiten installieren (npm in app/, uv in backend/)
     4. app/.env.local aus app/.env.example anlegen
@@ -151,6 +151,8 @@ Install-WithWinget 'Git' 'Git.Git' 'git'
 Install-WithWinget 'Node.js (LTS)' 'OpenJS.NodeJS.LTS' 'node'
 Install-WithWinget 'uv (Python)' 'astral-sh.uv' 'uv'
 Install-WithWinget 'gitleaks' 'Gitleaks.Gitleaks' 'gitleaks'
+# age: nur zum Entschlüsseln der nächtlichen Backups (README, Abschnitt „Backup“).
+Install-WithWinget 'age' 'FiloSottile.age' 'age'
 
 if (Test-Command 'node') {
     $nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])

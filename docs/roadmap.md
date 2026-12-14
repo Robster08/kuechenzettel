@@ -80,7 +80,8 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 - Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.
 - 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
 - Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). EAS-Projekt eingerichtet, erster Produktions-Build (APK, Kanal `production`) auf beiden Handys installiert; Google-Anmeldung und Sync zwischen beiden Geräten bestätigt (Anleitung im README, Abschnitt Deployment). Damit beginnt der Parallelbetrieb.
-- Sentry (Free Tier) für Absturzberichte einbinden; nächtlicher Backup-Job (`pg_dump` als verschlüsseltes GitHub-Actions-Artefakt).
+- Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“.
+- Sentry (Free Tier) für Absturzberichte einbinden.
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.
