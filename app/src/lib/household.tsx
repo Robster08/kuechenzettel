@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { markSeedPending, seedIfPending } from '@/db/seed';
+
 import { useAuth } from './auth';
 import { de } from './de';
 import { supabase } from './supabase';
@@ -144,6 +146,17 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, setFor]);
 
+  // Ausstehende Startdaten einspielen, sobald der Haushalt feststeht (auch nach einem Absturz).
+  const householdId = household?.id ?? null;
+  useEffect(() => {
+    if (!householdId) return;
+    try {
+      seedIfPending(householdId);
+    } catch (error) {
+      console.warn('Startdaten konnten nicht eingespielt werden', error);
+    }
+  }, [householdId]);
+
   async function reload() {
     if (!userId) return;
     setFor(userId, null, 'loading');
@@ -165,8 +178,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   async function createHousehold(name: string) {
     await afterMembershipChange(async () => {
-      const { error } = await client().rpc('create_household', { household_name: name });
+      const { data, error } = await client().rpc('create_household', { household_name: name });
       if (error) throw error;
+      // Nur wer den Haushalt anlegt, spielt Startdaten ein. Wer beitritt, bekommt sie per Sync –
+      // sonst würden die Startdaten Änderungen der anderen Person überschreiben.
+      markSeedPending(data as string);
     });
   }
 

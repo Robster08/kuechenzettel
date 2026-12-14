@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Button, Divider, HelperText, List, Text, useTheme } from 'react-native-paper';
 
+import { useCatalogCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
 
 /**
- * Einstellungen (vorerst nur Haushalt und Konto). Kategorien, Lagerorte, Artikel und Import
- * kommen mit späteren Meilensteinen dazu.
+ * Einstellungen (vorerst nur Haushalt und Konto). Bearbeiten von Kategorien, Lagerorten,
+ * Artikeln und Import kommt mit späteren Meilensteinen dazu; der Katalog wird nur gezählt.
  */
 export default function SettingsScreen() {
   const theme = useTheme();
   const { session, signOut } = useAuth();
   const { household } = useHousehold();
+  const catalog = useCatalogCounts(household?.id ?? '');
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +48,11 @@ export default function SettingsScreen() {
         <List.Subheader>{de.settings.householdSection}</List.Subheader>
         <List.Item
           title={household?.name ?? ''}
+          description={
+            catalog.items > 0
+              ? de.settings.catalog(catalog.items, catalog.categories, catalog.locations)
+              : de.settings.catalogEmpty
+          }
           left={(props) => <List.Icon {...props} icon="home-outline" />}
         />
         <View style={styles.block}>

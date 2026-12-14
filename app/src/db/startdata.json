@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "categories": [
+    { "key": "produce", "name": "Obst & Gemüse" },
+    { "key": "bakery", "name": "Brot & Backwaren" },
+    { "key": "dairy", "name": "Milchprodukte & Eier" },
+    { "key": "cheese_cold_cuts", "name": "Käse & Aufschnitt" },
+    { "key": "meat_fish", "name": "Fleisch & Fisch" },
+    { "key": "frozen", "name": "Tiefkühl" },
+    { "key": "staples", "name": "Nudeln, Reis & Konserven" },
+    { "key": "baking_spices", "name": "Backen, Öl & Gewürze" },
+    { "key": "breakfast_sweets", "name": "Frühstück & Süßes" },
+    { "key": "drinks", "name": "Getränke" },
+    { "key": "toiletries", "name": "Drogerie" },
+    { "key": "household", "name": "Haushalt" }
+  ],
+  "storageLocations": [
+    { "key": "fridge", "name": "Kühlschrank" },
+    { "key": "freezer", "name": "Tiefkühler" },
+    { "key": "pantry", "name": "Vorratsschrank" },
+    { "key": "household", "name": "Bad & Haushalt" }
+  ],
+  "items": [
+    {
+      "category": "produce",
+      "location": "pantry",
+      "names": [
+        "Äpfel",
+        "Bananen",
+        "Orangen",
+        "Kartoffeln",
+        "Zwiebeln",
+        "Knoblauch",
+        "Tomaten",
+        "Avocado",
+        "Süßkartoffeln"
+      ]
+    },
+    {
+      "category": "produce",
+      "location": "fridge",
+      "names": [
+        "Zitronen",
+        "Trauben",
+        "Beeren",
+        "Gurke",
+        "Paprika",
+        "Karotten",
+        "Zucchini",
+        "Brokkoli",
+        "Blumenkohl",
+        "Salat",
+        "Rucola",
+        "Spinat",
+        "Pilze",
+        "Lauch",
+        "Frühlingszwiebeln",
+        "Ingwer",
+        "Petersilie",
+        "Basilikum"
+      ]
+    },
+    {
+      "category": "bakery",
+      "location": "pantry",
+      "names": ["Brot", "Brötchen", "Toastbrot", "Knäckebrot", "Wraps", "Baguette"]
+    },
+    {
+      "category": "dairy",
+      "location": "fridge",
+      "names": [
+        "Milch",
+        "Hafermilch",
+        "Butter",
+        "Joghurt",
+        "Quark",
+        "Sahne",
+        "Schmand",
+        "Frischkäse",
+        "Eier",
+        "Mozzarella",
+        "Feta"
+      ]
+    },
+    {
+      "category": "cheese_cold_cuts",
+      "location": "fridge",
+      "names": ["Gouda", "Parmesan", "Reibekäse", "Schinken", "Salami", "Aufschnitt", "Hummus"]
+    },
+    {
+      "category": "meat_fish",
+      "location": "fridge",
+      "names": ["Hähnchenbrust", "Hackfleisch", "Würstchen", "Speck", "Lachs", "Thunfisch", "Tofu"]
+    },
+    {
+      "category": "frozen",
+      "location": "freezer",
+      "names": [
+        "Tiefkühlerbsen",
+        "Tiefkühlspinat",
+        "Tiefkühlbeeren",
+        "Pommes",
+        "Tiefkühlpizza",
+        "Fischstäbchen",
+        "Eis"
+      ]
+    },
+    {
+      "category": "staples",
+      "location": "pantry",
+      "names": [
+        "Nudeln",
+        "Spaghetti",
+        "Reis",
+        "Couscous",
+        "Linsen",
+        "Kichererbsen",
+        "Kidneybohnen",
+        "Mais",
+        "Gehackte Tomaten",
+        "Passierte Tomaten",
+        "Tomatenmark",
+        "Kokosmilch",
+        "Gemüsebrühe",
+        "Haferflocken",
+        "Müsli",
+        "Cornflakes",
+        "Paniermehl"
+      ]
+    },
+    {
+      "category": "baking_spices",
+      "location": "pantry",
+      "names": [
+        "Mehl",
+        "Zucker",
+        "Puderzucker",
+        "Backpulver",
+        "Hefe",
+        "Vanillezucker",
+        "Speisestärke",
+        "Olivenöl",
+        "Sonnenblumenöl",
+        "Essig",
+        "Balsamico",
+        "Salz",
+        "Pfeffer",
+        "Paprikapulver",
+        "Curry",
+        "Oregano",
+        "Zimt",
+        "Senf",
+        "Ketchup",
+        "Mayonnaise",
+        "Sojasauce",
+        "Honig"
+      ]
+    },
+    {
+      "category": "breakfast_sweets",
+      "location": "pantry",
+      "names": [
+        "Kaffee",
+        "Tee",
+        "Kakao",
+        "Marmelade",
+        "Nuss-Nougat-Creme",
+        "Erdnussbutter",
+        "Schokolade",
+        "Kekse",
+        "Gummibärchen",
+        "Chips",
+        "Nüsse",
+        "Rosinen"
+      ]
+    },
+    {
+      "category": "drinks",
+      "location": "pantry",
+      "names": [
+        "Mineralwasser",
+        "Sprudelwasser",
+        "Apfelsaft",
+        "Orangensaft",
+        "Limonade",
+        "Cola",
+        "Bier",
+        "Rotwein",
+        "Weißwein",
+        "Sekt"
+      ]
+    },
+    {
+      "category": "toiletries",
+      "location": "household",
+      "names": [
+        "Toilettenpapier",
+        "Taschentücher",
+        "Zahnpasta",
+        "Zahnbürste",
+        "Duschgel",
+        "Shampoo",
+        "Seife",
+        "Deo",
+        "Rasierer",
+        "Wattepads",
+        "Sonnencreme",
+        "Pflaster"
+      ]
+    },
+    {
+      "category": "household",
+      "location": "household",
+      "names": [
+        "Küchenrolle",
+        "Spülmittel",
+        "Spülmaschinentabs",
+        "Waschmittel",
+        "Weichspüler",
+        "Müllbeutel",
+        "Alufolie",
+        "Frischhaltefolie",
+        "Backpapier",
+        "Gefrierbeutel",
+        "Schwämme",
+        "Allzweckreiniger",
+        "Glasreiniger",
+        "Entkalker",
+        "Batterien"
+      ]
+    },
+    {
+      "category": "household",
+      "location": "household",
+      "trackInPantry": false,
+      "names": ["Glühbirnen", "Geschenkpapier", "Kerzen"]
+    }
+  ]
+}

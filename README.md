@@ -119,7 +119,7 @@ Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert 
 
 **Anmelden (lokal):** In der App eine beliebige Test-Adresse eingeben (z. B. `person1@test.local`) und „Anmeldecode senden“ tippen. Die Mail landet nicht im echten Postfach, sondern in **Mailpit**: <http://127.0.0.1:54324>. Den 6-stelligen Code in der App eingeben. Der Link in der Mail funktioniert lokal nicht (er zeigt auf `127.0.0.1`). Google ist lokal ausgegraut – das geht erst mit Supabase Cloud (siehe Deployment).
 
-**Haushalt (lokal):** Nach der ersten Anmeldung „Haushalt anlegen“ tippen. Zum Beitreten einer zweiten Person: Zahnrad oben rechts → „Person einladen“, Code notieren, abmelden, mit einer anderen Test-Adresse (z. B. `person2@test.local`) anmelden und den Code unter „Einem Haushalt beitreten“ eingeben. Abmelden ebenfalls in den Einstellungen. Zurücksetzen der lokalen Datenbank: `npx supabase db reset`.
+**Haushalt (lokal):** Nach der ersten Anmeldung „Haushalt anlegen“ tippen. Dabei landen die Startdaten in der lokalen Datenbank – in den Einstellungen (Zahnrad) steht dann „156 Artikel · 12 Kategorien · 4 Lagerorte“. Zum Beitreten einer zweiten Person: Zahnrad oben rechts → „Person einladen“, Code notieren, abmelden, mit einer anderen Test-Adresse (z. B. `person2@test.local`) anmelden und den Code unter „Einem Haushalt beitreten“ eingeben. Abmelden ebenfalls in den Einstellungen. Zurücksetzen der lokalen Datenbank: `npx supabase db reset`.
 
 ### 5. Backend starten (erst ab V3 relevant)
 
@@ -134,6 +134,7 @@ uv run uvicorn kuechenzettel_api.main:app --reload
 
 ```powershell
 cd app; npm run check                                    # ESLint, Prettier, TypeScript, Jest
+cd app; npm run db:generate                              # nur nach Änderungen am lokalen DB-Schema
 cd backend; uv run ruff check .; uv run ruff format --check .; uv run pytest
 npx supabase test db                                     # aus dem Hauptordner, Supabase muss laufen
 ```

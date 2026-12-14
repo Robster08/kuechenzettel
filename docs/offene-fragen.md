@@ -30,7 +30,7 @@
 | A5 | **Eigene Sync-Schicht** statt PowerSync o. ä. (Begründung in `architektur.md` 3.1). | PowerSync würde M1 um ca. 2 Abende verkürzen, aber einen weiteren Dienst ins Spiel bringen. |
 | A6 | Für den MVP **kein Backend-Deployment**; Cloud Run erst ab V3. | Keine. |
 | A7 | Rezeptschritte als eigene Zeilen statt ein Textfeld. | Ein Markdown-Feld wäre einfacher; Konflikte nur bei gleichzeitiger Bearbeitung desselben Rezepts. |
-| A9 | Startdaten (Kategorien, Lagerorte, ~150 Artikel) als JSON-Datei, die beim Anlegen des Haushalts eingespielt wird. | – |
+| A9 | Startdaten (Kategorien, Lagerorte, ~150 Artikel) als JSON-Datei, die beim Anlegen des Haushalts eingespielt wird. | Umgesetzt: `app/src/db/startdata.json`; frei änderbar, gilt nur für neu angelegte Haushalte. |
 | A11 | Verteilung als **APK per EAS-Link**, kein Play-Store-Konto. | Native Änderungen müssen per neuem APK installiert werden; JS-Änderungen kommen per EAS Update. |
 | A12 | Kein Staging-System; Entwicklung gegen lokale Supabase, Produktion = echte Daten. | – |
 | A13 | Rezepte im MVP ohne Foto und ohne Tags, wenn es eng wird. | – |

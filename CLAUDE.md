@@ -48,6 +48,7 @@ docs/       Konzept
 App (in `app/`):
 - `npx expo install <paket>` statt `npm install` für Laufzeit-Pakete (wählt SDK-kompatible Versionen). Dev-Pakete: `npx expo install <paket> -- --save-dev`.
 - `npm run check` – ESLint, Prettier, TypeScript, Jest. **Vor jedem „fertig“ ausführen.**
+- `npm run db:generate` – nach Änderungen an `src/db/schema.ts`: erzeugt eine neue lokale Migration und bündelt sie in `src/db/migrations/migrations.ts`. Erzeugte Migrationen nie von Hand ändern.
 - `npm start` / `npx expo run:android` (Development Build nötig, kein Expo Go).
 - Expo ändert APIs mit jedem SDK: vor Code an Expo-/RN-APIs die Doku zur installierten Version lesen (siehe `app/AGENTS.md`).
 

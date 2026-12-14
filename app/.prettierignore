@@ -4,3 +4,5 @@ dist
 android
 ios
 package-lock.json
+# von drizzle-kit erzeugt (npm run db:generate)
+src/db/migrations

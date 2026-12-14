@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider, useTheme } from 'react-native-paper';
 
+import { DatabaseGate } from '@/db/DatabaseGate';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
@@ -22,12 +23,14 @@ export default function RootLayout() {
   return (
     <PaperProvider theme={theme}>
       <StatusBar style="auto" />
-      <AuthProvider>
-        <HouseholdProvider>
-          <SplashScreenController />
-          <RootNavigator />
-        </HouseholdProvider>
-      </AuthProvider>
+      <DatabaseGate>
+        <AuthProvider>
+          <HouseholdProvider>
+            <SplashScreenController />
+            <RootNavigator />
+          </HouseholdProvider>
+        </AuthProvider>
+      </DatabaseGate>
     </PaperProvider>
   );
 }

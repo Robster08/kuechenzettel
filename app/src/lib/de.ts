@@ -79,8 +79,14 @@ export const de = {
     share: 'Code teilen',
     shareMessage: (code: string) =>
       `Komm in unseren Haushalt bei Küchenzettel: Melde dich in der App an und gib den Code ${code} ein (48 Stunden gültig).`,
+    catalog: (items: number, categories: number, locations: number) =>
+      `${items} Artikel · ${categories} Kategorien · ${locations} Lagerorte`,
+    catalogEmpty: 'Noch keine Artikel auf diesem Gerät.',
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
+  },
+  database: {
+    migrationFailed: 'Die lokale Datenbank konnte nicht vorbereitet werden.',
   },
   config: {
     missingSupabase:

@@ -74,6 +74,12 @@ app/
     lib/               # Supabase-Client, Backend-Client, Texte (de.ts)
 ```
 
+**Lokale Datenbank (Stand M1, Schritt 2):**
+- Schema in `src/db/schema.ts` – dieselben Tabellen- und Spaltennamen wie in Postgres, damit Patches 1:1 passen. SQLite kennt weniger Typen: uuid/Zeitstempel/Datum als Text (ISO), boolean als 0/1, `recipe.tags` als JSON-Text.
+- Migrationen erzeugt `drizzle-kit` (`npm run db:generate`); ein kleines Skript bündelt die SQL-Dateien in `src/db/migrations/migrations.ts`, damit Metro sie ohne Babel-/Metro-Sonderkonfiguration lädt. `src/db/DatabaseGate.tsx` spielt sie beim Start ein, solange bleibt der Startbildschirm.
+- Schreiben geht über `insertWithOutbox()` (`src/db/outbox.ts`): Zeilen anlegen und je Zeile einen Patch (Spaltennamen wie in Postgres, ohne die vom Server gesetzten `updated_at`/`updated_by`) in die Tabelle `outbox` – in einer Transaktion.
+- Startdaten (`src/db/startdata.json`, Story A3): 12 Kategorien, 4 Lagerorte, ~150 Artikel. Eingespielt nur auf dem Gerät, das den Haushalt anlegt – wer beitritt, bekommt den Katalog per Sync, sonst würden die Startdaten Änderungen der anderen Person überschreiben. IDs sind deterministisch (`seedId()`), ein Merker in localStorage holt ein abgebrochenes Einspielen beim nächsten Start nach.
+
 Jede Nutzeraktion ist **eine Funktion in `domain/` + eine lokale Transaktion**: Sie ändert lokale Tabellen und schreibt dieselben Änderungen als Patches in die Outbox. Beispiel „Abhaken“: Listeneintrag ändern, Kauf anlegen, Vorrat auf `available` – drei Patches in einer SQLite-Transaktion.
 
 ## 3. Sync- und Offline-Strategie

@@ -24,3 +24,15 @@ export function perItemId(
 ): string {
   return uuidv5(`${kind}:${householdId}:${itemId}`, KUECHENZETTEL_NAMESPACE);
 }
+
+/**
+ * ID für einen Datensatz aus den Startdaten. Deterministisch, damit ein wiederholtes
+ * Einspielen (z. B. nach einem Absturz mittendrin) dieselben Zeilen trifft statt Duplikate anzulegen.
+ */
+export function seedId(
+  kind: 'category' | 'storage_location' | 'item',
+  householdId: string,
+  key: string,
+): string {
+  return uuidv5(`seed:${kind}:${householdId}:${key}`, KUECHENZETTEL_NAMESPACE);
+}
