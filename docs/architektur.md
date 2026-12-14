@@ -127,7 +127,7 @@ sequenceDiagram
 - Auslöser: nach jeder Aktion (entprellt 500 ms), beim App-Start, bei Netz-Rückkehr (`@react-native-community/netinfo`), alle 60 s solange Outbox nicht leer.
 - `sync_push` spielt jeden Patch in einem eigenen Teilschritt ein (erst `update` der übergebenen Spalten, sonst `insert`) und meldet abgelehnte Patches einzeln mit Index und Fehlercode zurück. Abgelehnte bleiben mit Fehlertext (`outbox.error`) stehen und werden nicht erneut gesendet; die Einstellungen zeigen ihre Anzahl. Netzfehler lassen die Outbox unverändert.
 - Bei Fehler: exponentieller Backoff (ab M1, Schritt 4).
-- Stand M1, Schritt 3: Auslöser sind App-Start, Vordergrund, neue Outbox-Einträge (entprellt 500 ms) und Wischen nach unten in der Liste. Netzwechsel, 60-s-Takt und Backoff folgen in Schritt 4.
+- Auslöser (`src/sync/SyncProvider.tsx`): App-Start, Vordergrund, Netz-Rückkehr, Realtime-Hinweis, neue Outbox-Einträge (entprellt 500 ms), 60-s-Takt und Wischen nach unten. Ohne Netz laufen keine automatischen Versuche; nach Fehlern Backoff 2 s, 4 s … höchstens 5 min.
 
 **Pull**
 - Je Tabelle ein Cursor (`updated_at` der neuesten gesehenen Zeile). Abfrage `updated_at > cursor − 5 s` – die Überlappung fängt Transaktionen ab, die mit leicht älterem Zeitstempel committen; Einspielen ist idempotent.

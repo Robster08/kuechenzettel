@@ -56,6 +56,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
    - Stand: erledigt. `sync_push` (Migration `…_sync_push.sql`, pgTAP-Tests), Push aus der Outbox, Pull je Tabelle ab Cursor, abgelehnte Patches bleiben markiert stehen. Doppelte neue Artikel werden noch abgelehnt statt umgeleitet (Schritt 5).
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
+   - Stand: erledigt. Realtime-Ereignisse lösen einen Pull aus (entprellt 300 ms), Netz-Rückkehr per NetInfo, 60-s-Takt für die Outbox, Backoff 2 s … 5 min (`src/sync/status.ts`), Anzeige im Kopf (offline / Abgleich hakt / wird übertragen).
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)

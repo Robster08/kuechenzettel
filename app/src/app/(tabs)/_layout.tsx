@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
-import { type ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
 
 import { de } from '@/lib/de';
+import { SyncIndicator } from '@/ui/SyncIndicator';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -28,11 +29,14 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.onSurface,
         headerRight: () => (
-          <IconButton
-            icon="cog-outline"
-            accessibilityLabel={de.settings.open}
-            onPress={() => router.push('/settings')}
-          />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <SyncIndicator />
+            <IconButton
+              icon="cog-outline"
+              accessibilityLabel={de.settings.open}
+              onPress={() => router.push('/settings')}
+            />
+          </View>
         ),
       }}
     >

@@ -25,7 +25,7 @@ import {
  * Reihenfolge beim Pull: erst die Tabellen, auf die andere verweisen. Lokal gibt es zwar keine
  * Fremdschlüssel, aber so zeigt die Oberfläche nie einen Listeneintrag ohne seinen Artikel.
  */
-const PULL_ORDER: SyncedTableName[] = [
+export const PULL_ORDER: SyncedTableName[] = [
   'category',
   'storage_location',
   'item',

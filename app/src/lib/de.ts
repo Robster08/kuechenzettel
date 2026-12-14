@@ -26,6 +26,14 @@ export const de = {
     checkOffHint: 'Antippen zum Abhaken',
     syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
   },
+  sync: {
+    /** Kurztexte der Anzeige im Kopf (siehe src/ui/SyncIndicator.tsx). */
+    indicator: {
+      offline: 'offline',
+      error: 'Abgleich hakt',
+      pending: 'wird übertragen',
+    },
+  },
   pantryStatus: {
     available: 'da',
     low: 'knapp',
