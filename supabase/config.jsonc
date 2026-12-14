@@ -229,7 +229,8 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Lokal landen alle Mails in Mailpit – 2 pro Stunde reichen zum Testen der Anmeldung nicht.
+      "email_sent": 30,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -283,13 +284,19 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Deutsche Vorlagen mit Anmeldecode ({{ .Token }}) und Magic Link ({{ .ConfirmationURL }}).
+      // Erstanmeldung nutzt "confirmation", jede weitere "magic_link". In der Cloud dieselben Texte
+      // im Dashboard unter Authentication → Emails eintragen (siehe README, Deployment).
+      "template": {
+        "confirmation": {
+          "subject": "Dein Anmeldecode für Küchenzettel",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "magic_link": {
+          "subject": "Dein Anmeldecode für Küchenzettel",
+          "content_path": "./supabase/templates/magic_link.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

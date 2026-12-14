@@ -105,6 +105,7 @@ In `.env.local` den **anon key** aus `npx supabase status` eintragen. Die URL h�
 
 - Emulator: `http://10.0.2.2:54321` (so erreicht der Emulator den Rechner)
 - Echtes Handy im selben WLAN: `http://<IP des Rechners>:54321` (IP über `ipconfig`, ggf. Windows-Firewall für Port 54321 freigeben)
+- Einfacher, solange Handy bzw. Emulator per USB/adb verbunden sind: `http://127.0.0.1:54321` und einmal pro Verbindung `adb reverse tcp:54321 tcp:54321` – das leitet den Port über das Kabel zum Rechner. Funktioniert für Handy und Emulator gleichermaßen, geht aber nach Ausstecken oder Neustart verloren.
 
 Die App braucht einen **Development Build** (eigene Entwickler-App statt „Expo Go“, weil wir native Module wie SQLite nutzen):
 
@@ -115,6 +116,8 @@ npx expo run:android
 Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert sie auf dem laufenden Emulator bzw. dem verbundenen Handy und startet den Entwicklungsserver. Danach reicht `npm start`; Code-Änderungen erscheinen sofort in der App. Ein neuer Build ist nur nötig, wenn native Pakete hinzukommen.
 
 **Ab Android 17:** Beim ersten Start fragt das System „Allow Küchenzettel to find, connect to … nearby devices?“. Das ist die Berechtigung für das lokale Netz – mit **Allow** bestätigen. Sonst darf die App den Entwicklungsserver auf dem Rechner nicht erreichen und zeigt „Unable to load script“. Falls versehentlich abgelehnt: *Einstellungen → Apps → Küchenzettel → Berechtigungen → Geräte in der Nähe* erlauben und die App neu starten.
+
+**Anmelden (lokal):** In der App eine beliebige Test-Adresse eingeben (z. B. `person1@test.local`) und „Anmeldecode senden“ tippen. Die Mail landet nicht im echten Postfach, sondern in **Mailpit**: <http://127.0.0.1:54324>. Den 6-stelligen Code in der App eingeben. Der Link in der Mail funktioniert lokal nicht (er zeigt auf `127.0.0.1`). Google ist lokal ausgegraut – das geht erst mit Supabase Cloud (siehe Deployment). Abmelden: Symbol oben rechts.
 
 ### 5. Backend starten (erst ab V3 relevant)
 
@@ -146,8 +149,14 @@ npx supabase test db                                     # aus dem Hauptordner, 
    npx supabase link --project-ref <project-ref>
    npx supabase db push
    ```
-3. *Authentication → URL Configuration*: `kuechenzettel://**` als Redirect-URL eintragen. Google-Login wird in M1 eingerichtet.
-4. Projekt-URL und anon key (*Project Settings → API*) werden als EAS-Umgebungsvariablen hinterlegt (nächster Abschnitt).
+3. *Authentication → URL Configuration*: `kuechenzettel://**` als Redirect-URL eintragen.
+4. *Authentication → Emails → Templates*: Für **Confirm signup** und **Magic Link** Betreff und Text aus `supabase/templates/confirmation.html` bzw. `magic_link.html` übernehmen (enthalten Code und Link). Hinweis: Der eingebaute Mailversand der Cloud schickt nur an Mitglieder des Supabase-Teams und nur wenige Mails pro Stunde – für den Alltag eigenen SMTP-Versand eintragen (*Authentication → Emails → SMTP Settings*).
+5. **Google-Anmeldung:**
+   - In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen (kostenlos, ohne Abrechnung), *APIs & Dienste → OAuth-Zustimmungsbildschirm* einrichten (Typ „Extern“, beide Google-Konten als Testnutzer).
+   - *Anmeldedaten → OAuth-Client-ID erstellen* → Typ **Webanwendung**, autorisierte Weiterleitungs-URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
+   - Client-ID und Clientschlüssel in Supabase unter *Authentication → Sign In / Providers → Google* eintragen und aktivieren. Der Schlüssel gehört nur dorthin, nie ins Repo.
+   - Die App merkt das von selbst: Der Google-Knopf ist aktiv, sobald Supabase Google meldet.
+6. Projekt-URL und anon key (*Project Settings → API*) werden als EAS-Umgebungsvariablen hinterlegt (nächster Abschnitt).
 
 ### App (EAS)
 

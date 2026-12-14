@@ -156,7 +156,11 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 
 ## 4. Authentifizierung
 
-- Supabase Auth, Anmeldung per **Google** (ein Tipp, beide haben Google-Konten) oder **E-Mail-Magic-Link** als Fallback. Kein Passwort.
+- Supabase Auth, Anmeldung per **Google** (ein Tipp, beide haben Google-Konten) oder **E-Mail** als Fallback. Kein Passwort.
+  - Die E-Mail enthält einen **6-stelligen Code** und einen **Magic Link**. Der Code funktioniert überall (auch lokal, wo der Link auf `127.0.0.1` zeigt und am Handy nicht aufgeht); der Link ist bequemer, wenn die Mail am Handy geöffnet wird.
+  - Magic Link und Google laufen über **PKCE**: Der Rücksprung `kuechenzettel://auth/callback?code=…` trägt nur einen Einmal-Code, den die App mit dem lokal gespeicherten Geheimnis gegen eine Sitzung tauscht (Screen `app/src/app/auth/callback.tsx`). SHA-256 dafür kommt über `expo-crypto` (`app/src/lib/cryptoPolyfill.ts`).
+  - Google öffnet sich im System-Browser (Custom Tab, `expo-web-browser`), kein natives Google-SDK. Braucht einen OAuth-Client in der Google Cloud Console und eine https-Adresse – testbar daher erst mit Supabase Cloud.
+  - Navigation: `Stack.Protected` im Wurzel-Layout – ohne Sitzung nur Anmeldung und Rücksprung erreichbar, mit Sitzung nur die Tabs.
 - Sitzung in `expo-secure-store`; Supabase-Client erneuert das Token automatisch.
 - Erststart: Nach Login prüft die App, ob ein `household_member`-Eintrag existiert. Wenn nein: „Neuen Haushalt anlegen“ oder „Einladungscode eingeben“ (Postgres-Funktionen `create_household()` und `redeem_invitation(code)`).
 - Ist das Token offline abgelaufen, arbeitet die App lokal weiter; der Sync wartet auf erneuerte Anmeldung.

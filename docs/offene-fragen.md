@@ -9,7 +9,7 @@
 | E1 | App-Name | **Küchenzettel** (Paketname z. B. `de.kuechenzettel.app`) | Arbeitstitel-Hinweis entfernt |
 | E2 | Codesprache | **Alles Englisch** in Datenbank und Code, Oberfläche deutsch | `datenmodell.md` komplett umgestellt, Zuordnungstabelle in Abschnitt 6; Architektur und UX-Flows angepasst |
 | E3 | Vorrat | **Ein MHD je Artikel** (frühestes Datum pflegen) | Annahme bestätigt |
-| E4 | Anmeldung | **Google + Magic Link** als Fallback | Wie in `architektur.md` beschrieben |
+| E4 | Anmeldung | **Google + E-Mail** als Fallback; die E-Mail enthält **Code und Magic Link** (Code, weil der Link lokal am Handy nicht aufgeht) | Wie in `architektur.md` beschrieben |
 | E5 | Bring-Daten | **Kein Import**, frischer Start | Story E2 entfällt, Startdaten (A3) werden Muss, M4 ohne Import |
 | E6 | Listen | **Eine Liste**, eine Kategorie-Reihenfolge | Annahmen bestätigt |
 | E7 | Konten | **Nur GitHub vorhanden**; Supabase und Expo werden in M0 angelegt, Google Cloud und Anthropic erst in V3 | M0 um Kontenanlage ergänzt |
