@@ -2,3 +2,6 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+
+# PowerShell-Skripte mit Windows-Zeilenenden (Windows PowerShell 5.1)
+*.ps1 text eol=crlf

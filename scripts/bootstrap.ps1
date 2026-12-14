@@ -1,0 +1,232 @@
+﻿<#
+.SYNOPSIS
+  Richtet die Entwicklungsumgebung für Küchenzettel auf einem Windows-Rechner ein.
+
+.DESCRIPTION
+  Kann beliebig oft ausgeführt werden; bereits Erledigtes wird übersprungen.
+    1. Werkzeuge prüfen (Git, Node.js, uv, gitleaks per winget; Docker Desktop und Android Studio nur Hinweis)
+    2. Git-Identität prüfen: Commits nur mit anonymer GitHub-Adresse (Repo ist öffentlich)
+    3. Abhängigkeiten installieren (npm in app/, uv in backend/)
+    4. app/.env.local aus app/.env.example anlegen
+    5. Docker-Zugriff prüfen
+    6. Optional (-StartSupabase): lokale Supabase starten, anon-Key eintragen, Datenbank-Tests ausführen
+
+  Bewusst NICHT enthalten: Konten anlegen, Anmeldungen, Geheimnisse setzen.
+  Läuft mit Windows PowerShell 5.1 und PowerShell 7.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1 -StartSupabase -Yes -GitHubUser Robster08
+#>
+[CmdletBinding()]
+param(
+    # Lokale Supabase starten, anon-Key in app/.env.local eintragen und pgTAP-Tests ausführen.
+    [switch]$StartSupabase,
+    # Fehlende Werkzeuge ohne Rückfrage per winget installieren.
+    [switch]$Yes,
+    # GitHub-Benutzername für die anonyme Commit-Adresse (sonst wird nachgefragt).
+    [string]$GitHubUser
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$warnings = New-Object System.Collections.Generic.List[string]
+
+function Write-Step([string]$text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
+function Write-Ok([string]$text) { Write-Host "    OK  $text" -ForegroundColor Green }
+function Write-Info([string]$text) { Write-Host "        $text" }
+function Add-Warning([string]$text) {
+    Write-Host "    !!  $text" -ForegroundColor Yellow
+    $warnings.Add($text)
+}
+
+function Update-SessionPath {
+    # Nach winget-Installationen den PATH der laufenden Sitzung auffrischen.
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+
+function Test-Command([string]$name) {
+    return [bool](Get-Command $name -ErrorAction SilentlyContinue)
+}
+
+function Confirm-Action([string]$question) {
+    if ($Yes) { return $true }
+    $answer = Read-Host "    $question [J/n]"
+    return ($answer -eq '' -or $answer -match '^[jJyY]')
+}
+
+function Install-WithWinget([string]$displayName, [string]$wingetId, [string]$command) {
+    if (Test-Command $command) {
+        Write-Ok "$displayName vorhanden"
+        return
+    }
+    if (-not (Test-Command 'winget')) {
+        Add-Warning "$displayName fehlt und winget ist nicht verfügbar - bitte manuell installieren."
+        return
+    }
+    if (-not (Confirm-Action "$displayName fehlt. Jetzt per winget installieren?")) {
+        Add-Warning "$displayName fehlt (Installation übersprungen)."
+        return
+    }
+    winget install --id $wingetId -e --silent --accept-source-agreements --accept-package-agreements
+    Update-SessionPath
+    if (Test-Command $command) {
+        Write-Ok "$displayName installiert"
+    } else {
+        Add-Warning "$displayName wurde installiert, ist aber in dieser Sitzung noch nicht im PATH. Neues Terminal öffnen und Skript erneut starten."
+    }
+}
+
+function Invoke-Native([string]$description, [scriptblock]$block) {
+    # Externe Programme setzen $LASTEXITCODE statt Exceptions zu werfen.
+    & $block
+    if ($LASTEXITCODE -ne 0) { throw "$description ist fehlgeschlagen (Exit-Code $LASTEXITCODE)." }
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '1/6 Werkzeuge'
+Update-SessionPath
+Install-WithWinget 'Git' 'Git.Git' 'git'
+Install-WithWinget 'Node.js (LTS)' 'OpenJS.NodeJS.LTS' 'node'
+Install-WithWinget 'uv (Python)' 'astral-sh.uv' 'uv'
+Install-WithWinget 'gitleaks' 'Gitleaks.Gitleaks' 'gitleaks'
+
+if (Test-Command 'node') {
+    $nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])
+    if ($nodeMajor -lt 22) {
+        Add-Warning "Node.js $nodeMajor ist zu alt (mindestens 22, CI nutzt 24): winget upgrade OpenJS.NodeJS.LTS"
+    }
+}
+
+if (Test-Command 'docker') {
+    Write-Ok 'Docker vorhanden'
+} else {
+    Add-Warning 'Docker Desktop fehlt - Installation siehe README, Abschnitt 1 (Admin-Rechte und Neustart nötig).'
+}
+
+$sdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+if (Test-Path (Join-Path $sdkPath 'platform-tools\adb.exe')) {
+    Write-Ok "Android SDK vorhanden ($sdkPath)"
+    if (-not $env:ANDROID_HOME) { Add-Warning 'ANDROID_HOME ist nicht gesetzt - siehe README, Abschnitt 1 (Android Studio).' }
+} else {
+    Add-Warning 'Android Studio / Android SDK fehlt - nur für Emulator und lokale Builds nötig, siehe README.'
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '2/6 Git-Identität (öffentliches Repo: nur anonyme GitHub-Adresse)'
+if (Test-Command 'git') {
+    $email = git -C $repoRoot config user.email
+    if ($email -match '@users\.noreply\.github\.com$') {
+        Write-Ok "Commits laufen unter $(git -C $repoRoot config user.name) <$email>"
+    } else {
+        if (-not $GitHubUser) {
+            $GitHubUser = Read-Host '    GitHub-Benutzername (für Name und noreply-Adresse der Commits)'
+        }
+        $user = $null
+        if ($GitHubUser) {
+            try { $user = Invoke-RestMethod "https://api.github.com/users/$GitHubUser" }
+            catch { Add-Warning "GitHub-Nutzer '$GitHubUser' nicht abrufbar: $($_.Exception.Message)" }
+        }
+        if ($user) {
+            $noreply = "$($user.id)+$($user.login)@users.noreply.github.com"
+            git -C $repoRoot config user.name $user.login
+            git -C $repoRoot config user.email $noreply
+            Write-Ok "Gesetzt (nur für dieses Repo): $($user.login) <$noreply>"
+        } elseif (-not $GitHubUser) {
+            Add-Warning 'Keine Git-Identität gesetzt - vor dem ersten Commit nachholen (Skript erneut starten).'
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '3/6 Abhängigkeiten'
+if (Test-Command 'npm') {
+    Push-Location (Join-Path $repoRoot 'app')
+    try { Invoke-Native 'npm install' { npm install --no-fund --no-audit } } finally { Pop-Location }
+    Write-Ok 'App-Pakete installiert (app/node_modules)'
+} else {
+    Add-Warning 'npm fehlt - App-Pakete nicht installiert.'
+}
+if (Test-Command 'uv') {
+    Push-Location (Join-Path $repoRoot 'backend')
+    try { Invoke-Native 'uv sync' { uv sync } } finally { Pop-Location }
+    Write-Ok 'Backend-Umgebung eingerichtet (backend/.venv)'
+} else {
+    Add-Warning 'uv fehlt - Backend-Umgebung nicht eingerichtet.'
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '4/6 Konfiguration'
+$envExample = Join-Path $repoRoot 'app\.env.example'
+$envLocal = Join-Path $repoRoot 'app\.env.local'
+if (Test-Path $envLocal) {
+    Write-Ok 'app/.env.local vorhanden (wird nicht überschrieben)'
+} else {
+    Copy-Item $envExample $envLocal
+    Write-Ok 'app/.env.local aus .env.example angelegt'
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '5/6 Docker-Zugriff'
+$dockerReady = $false
+if (Test-Command 'docker') {
+    # PowerShell 5.1 macht aus umgeleitetem stderr Fehlerobjekte - hier nur Text auswerten, nicht abbrechen.
+    $ErrorActionPreference = 'Continue'
+    $dockerOutput = (docker info 2>&1 | Out-String)
+    $dockerExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($dockerExit -eq 0) {
+        $dockerReady = $true
+        Write-Ok 'Docker-Engine erreichbar'
+    } elseif ($dockerOutput -match 'permission denied|Zugriff verweigert|Access is denied') {
+        Add-Warning ("Kein Zugriff auf Docker: Das Konto ist nicht in der Gruppe docker-users. In einer Admin-PowerShell: " +
+            "Add-LocalGroupMember -Group docker-users -Member `"$env:USERDOMAIN\$env:USERNAME`" - danach ab- und wieder anmelden.")
+    } else {
+        Add-Warning 'Docker-Engine nicht erreichbar - Docker Desktop starten und warten, bis "Engine running" angezeigt wird.'
+    }
+}
+
+# ---------------------------------------------------------------------------
+Write-Step '6/6 Lokale Supabase'
+if (-not $StartSupabase) {
+    Write-Info 'Übersprungen. Mit -StartSupabase starten, Key eintragen und Datenbank-Tests ausführen.'
+} elseif (-not $dockerReady) {
+    Add-Warning 'Supabase nicht gestartet, weil Docker nicht erreichbar ist.'
+} else {
+    Push-Location $repoRoot
+    try {
+        Invoke-Native 'supabase start' { npx --yes supabase start }
+        $status = npx --yes supabase status -o env | Out-String
+        $keyMatch = [regex]::Match($status, '(?m)^(?:ANON_KEY|PUBLISHABLE_KEY)="?([^"\r\n]+)"?')
+        if ($keyMatch.Success) {
+            $content = Get-Content $envLocal -Raw
+            $content = [regex]::Replace($content, '(?m)^EXPO_PUBLIC_SUPABASE_ANON_KEY=.*$',
+                "EXPO_PUBLIC_SUPABASE_ANON_KEY=$($keyMatch.Groups[1].Value)")
+            [IO.File]::WriteAllText($envLocal, $content, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Ok 'Lokaler anon-Key in app/.env.local eingetragen'
+            Write-Info 'URL dort: 10.0.2.2 für den Emulator; für ein echtes Handy die WLAN-IP dieses Rechners eintragen.'
+        } else {
+            Add-Warning 'anon-Key nicht gefunden - mit "npx supabase status" anzeigen und in app/.env.local eintragen.'
+        }
+        Invoke-Native 'supabase test db' { npx --yes supabase test db }
+        Write-Ok 'Datenbank-Tests bestanden'
+    } finally { Pop-Location }
+}
+
+# ---------------------------------------------------------------------------
+Write-Host ''
+if ($warnings.Count -eq 0) {
+    Write-Host 'Fertig - alles eingerichtet.' -ForegroundColor Green
+} else {
+    Write-Host "Fertig, aber $($warnings.Count) Punkt(e) offen:" -ForegroundColor Yellow
+    foreach ($w in $warnings) { Write-Host "  - $w" -ForegroundColor Yellow }
+}
+Write-Host @'
+
+Nächste Schritte (siehe README):
+  cd app; npx expo run:android      # App auf Emulator/Handy bauen und starten
+  cd app; npm run check             # Lint, Format, Typecheck, Tests
+'@
