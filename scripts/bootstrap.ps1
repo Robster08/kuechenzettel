@@ -202,7 +202,7 @@ if (-not $StartSupabase) {
         $status = npx --yes supabase status -o env | Out-String
         $keyMatch = [regex]::Match($status, '(?m)^(?:ANON_KEY|PUBLISHABLE_KEY)="?([^"\r\n]+)"?')
         if ($keyMatch.Success) {
-            $content = Get-Content $envLocal -Raw
+            $content = Get-Content $envLocal -Raw -Encoding UTF8
             $content = [regex]::Replace($content, '(?m)^EXPO_PUBLIC_SUPABASE_ANON_KEY=.*$',
                 "EXPO_PUBLIC_SUPABASE_ANON_KEY=$($keyMatch.Groups[1].Value)")
             [IO.File]::WriteAllText($envLocal, $content, (New-Object System.Text.UTF8Encoding($false)))
