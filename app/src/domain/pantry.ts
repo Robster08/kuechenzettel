@@ -9,6 +9,7 @@ import {
   type ShoppingSource,
   type ShoppingState,
 } from './shopping';
+import { normalizeItemName } from './names';
 
 // ---------------------------------------------------------------------------
 // Status (C2)
@@ -43,6 +44,71 @@ export function groupByLocation<T extends PantryEntry>(
   noLocationTitle: string,
 ): ListSection<T>[] {
   return groupEntries(entries, (e) => e.locationId, locations, noLocationTitle);
+}
+
+/** Reihenfolge bei Gruppierung nach Status: was fehlt, zuerst. */
+export const STATUS_ORDER: PantryStatus[] = ['empty', 'low', 'available'];
+
+/** Gruppiert nach Status (leer, knapp, da), innerhalb alphabetisch. */
+export function groupByStatus<T extends PantryEntry>(
+  entries: T[],
+  titles: Record<PantryStatus, string>,
+): ListSection<T>[] {
+  const groups = STATUS_ORDER.map((status, i) => ({
+    id: status,
+    name: titles[status],
+    sortOrder: i,
+  }));
+  return groupEntries(entries, (e) => e.status, groups, '');
+}
+
+/** Filter über dem Vorrat (C1): Name enthält den Suchtext (ohne Groß-/Kleinschreibung, Umlaute egal). */
+export function filterPantry<T extends PantryEntry>(entries: T[], query: string): T[] {
+  const q = normalizeItemName(query);
+  if (!q) return entries;
+  return entries.filter((e) => normalizeItemName(e.itemName).includes(q));
+}
+
+// ---------------------------------------------------------------------------
+// Läuft bald ab (C4)
+// ---------------------------------------------------------------------------
+
+/** Ganze Tage von heute bis zum MHD (negativ = abgelaufen), unabhängig von der Uhrzeit. */
+export function daysUntil(bestBefore: string, today: Date): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(bestBefore);
+  if (!match) return null;
+  const due = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due - now) / 86_400_000);
+}
+
+export type ExpiryState = 'expired' | 'soon' | null;
+
+/** Abgelaufen (MHD vor heute) oder bald (heute bis `thresholdDays` Tage)? */
+export function expiryState(
+  bestBefore: string | null,
+  today: Date,
+  thresholdDays: number,
+): ExpiryState {
+  const days = bestBefore ? daysUntil(bestBefore, today) : null;
+  if (days === null) return null;
+  if (days < 0) return 'expired';
+  return days <= thresholdDays ? 'soon' : null;
+}
+
+/** Übersicht „Läuft bald ab“: abgelaufene und bald ablaufende Einträge, frühestes MHD zuerst. */
+export function expiringEntries<T extends PantryEntry>(
+  entries: T[],
+  today: Date,
+  thresholdDays: number,
+): T[] {
+  return entries
+    .filter((e) => expiryState(e.bestBefore, today, thresholdDays) !== null)
+    .sort(
+      (a, b) =>
+        (a.bestBefore ?? '').localeCompare(b.bestBefore ?? '') ||
+        a.itemName.localeCompare(b.itemName, 'de'),
+    );
 }
 
 /** MHD (`JJJJ-MM-TT`) für die Anzeige: „16.12.“ im laufenden Jahr, sonst „16.12.27“. */

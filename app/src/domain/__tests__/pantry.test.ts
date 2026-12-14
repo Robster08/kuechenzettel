@@ -3,9 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import {
   bestBeforeFromPreset,
   bestBeforeInputText,
+  daysUntil,
   decidePantryAdd,
+  expiringEntries,
+  expiryState,
+  filterPantry,
   formatBestBefore,
   groupByLocation,
+  groupByStatus,
   listEffectOfPantryStatus,
   nextPantryStatus,
   parseBestBefore,
@@ -221,5 +226,70 @@ describe('bestBeforeInputText', () => {
   it('zeigt das MHD mit zweistelligem Jahr', () => {
     expect(bestBeforeInputText('2027-01-03')).toBe('03.01.27');
     expect(bestBeforeInputText(null)).toBe('');
+  });
+});
+
+describe('Status-Gruppierung und Filter', () => {
+  const entry = (itemName: string, status: 'available' | 'low' | 'empty') => ({
+    id: itemName,
+    itemName,
+    status,
+    bestBefore: null,
+    locationId: null,
+  });
+  const entries = [entry('Reis', 'available'), entry('Milch', 'empty'), entry('Äpfel', 'low')];
+
+  it('gruppiert leer, knapp, da – leere Gruppen fallen weg', () => {
+    const sections = groupByStatus(entries, { empty: 'Leer', low: 'Knapp', available: 'Da' });
+    expect(sections.map((s) => s.title)).toEqual(['Leer', 'Knapp', 'Da']);
+    expect(
+      groupByStatus([entry('Reis', 'available')], { empty: 'L', low: 'K', available: 'D' }),
+    ).toHaveLength(1);
+  });
+
+  it('filtert nach Namensteil, ohne Groß-/Kleinschreibung', () => {
+    expect(filterPantry(entries, 'mil').map((e) => e.itemName)).toEqual(['Milch']);
+    expect(filterPantry(entries, 'ÄPF').map((e) => e.itemName)).toEqual(['Äpfel']);
+    expect(filterPantry(entries, '  ')).toHaveLength(3);
+  });
+});
+
+describe('Läuft bald ab', () => {
+  const today = new Date(2026, 11, 14, 21, 30);
+  const entry = (itemName: string, bestBefore: string | null) => ({
+    id: itemName,
+    itemName,
+    status: 'available' as const,
+    bestBefore,
+    locationId: null,
+  });
+
+  it('zählt ganze Tage, unabhängig von der Uhrzeit', () => {
+    expect(daysUntil('2026-12-14', today)).toBe(0);
+    expect(daysUntil('2026-12-17', today)).toBe(3);
+    expect(daysUntil('2026-12-13', today)).toBe(-1);
+    expect(daysUntil('2027-01-01', today)).toBe(18);
+  });
+
+  it('unterscheidet abgelaufen, bald und später', () => {
+    expect(expiryState('2026-12-13', today, 3)).toBe('expired');
+    expect(expiryState('2026-12-14', today, 3)).toBe('soon');
+    expect(expiryState('2026-12-17', today, 3)).toBe('soon');
+    expect(expiryState('2026-12-18', today, 3)).toBeNull();
+    expect(expiryState(null, today, 3)).toBeNull();
+  });
+
+  it('listet abgelaufene und bald ablaufende, frühestes MHD zuerst', () => {
+    const list = expiringEntries(
+      [
+        entry('Joghurt', '2026-12-16'),
+        entry('Reis', '2027-06-01'),
+        entry('Sahne', '2026-12-10'),
+        entry('Brot', null),
+      ],
+      today,
+      3,
+    );
+    expect(list.map((e) => e.itemName)).toEqual(['Sahne', 'Joghurt']);
   });
 });

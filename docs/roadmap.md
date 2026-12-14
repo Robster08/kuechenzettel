@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2 läuft (Schritt 3 von 5 erledigt). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2 läuft (Schritt 4 von 5 erledigt). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -25,7 +25,7 @@ gantt
 |---|---|---|---|---|
 | **M0 Setup** | Docker Desktop installieren, Konten anlegen (Supabase, Expo), Monorepo, Expo-Dev-Build auf beiden Handys, Supabase lokal + Cloud, Migrationen, RLS-Grundgerüst, Lint/Tests/CI, README, CLAUDE.md | 4 Abende | Leere App mit Login läuft auf beiden Geräten | ✅ erledigt |
 | **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar | ✅ erledigt (kleine Reste, siehe Details) |
-| **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | in Arbeit (Schritt 3 von 5) |
+| **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | in Arbeit (Schritt 4 von 5) |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | offen |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
 | **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | später |
@@ -80,6 +80,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 3. Detailansicht per langem Drücken: Lagerort, MHD mit Schnellwahl, „nie automatisch auf die Liste“, „nicht im Vorrat führen“ (C3, C4).
    - Stand: erledigt. Lagerort je Eintrag (wird Standard, falls der Artikel noch keinen hat), MHD per Schnellwahl (+3 Tage, +1 Woche, +1 Monat) oder Eingabe („16.12.“, „16.12.27“) – bewusst ohne Kalender, der bräuchte ein natives Paket und damit einen neuen Build. „Nicht im Vorrat führen“ blendet nur aus (`track_in_pantry = false`), mit Rückgängig; erneutes Hinzufügen holt den Eintrag samt MHD zurück.
 4. „Läuft bald ab“-Banner, abgelaufene markieren, Schwelle einstellbar; Suche, Gruppierung nach Status (C1, C4).
+   - Stand: erledigt. Über der Liste ein Kasten „N Artikel laufen bald ab“ (abgelaufen und MHD in ≤ Schwelle, frühestes zuerst; Tipp öffnet die Detailansicht). Abgelaufene Einträge rot, bald ablaufende fett mit „morgen“/„in N Tagen“. Schwelle 1/3/7 Tage und Gruppierung (Lagerort/Status) sind Geräte-Einstellungen. Suche per Lupe neben dem Umschalter – bewusst getrennt von der Schnell-Eingabe, deren Vorschläge die Liste verdecken.
 5. Lagerorte verwalten, Hinweis „da“ in der Einkaufsliste (C5, C1).
 
 ### M3 – Rezepte

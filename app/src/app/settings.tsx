@@ -1,13 +1,22 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Button, Divider, HelperText, List, Switch, Text, useTheme } from 'react-native-paper';
+import {
+  Button,
+  Divider,
+  HelperText,
+  List,
+  SegmentedButtons,
+  Switch,
+  Text,
+  useTheme,
+} from 'react-native-paper';
 
 import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
-import { useShowAddedBy } from '@/lib/preferences';
+import { EXPIRY_DAY_OPTIONS, useExpiryDays, useShowAddedBy } from '@/lib/preferences';
 
 /**
  * Einstellungen: Haushalt, Kategorie-Reihenfolge, Abgleich und Konto. Bearbeiten von Lagerorten,
@@ -20,6 +29,7 @@ export default function SettingsScreen() {
   const catalog = useCatalogCounts(household?.id ?? '');
   const outboxCounts = useOutboxCounts();
   const [showAddedBy, setShowAddedBy] = useShowAddedBy();
+  const [expiryDays, setExpiryDays] = useExpiryDays();
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +82,21 @@ export default function SettingsScreen() {
           onPress={() => setShowAddedBy(!showAddedBy)}
           left={(props) => <List.Icon {...props} icon="circle-medium" />}
           right={() => <Switch value={showAddedBy} onValueChange={setShowAddedBy} />}
+        />
+        <List.Item
+          title={de.settings.expiryDays}
+          description={de.settings.expiryDaysHint}
+          left={(props) => <List.Icon {...props} icon="clock-alert-outline" />}
+        />
+        <SegmentedButtons
+          style={styles.segments}
+          density="small"
+          value={String(expiryDays)}
+          onValueChange={(value) => setExpiryDays(Number(value))}
+          buttons={EXPIRY_DAY_OPTIONS.map((days) => ({
+            value: String(days),
+            label: de.settings.expiryDayOption(days),
+          }))}
         />
         <List.Item
           title={de.settings.syncTitle}
@@ -145,6 +170,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  segments: { marginHorizontal: 16, marginBottom: 8 },
   content: { paddingBottom: 32 },
   block: { paddingHorizontal: 16, gap: 12 },
   codeBox: { alignItems: 'center', gap: 12, paddingVertical: 8 },

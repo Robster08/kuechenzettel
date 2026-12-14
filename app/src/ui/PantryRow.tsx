@@ -18,6 +18,7 @@ import { PantryStatusChip } from './PantryStatusChip';
 export function PantryRow({
   name,
   description,
+  descriptionTone,
   status,
   onList,
   onTapStatus,
@@ -26,6 +27,8 @@ export function PantryRow({
 }: {
   name: string;
   description?: string;
+  /** MHD hervorheben: abgelaufen (rot) oder bald (fett). */
+  descriptionTone?: 'expired' | 'soon';
   status: PantryStatus;
   onList: boolean;
   onTapStatus: () => void;
@@ -57,6 +60,13 @@ export function PantryRow({
         style={{ backgroundColor: theme.colors.background }}
         title={name}
         description={description}
+        descriptionStyle={
+          descriptionTone === 'expired'
+            ? { color: theme.colors.error, fontWeight: 'bold' }
+            : descriptionTone === 'soon'
+              ? { fontWeight: 'bold' }
+              : undefined
+        }
         onLongPress={onLongPress}
         accessibilityHint={`${de.pantry.swipeHint}. ${de.pantry.detailsHint}`}
         right={() => (

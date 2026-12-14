@@ -86,6 +86,18 @@ export const de = {
     undo: 'Rückgängig',
     detailsHint: 'Lange drücken für Lagerort, MHD und Einstellungen',
     untracked: (name: string) => `„${name}“ wird nicht mehr im Vorrat geführt.`,
+    groupByLocation: 'Lagerort',
+    groupByStatus: 'Status',
+    search: 'Im Vorrat suchen',
+    searchPlaceholder: 'Im Vorrat suchen …',
+    statusGroups: { empty: 'Leer', low: 'Knapp', available: 'Da' },
+    noMatches: (query: string) => `Nichts im Vorrat passt zu „${query}“.`,
+    expiringTitle: (count: number) =>
+      count === 1 ? '1 Artikel läuft bald ab' : `${count} Artikel laufen bald ab`,
+    expiredSince: (date: string) => `abgelaufen seit ${date}`,
+    expiresToday: 'MHD heute',
+    expiresIn: (date: string, days: number) =>
+      days === 1 ? `MHD ${date} · morgen` : `MHD ${date} · in ${days} Tagen`,
   },
   pantryDetails: {
     location: 'Lagerort',
@@ -178,6 +190,9 @@ export const de = {
     categoriesHint: 'Reihenfolge wie euer Weg durch den Laden',
     showAddedBy: 'Wer hat’s hinzugefügt',
     showAddedByHint: 'Farbpunkt je Person an den Listeneinträgen',
+    expiryDays: 'Läuft bald ab',
+    expiryDaysHint: 'Hinweis im Vorrat, wenn das MHD so nah ist',
+    expiryDayOption: (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`),
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
   },

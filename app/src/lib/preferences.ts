@@ -48,3 +48,39 @@ export function rememberedUnit(itemId: string): Unit | null {
 export function rememberUnit(itemId: string, unit: Unit): void {
   localStorage.setItem(KEY_UNITS, JSON.stringify({ ...readUnits(), [itemId]: unit }));
 }
+
+const KEY_EXPIRY_DAYS = 'kuechenzettel.pref.expiryDays';
+/** Wählbare Schwellen für „Läuft bald ab“ in Tagen. */
+export const EXPIRY_DAY_OPTIONS = [1, 3, 7] as const;
+
+function readExpiryDays(): number {
+  const value = Number(localStorage.getItem(KEY_EXPIRY_DAYS));
+  return (EXPIRY_DAY_OPTIONS as readonly number[]).includes(value) ? value : 3;
+}
+
+/** „Läuft bald ab“: MHD in höchstens so vielen Tagen (C4) – Standard: 3. */
+export function useExpiryDays(): [number, (value: number) => void] {
+  const value = useSyncExternalStore(subscribe, readExpiryDays);
+  const set = (next: number) => {
+    localStorage.setItem(KEY_EXPIRY_DAYS, String(next));
+    listeners.forEach((l) => l());
+  };
+  return [value, set];
+}
+
+const KEY_PANTRY_GROUPING = 'kuechenzettel.pref.pantryGrouping';
+export type PantryGrouping = 'location' | 'status';
+
+function readPantryGrouping(): PantryGrouping {
+  return localStorage.getItem(KEY_PANTRY_GROUPING) === 'status' ? 'status' : 'location';
+}
+
+/** Vorrat nach Lagerort oder nach Status gruppieren – das Gerät merkt sich die Wahl. */
+export function usePantryGrouping(): [PantryGrouping, (value: PantryGrouping) => void] {
+  const value = useSyncExternalStore(subscribe, readPantryGrouping);
+  const set = (next: PantryGrouping) => {
+    localStorage.setItem(KEY_PANTRY_GROUPING, next);
+    listeners.forEach((l) => l());
+  };
+  return [value, set];
+}
