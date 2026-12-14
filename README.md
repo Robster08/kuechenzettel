@@ -55,8 +55,14 @@ Die folgenden Abschnitte beschreiben die einzelnen Schritte zum Nachlesen oder S
    setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
    ```
    Für den Pfad `%LOCALAPPDATA%\Android\Sdk\platform-tools` einen Eintrag in der Benutzer-Variable `Path` ergänzen (Systemsteuerung → Umgebungsvariablen), damit `adb` gefunden wird.
-   Hinweis: Android-Builds brauchen JDK 17; das mitgelieferte `jbr` von Android Studio passt, ein separat installiertes JDK 20 nicht.
-3. Emulator anlegen: *Device Manager* → *Create Virtual Device* → z. B. Pixel 8, aktuelles Android-Image.
+   Hinweis: Für `JAVA_HOME` immer das mitgelieferte `jbr` von Android Studio verwenden (aktuell JDK 25, funktioniert mit dem Gradle des Projekts); ein separat installiertes JDK 20 passt nicht.
+3. Emulator anlegen: *Device Manager* → *Create Virtual Device* → z. B. Pixel 8, aktuelles Android-Image. (Der Setup-Assistent legt meist schon ein Gerät an.)
+4. **Lange Pfade für den C++-Teil des Builds** (einmalig, sonst bricht `npx expo run:android` mit `ninja: error: mkdir(…): No such file or directory` ab – die Build-Ordner von z. B. `react-native-reanimated` werden über 260 Zeichen lang):
+   - Windows: lange Pfade erlauben, in einer **Admin-PowerShell**:
+     ```powershell
+     Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord
+     ```
+   - Das `ninja` im Android-SDK (`%LOCALAPPDATA%\Android\Sdk\cmake\3.22.1\bin\ninja.exe`, Version 1.10) kann trotzdem keine langen Pfade. Durch ninja ≥ 1.12 ersetzen (`winget install Ninja-build.Ninja`, dann die neue `ninja.exe` dorthin kopieren, das Original vorher als `ninja.exe.orig` sichern). Das Bootstrap-Skript prüft beides und erledigt den ninja-Tausch auf Nachfrage. Nach einer Neuinstallation von CMake über den SDK-Manager ist der Tausch wieder nötig.
 
 **Echtes Handy**
 
@@ -106,7 +112,9 @@ Die App braucht einen **Development Build** (eigene Entwickler-App statt „Expo
 npx expo run:android
 ```
 
-Das baut die App einmalig (dauert beim ersten Mal 5–10 Minuten), installiert sie auf dem laufenden Emulator bzw. dem verbundenen Handy und startet den Entwicklungsserver. Danach reicht `npm start`; Code-Änderungen erscheinen sofort in der App. Ein neuer Build ist nur nötig, wenn native Pakete hinzukommen.
+Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert sie auf dem laufenden Emulator bzw. dem verbundenen Handy und startet den Entwicklungsserver. Danach reicht `npm start`; Code-Änderungen erscheinen sofort in der App. Ein neuer Build ist nur nötig, wenn native Pakete hinzukommen.
+
+**Ab Android 17:** Beim ersten Start fragt das System „Allow Küchenzettel to find, connect to … nearby devices?“. Das ist die Berechtigung für das lokale Netz – mit **Allow** bestätigen. Sonst darf die App den Entwicklungsserver auf dem Rechner nicht erreichen und zeigt „Unable to load script“. Falls versehentlich abgelehnt: *Einstellungen → Apps → Küchenzettel → Berechtigungen → Geräte in der Nähe* erlauben und die App neu starten.
 
 ### 5. Backend starten (erst ab V3 relevant)
 

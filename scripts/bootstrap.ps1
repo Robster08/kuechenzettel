@@ -80,6 +80,64 @@ function Install-WithWinget([string]$displayName, [string]$wingetId, [string]$co
     }
 }
 
+function Get-NinjaVersion([string]$exe) {
+    try { return [version]((& $exe --version | Select-Object -First 1).Trim()) } catch { return $null }
+}
+
+function Find-NewNinja {
+    # winget legt ninja unter WinGet\Packages ab; der Eintrag in WinGet\Links ist nur ein Verweis.
+    $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
+    $found = Get-ChildItem $packages -Directory -Filter 'Ninja-build.Ninja_*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'ninja.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($found) { return $found }
+    $cmd = Get-Command ninja -ErrorAction SilentlyContinue
+    if ($cmd) {
+        $item = Get-Item $cmd.Source
+        if ($item.LinkType -and $item.Target) { return @($item.Target)[0] }
+        return $cmd.Source
+    }
+    return $null
+}
+
+function Update-SdkNinja([string]$sdk) {
+    # Das ninja im SDK-CMake (1.10) kann keine Pfade über 260 Zeichen; ab 1.12 geht es mit LongPathsEnabled.
+    $minimum = [version]'1.12'
+    $sdkNinjas = @(Get-ChildItem (Join-Path $sdk 'cmake') -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'bin\ninja.exe' } | Where-Object { Test-Path $_ })
+    if ($sdkNinjas.Count -eq 0) {
+        Write-Info 'Noch kein CMake im Android-SDK (kommt mit dem ersten Build) - ninja-Prüfung beim nächsten Lauf.'
+        return
+    }
+    $outdated = @($sdkNinjas | Where-Object { $v = Get-NinjaVersion $_; (-not $v) -or ($v -lt $minimum) })
+    if ($outdated.Count -eq 0) {
+        Write-Ok "ninja im Android-SDK unterstützt lange Pfade"
+        return
+    }
+    if (-not (Confirm-Action "ninja im Android-SDK ist zu alt für lange Pfade. Durch ninja >= $minimum ersetzen (Original wird als ninja.exe.orig gesichert)?")) {
+        Add-Warning 'ninja im Android-SDK ist zu alt - der C++-Build kann an langen Pfaden scheitern (siehe README, Abschnitt 1).'
+        return
+    }
+    $newNinja = Find-NewNinja
+    if ((-not $newNinja) -or ((Get-NinjaVersion $newNinja) -lt $minimum)) {
+        if (-not (Test-Command 'winget')) {
+            Add-Warning 'ninja >= 1.12 fehlt und winget ist nicht verfügbar - siehe README, Abschnitt 1.'
+            return
+        }
+        winget install --id Ninja-build.Ninja -e --silent --accept-source-agreements --accept-package-agreements
+        Update-SessionPath
+        $newNinja = Find-NewNinja
+    }
+    if ((-not $newNinja) -or ((Get-NinjaVersion $newNinja) -lt $minimum)) {
+        Add-Warning 'ninja >= 1.12 nicht gefunden - neues Terminal öffnen und Skript erneut starten.'
+        return
+    }
+    foreach ($target in $outdated) {
+        if (-not (Test-Path "$target.orig")) { Copy-Item $target "$target.orig" }
+        Copy-Item $newNinja $target -Force
+        Write-Ok "ninja $(Get-NinjaVersion $target) eingesetzt: $target"
+    }
+}
+
 function Invoke-Native([string]$description, [scriptblock]$block) {
     # Externe Programme setzen $LASTEXITCODE statt Exceptions zu werfen.
     & $block
@@ -111,6 +169,16 @@ $sdkPath = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LO
 if (Test-Path (Join-Path $sdkPath 'platform-tools\adb.exe')) {
     Write-Ok "Android SDK vorhanden ($sdkPath)"
     if (-not $env:ANDROID_HOME) { Add-Warning 'ANDROID_HOME ist nicht gesetzt - siehe README, Abschnitt 1 (Android Studio).' }
+
+    # Der C++-Teil des Android-Builds (z. B. react-native-reanimated) legt Ordner mit über 260 Zeichen an.
+    $longPaths = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled
+    if ($longPaths -eq 1) {
+        Write-Ok 'Lange Pfade in Windows erlaubt'
+    } else {
+        Add-Warning ("Lange Pfade sind in Windows nicht erlaubt - der Android-Build scheitert daran. In einer Admin-PowerShell: " +
+            "Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -Type DWord")
+    }
+    Update-SdkNinja $sdkPath
 } else {
     Add-Warning 'Android Studio / Android SDK fehlt - nur für Emulator und lokale Builds nötig, siehe README.'
 }
