@@ -54,10 +54,11 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
    - Stand: erledigt. Schnell-Eingabe mit Vorschlägen (unscharf), Spezifikation aus der Eingabe („Milch 2 l“), keine Doppelten, Gruppierung nach Kategorie, Abhaken mit Kauf-Log und Vorrat → `da`, Rückgängig per Snackbar.
    - Noch offen aus B1: Kategorie für neue Artikel raten (Stichwortliste) und nachträglich ändern – neue Artikel landen vorerst unter „Sonstiges“. Kommt mit Schritt 6.
 3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
-   - Stand: erledigt. `sync_push` (Migration `…_sync_push.sql`, pgTAP-Tests), Push aus der Outbox, Pull je Tabelle ab Cursor, abgelehnte Patches bleiben markiert stehen. Doppelte neue Artikel werden noch abgelehnt statt umgeleitet (Schritt 5).
+   - Stand: erledigt. `sync_push` (Migration `…_sync_push.sql`, pgTAP-Tests), Push aus der Outbox, Pull je Tabelle ab Cursor, abgelehnte Patches bleiben markiert stehen. Doppelte neue Artikel leitet seit Schritt 5 der Server um.
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
    - Stand: erledigt. Realtime-Ereignisse lösen einen Pull aus (entprellt 300 ms), Netz-Rückkehr per NetInfo, 60-s-Takt für die Outbox, Backoff 2 s … 5 min (`src/sync/status.ts`), Anzeige im Kopf (offline / Abgleich hakt / wird übertragen).
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
+   - Stand: erledigt. `sync_push` leitet doppelte Artikel auf den bestehenden um, der Client schreibt lokale Zeilen und Outbox um (pgTAP- und Jest-Tests mit zwei simulierten Geräten). Offen: Beim Zusammenführen gewinnt die zuletzt angekommene Spezifikation, auch wenn sie leer ist.
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)
 

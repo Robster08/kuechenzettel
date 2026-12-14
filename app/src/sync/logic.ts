@@ -4,6 +4,8 @@
  */
 import { getTableColumns, type Table } from 'drizzle-orm';
 
+import { perItemId } from '@/domain/ids';
+
 /** Ein Outbox-Eintrag, wie ihn die Sync-Engine liest. */
 export type OutboxEntry = {
   id: number;
@@ -15,8 +17,17 @@ export type OutboxEntry = {
 /** Ein Patch, wie ihn `sync_push` erwartet. */
 export type PushPatch = { table: string; fields: Record<string, unknown> };
 
-/** Antwort von `sync_push`: nur die abgelehnten Patches, mit Index in der gesendeten Liste. */
-export type PushResponse = { rejected: { index: number; code: string; message: string }[] };
+/**
+ * Antwort von `sync_push`: abgelehnte Patches und Umleitungen (doppelt angelegter Artikel →
+ * bestehender Artikel), jeweils mit Index in der gesendeten Liste.
+ */
+export type PushResponse = {
+  rejected: { index: number; code: string; message: string }[];
+  redirects?: PushRedirect[];
+};
+
+/** Der Artikel aus Patch `index` (ID `from`) gibt es auf dem Server schon unter der ID `to`. */
+export type PushRedirect = { index: number; from: string; to: string };
 
 /** So viele Patches gehen höchstens in einen Aufruf. */
 export const PUSH_BATCH_SIZE = 200;
@@ -101,4 +112,44 @@ export function advanceCursor(
 ): string | null {
   if (rows.length === 0) return cursor;
   return rows[rows.length - 1].updated_at;
+}
+
+/**
+ * Baut aus den Umleitungen eine Zuordnung alte ID → neue ID. Neben dem Artikel selbst ändern
+ * sich auch die deterministischen IDs seines Listen- und Vorratseintrags (siehe domain/ids.ts).
+ */
+export function buildIdMap(
+  entries: OutboxEntry[],
+  redirects: PushRedirect[] | undefined,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const r of redirects ?? []) {
+    const householdId = String(entries[r.index]?.fields.household_id);
+    map.set(r.from, r.to);
+    for (const kind of ['shopping_item', 'pantry_item'] as const) {
+      map.set(perItemId(kind, householdId, r.from), perItemId(kind, householdId, r.to));
+    }
+  }
+  return map;
+}
+
+/** Spalten, die auf einen umgeleiteten Artikel oder seine Einträge zeigen können. */
+const REDIRECTABLE_FIELDS = ['id', 'item_id'];
+
+/**
+ * Schreibt einen Outbox-Eintrag auf die neuen IDs um.
+ * Gibt `null` zurück, wenn der Eintrag nicht betroffen ist.
+ */
+export function rewriteEntry(entry: OutboxEntry, map: Map<string, string>): OutboxEntry | null {
+  const rowId = map.get(entry.rowId) ?? entry.rowId;
+  let changed = rowId !== entry.rowId;
+  const fields = { ...entry.fields };
+  for (const key of REDIRECTABLE_FIELDS) {
+    const value = fields[key];
+    if (typeof value === 'string' && map.has(value)) {
+      fields[key] = map.get(value);
+      changed = true;
+    }
+  }
+  return changed ? { ...entry, rowId, fields } : null;
 }

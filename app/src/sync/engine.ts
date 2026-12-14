@@ -3,8 +3,9 @@
  * Ohne Realtime – ausgelöst wird von außen (SyncProvider). Konzept: docs/architektur.md, 3.2.
  */
 import { and, asc, eq, getTableColumns, inArray, isNull } from 'drizzle-orm';
+import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
-import { db } from '@/db/client';
+import { db, type Transaction } from '@/db/client';
 import { outbox, syncedTables, type SyncedTableName } from '@/db/schema';
 import { de } from '@/lib/de';
 import { supabase } from '@/lib/supabase';
@@ -13,10 +14,12 @@ import {
   PULL_PAGE_SIZE,
   PUSH_BATCH_SIZE,
   advanceCursor,
+  buildIdMap,
   buildPushPatches,
   fromServerRow,
   mergePending,
   pullSince,
+  rewriteEntry,
   splitPushResult,
   type PushResponse,
 } from './logic';
@@ -48,8 +51,12 @@ function client() {
 // Push
 // ---------------------------------------------------------------------------
 
-/** Schiebt die Outbox in Paketen zum Server. Netzfehler lassen die Outbox unverändert. */
-export async function push(): Promise<void> {
+/**
+ * Schiebt die Outbox in Paketen zum Server. Netzfehler lassen die Outbox unverändert.
+ * Gibt zurück, ob der Server Artikel umgeleitet hat – dann muss alles neu abgeholt werden.
+ */
+export async function push(): Promise<boolean> {
+  let redirected = false;
   for (;;) {
     const entries = db
       .select({
@@ -63,23 +70,85 @@ export async function push(): Promise<void> {
       .orderBy(asc(outbox.id))
       .limit(PUSH_BATCH_SIZE)
       .all();
-    if (entries.length === 0) return;
+    if (entries.length === 0) return redirected;
 
     const { data, error } = await client().rpc('sync_push', {
       patches: buildPushPatches(entries),
     });
     if (error) throw error;
 
-    const { acceptedIds, rejected } = splitPushResult(entries, data as PushResponse);
-    db.transaction((tx) => {
+    const response = data as PushResponse;
+    const { acceptedIds, rejected } = splitPushResult(entries, response);
+    const idMap = buildIdMap(entries, response.redirects);
+    const finalRejected = db.transaction((tx) => {
       if (acceptedIds.length > 0) tx.delete(outbox).where(inArray(outbox.id, acceptedIds)).run();
-      for (const r of rejected) {
+      // Patches, die auf einen umgeleiteten Artikel zeigten, sind nach dem Umschreiben wieder gültig.
+      const rewritten = idMap.size > 0 ? applyRedirects(tx, idMap) : new Set<number>();
+      const stillRejected = rejected.filter((r) => !rewritten.has(r.id));
+      for (const r of stillRejected) {
         tx.update(outbox).set({ error: r.error }).where(eq(outbox.id, r.id)).run();
       }
+      return stillRejected;
     });
-    if (rejected.length > 0) console.warn('Sync: Patches abgelehnt', rejected);
-    if (entries.length < PUSH_BATCH_SIZE) return;
+    if (finalRejected.length > 0) console.warn('Sync: Patches abgelehnt', finalRejected);
+    if (idMap.size > 0) {
+      redirected = true;
+      continue; // umgeschriebene Patches gleich erneut senden
+    }
+    if (entries.length < PUSH_BATCH_SIZE) return redirected;
   }
+}
+
+/**
+ * ID-Umleitung (docs/architektur.md, 3.3): Der Server kennt den Artikel schon unter einer anderen
+ * ID. Lokale Zeilen und noch ausstehende Patches werden auf die neuen IDs umgeschrieben.
+ * Gibt die IDs der umgeschriebenen Outbox-Einträge zurück.
+ */
+function applyRedirects(tx: Transaction, idMap: Map<string, string>): Set<number> {
+  for (const [from, to] of idMap) {
+    for (const table of Object.values(syncedTables) as SQLiteTable[]) {
+      const columns = getTableColumns(table) as Record<string, AnySQLiteColumn>;
+      const target = tx.select({ id: columns.id }).from(table).where(eq(columns.id, to)).get();
+      if (target) {
+        // Die Zeile gibt es lokal schon (vom Pull). Die alte war nie auf dem Server –
+        // lokal entfernen ist hier also kein „hartes Löschen“ synchronisierter Daten.
+        tx.delete(table).where(eq(columns.id, from)).run();
+      } else {
+        tx.update(table)
+          .set({ id: to } as never)
+          .where(eq(columns.id, from))
+          .run();
+      }
+      if (columns.itemId) {
+        tx.update(table)
+          .set({ itemId: to } as never)
+          .where(eq(columns.itemId, from))
+          .run();
+      }
+    }
+  }
+
+  const rewritten = new Set<number>();
+  const pending = tx
+    .select({
+      id: outbox.id,
+      tableName: outbox.tableName,
+      rowId: outbox.rowId,
+      fields: outbox.fields,
+    })
+    .from(outbox)
+    .where(isNull(outbox.error))
+    .all();
+  for (const entry of pending) {
+    const changed = rewriteEntry(entry, idMap);
+    if (!changed) continue;
+    tx.update(outbox)
+      .set({ rowId: changed.rowId, fields: changed.fields })
+      .where(eq(outbox.id, entry.id))
+      .run();
+    rewritten.add(entry.id);
+  }
+  return rewritten;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,8 +201,9 @@ async function pullTable(householdId: string, name: SyncedTableName): Promise<vo
 
 /**
  * Spielt Serverzeilen lokal ein – in einer Transaktion. Noch nicht gesendete eigene Patches
- * werden darübergelegt. Eine Zeile, die lokal nicht passt (z. B. derselbe Artikelname unter
- * anderer ID, bis die ID-Umleitung kommt), wird übersprungen statt den ganzen Pull zu blockieren.
+ * werden darübergelegt. Eine Zeile, die lokal nicht passt (derselbe Artikelname unter anderer ID,
+ * solange der eigene Artikel noch nicht gesendet ist), wird übersprungen statt den ganzen Pull zu
+ * blockieren. Beim nächsten Push leitet der Server um, danach wird alles neu abgeholt.
  */
 function applyServerRows(name: SyncedTableName, rows: ServerRow[]): void {
   if (rows.length === 0) return;
@@ -177,8 +247,10 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 export function enqueueSync(householdId: string, mode: 'push' | 'full'): Promise<void> {
   const run = queue.then(async () => {
-    await push();
-    if (mode === 'full') await pull(householdId);
+    const redirected = await push();
+    // Nach einer Umleitung fehlen lokal übersprungene Zeilen – Cursor vergessen, alles neu holen.
+    if (redirected) resetCursors(householdId);
+    if (mode === 'full' || redirected) await pull(householdId);
   });
   queue = run.catch(() => undefined);
   return run;

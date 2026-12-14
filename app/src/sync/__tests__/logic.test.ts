@@ -1,13 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { item, shoppingItem } from '@/db/schema';
+import { perItemId } from '@/domain/ids';
 
 import {
   advanceCursor,
+  buildIdMap,
   buildPushPatches,
   fromServerRow,
   mergePending,
   pullSince,
+  rewriteEntry,
   splitPushResult,
   type OutboxEntry,
 } from '../logic';
@@ -122,5 +125,50 @@ describe('advanceCursor', () => {
   it('behält den Cursor bei einer leeren Seite', () => {
     expect(advanceCursor('t0', [])).toBe('t0');
     expect(advanceCursor(null, [])).toBeNull();
+  });
+});
+
+describe('buildIdMap', () => {
+  it('ordnet Artikel und seine deterministischen Listen-/Vorrats-IDs neu zu', () => {
+    const hh = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const map = buildIdMap(
+      [entry(1, 'item', { household_id: hh })],
+      [{ index: 0, from: 'alt', to: 'neu' }],
+    );
+    expect(map.get('alt')).toBe('neu');
+    expect(map.get(perItemId('shopping_item', hh, 'alt'))).toBe(
+      perItemId('shopping_item', hh, 'neu'),
+    );
+    expect(map.get(perItemId('pantry_item', hh, 'alt'))).toBe(perItemId('pantry_item', hh, 'neu'));
+  });
+
+  it('ist ohne Umleitungen leer', () => {
+    expect(buildIdMap([], undefined).size).toBe(0);
+  });
+});
+
+describe('rewriteEntry', () => {
+  const map = new Map([
+    ['alt', 'neu'],
+    ['liste-alt', 'liste-neu'],
+  ]);
+
+  it('schreibt Zeilen-ID und Verweis auf den Artikel um', () => {
+    const e = {
+      id: 5,
+      tableName: 'shopping_item',
+      rowId: 'liste-alt',
+      fields: { id: 'liste-alt', item_id: 'alt', note: 'x' },
+    };
+    expect(rewriteEntry(e, map)).toEqual({
+      id: 5,
+      tableName: 'shopping_item',
+      rowId: 'liste-neu',
+      fields: { id: 'liste-neu', item_id: 'neu', note: 'x' },
+    });
+  });
+
+  it('gibt null zurück, wenn der Eintrag nicht betroffen ist', () => {
+    expect(rewriteEntry(entry(6, 'purchase', { item_id: 'anderer' }), map)).toBeNull();
   });
 });

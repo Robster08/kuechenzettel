@@ -134,7 +134,7 @@ sequenceDiagram
 - Auslöser: App-Start, App kommt in den Vordergrund, Realtime-Event (entprellt 300 ms), Netz-Rückkehr.
 - Beim Einspielen: Serverzeile übernehmen, dann noch ausstehende eigene Outbox-Patches für diese Zeile lokal erneut anwenden – so „springt“ die UI nicht zurück.
 - Erstsynchronisation: alle Tabellen komplett laden (wenige hundert KB).
-- Umsetzung: `src/sync/engine.ts`; Cursor je Haushalt und Tabelle in localStorage, Seiten zu 1000 Zeilen (weitere Seiten per `(updated_at, id)`). Eine Zeile, die lokal nicht passt (derselbe Artikelname unter anderer ID), wird übersprungen, bis die ID-Umleitung kommt (Schritt 5).
+- Umsetzung: `src/sync/engine.ts`; Cursor je Haushalt und Tabelle in localStorage, Seiten zu 1000 Zeilen (weitere Seiten per `(updated_at, id)`). Eine Zeile, die lokal nicht passt (derselbe Artikelname unter anderer ID, solange der eigene Artikel noch nicht gesendet ist), wird übersprungen; beim nächsten Push greift die ID-Umleitung (3.3).
 
 **Realtime**
 - Abonnement `postgres_changes` auf die Haushaltstabellen, gefiltert auf `household_id`. Events dienen nur als *Hinweis* „es gibt Neues“ → Pull. Vorteil: Kein Sonderpfad, verpasste Events (App im Hintergrund) sind unkritisch.
@@ -146,7 +146,7 @@ sequenceDiagram
 | Beide ändern **verschiedene Felder** derselben Zeile | Beide bleiben erhalten (feldweise Patches). |
 | Beide ändern **dasselbe Feld** | Letzter beim Server angekommener Patch gewinnt (Last-Writer-Wins). Bei Status-Feldern fachlich unkritisch. |
 | Beide setzen denselben Artikel offline auf die Liste | Gleiche deterministische ID → beide Patches landen auf derselben Zeile; Spezifikationen werden zusammengeführt (siehe unten). |
-| Beide legen offline denselben **neuen Artikel** an („Kokosmilch“) | Unterschiedliche IDs, gleicher `name_normalisiert`. `sync_push` erkennt den Unique-Konflikt, leitet auf den bestehenden Artikel um und liefert eine **ID-Umleitung** zurück; der Client schreibt lokale Verweise um (Listen-/Vorrats-/Zutateneinträge) und berechnet deterministische IDs neu. Einzige echte Sonderlogik – wird gezielt getestet. |
+| Beide legen offline denselben **neuen Artikel** an („Kokosmilch“) | Unterschiedliche IDs, gleicher `name_normalisiert`. `sync_push` erkennt den Unique-Konflikt, leitet auf den bestehenden Artikel um und liefert eine **ID-Umleitung** zurück; der Client schreibt lokale Verweise um (Listen-/Vorrats-/Zutateneinträge) und berechnet deterministische IDs neu. Einzige echte Sonderlogik – wird gezielt getestet. Umsetzung: Migration `…_sync_push_redirect.sql` (Antwort `redirects: [{index, from, to}]`, der zuerst angekommene Artikel bleibt unverändert); im Client `buildIdMap`/`rewriteEntry` (`src/sync/logic.ts`) und `applyRedirects` (`src/sync/engine.ts`): lokale Zeilen und Outbox umschreiben, wegen fehlendem Artikel abgelehnte Patches erneut senden, danach alles neu abholen. Tests: pgTAP `sync.test.sql`, Jest `redirect.test.ts` (zwei simulierte Geräte). |
 | Abhaken (offline) vs. Löschen (online) | Kauf-Log und Vorrat bleiben in jedem Fall erhalten; welcher Zustand in der Liste sichtbar ist, entscheidet LWW. |
 | Spezifikation gleichzeitig ergänzt | Spezialregel in `sync_push`: Für `shopping_item.note` mit Modus `append` wird serverseitig verkettet statt überschrieben (nur bei Hinzufügen aus Rezept/Plan). |
 | Rezeptschritte gleichzeitig bearbeitet | Eigene Zeile je Schritt → nur Konflikt bei exakt demselben Schritt (LWW). |
