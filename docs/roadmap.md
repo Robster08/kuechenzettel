@@ -24,7 +24,7 @@ gantt
 | Meilenstein | Inhalt | Aufwand | Ergebnis | Stand |
 |---|---|---|---|---|
 | **M0 Setup** | Docker Desktop installieren, Konten anlegen (Supabase, Expo), Monorepo, Expo-Dev-Build auf beiden Handys, Supabase lokal + Cloud, Migrationen, RLS-Grundgerüst, Lint/Tests/CI, README, CLAUDE.md | 4 Abende | Leere App mit Login läuft auf beiden Geräten | ✅ erledigt |
-| **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar | ✅ erledigt (kleine Reste, siehe Details) |
+| **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar | ✅ erledigt |
 | **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | ✅ erledigt |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | offen |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
@@ -58,7 +58,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
    - Stand: erledigt. Realtime-Ereignisse lösen einen Pull aus (entprellt 300 ms), Netz-Rückkehr per NetInfo, 60-s-Takt für die Outbox, Backoff 2 s … 5 min (`src/sync/status.ts`), Anzeige im Kopf (offline / Abgleich hakt / wird übertragen).
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
-   - Stand: erledigt. `sync_push` leitet doppelte Artikel auf den bestehenden um, der Client schreibt lokale Zeilen und Outbox um (pgTAP- und Jest-Tests mit zwei simulierten Geräten). Offen: Beim Zusammenführen gewinnt die zuletzt angekommene Spezifikation, auch wenn sie leer ist.
+   - Stand: erledigt. `sync_push` leitet doppelte Artikel auf den bestehenden um, der Client schreibt lokale Zeilen und Outbox um (pgTAP- und Jest-Tests mit zwei simulierten Geräten). Beim Zusammenführen gewinnt die zuletzt angekommene Spezifikation; eine leere überschreibt seit Dezember 2026 keine vorhandene mehr (`rewriteEntry` in `src/sync/logic.ts`).
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
    - Stand: erledigt. Einstellungen → Kategorien (Pfeile statt Drag & Drop), „Zuletzt gekauft“ eingeklappt unter der Liste (30 Tage, Antippen = Rückgängig bis 15 min, sonst wieder öffnen), Chips mit den häufigsten Artikeln bei leerem Eingabefeld.
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)

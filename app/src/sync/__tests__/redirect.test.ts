@@ -71,7 +71,7 @@ class FakeDevice {
   }
 
   /** Legt einen neuen Artikel an, setzt ihn auf die Liste und hakt ihn ab. */
-  buyNewItem(itemId: string, name: string, note: string, purchaseId: string) {
+  buyNewItem(itemId: string, name: string, note: string | null, purchaseId: string) {
     const shoppingId = perItemId('shopping_item', HH, itemId);
     this.write('item', { id: itemId, household_id: HH, name, name_normalized: name.toLowerCase() });
     this.write('shopping_item', {
@@ -146,6 +146,34 @@ describe('ID-Umleitung bei doppelt angelegtem Artikel', () => {
       ['p-a', ITEM_A],
       ['p-b', ITEM_A],
     ]);
+  });
+
+  it('behält die Menge, wenn das zweite Gerät keine angegeben hat', () => {
+    const server = new FakeServer();
+    const a = new FakeDevice(server);
+    const b = new FakeDevice(server);
+
+    a.buyNewItem(ITEM_A, 'Kokosmilch', '1 Dose', 'p-a');
+    b.buyNewItem(ITEM_B, 'Kokosmilch', null, 'p-b');
+    a.push();
+    b.push();
+
+    const shopping = [...server.table('shopping_item').values()];
+    expect(shopping).toHaveLength(1);
+    expect(shopping[0]).toMatchObject({ item_id: ITEM_A, state: 'done', note: '1 Dose' });
+  });
+
+  it('übernimmt die Menge, wenn erst das zweite Gerät eine angegeben hat', () => {
+    const server = new FakeServer();
+    const a = new FakeDevice(server);
+    const b = new FakeDevice(server);
+
+    a.buyNewItem(ITEM_A, 'Kokosmilch', null, 'p-a');
+    b.buyNewItem(ITEM_B, 'Kokosmilch', '2 Dosen', 'p-b');
+    a.push();
+    b.push();
+
+    expect([...server.table('shopping_item').values()][0]).toMatchObject({ note: '2 Dosen' });
   });
 
   it('markiert Patches als abgelehnt, die nichts mit der Umleitung zu tun haben', () => {

@@ -168,6 +168,20 @@ describe('rewriteEntry', () => {
     });
   });
 
+  it('lässt eine leere Spezifikation eines umgeleiteten Listeneintrags weg', () => {
+    const e = {
+      id: 7,
+      tableName: 'shopping_item',
+      rowId: 'liste-alt',
+      fields: { id: 'liste-alt', item_id: 'alt', note: null, state: 'open' },
+    };
+    expect(rewriteEntry(e, map)?.fields).toEqual({
+      id: 'liste-neu',
+      item_id: 'neu',
+      state: 'open',
+    });
+  });
+
   it('gibt null zurück, wenn der Eintrag nicht betroffen ist', () => {
     expect(rewriteEntry(entry(6, 'purchase', { item_id: 'anderer' }), map)).toBeNull();
   });

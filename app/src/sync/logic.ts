@@ -139,6 +139,10 @@ const REDIRECTABLE_FIELDS = ['id', 'item_id'];
 /**
  * Schreibt einen Outbox-Eintrag auf die neuen IDs um.
  * Gibt `null` zurück, wenn der Eintrag nicht betroffen ist.
+ *
+ * Ein umgeleiteter Listeneintrag landet auf dem Eintrag des anderen Geräts. Eine leere
+ * Spezifikation wird dabei weggelassen, damit sie dessen Menge nicht überschreibt
+ * („1 Dose“ + leer → „1 Dose“). Zwei gefüllte: die zuletzt angekommene gewinnt.
  */
 export function rewriteEntry(entry: OutboxEntry, map: Map<string, string>): OutboxEntry | null {
   const rowId = map.get(entry.rowId) ?? entry.rowId;
@@ -151,5 +155,9 @@ export function rewriteEntry(entry: OutboxEntry, map: Map<string, string>): Outb
       changed = true;
     }
   }
-  return changed ? { ...entry, rowId, fields } : null;
+  if (!changed) return null;
+  if (entry.tableName === 'shopping_item' && 'note' in fields && !fields.note) {
+    delete fields.note;
+  }
+  return { ...entry, rowId, fields };
 }
