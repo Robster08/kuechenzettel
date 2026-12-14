@@ -180,7 +180,7 @@ npx supabase test db                                     # aus dem Hauptordner, 
    Ist auf dem Handy noch die Entwickler-App installiert, diese vorher deinstallieren: gleicher Paketname, andere Signatur – Android verweigert sonst die Installation.
 3. Kleine Änderungen ohne neue Installation (nur JavaScript/TypeScript) per Over-the-Air-Update:
    ```powershell
-   npx eas-cli@latest update --channel production --environment production --message "Kurze Beschreibung"
+   npx eas-cli@latest update --channel production --environment production --platform android --message "Kurze Beschreibung"
    ```
    Die App lädt ein Update beim Start im Hintergrund und nutzt es ab dem nächsten Start. Welche Updates zu welchem APK passen, bestimmt `runtimeVersion` (Richtlinie `fingerprint` in `app.json`): Ändert sich nativer Code (neues Paket mit nativem Teil, Plugin, Expo-SDK), passt ein Update nicht mehr – dann ist ein neuer Build nötig.
 
