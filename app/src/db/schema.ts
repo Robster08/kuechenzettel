@@ -165,7 +165,7 @@ export const recipeStep = sqliteTable(
 /**
  * Outbox: lokale Änderungen, die noch zum Server müssen (Reihenfolge = id).
  * Ein Eintrag ist ein Patch `{table, rowId, fields}` mit nur den geänderten Spalten
- * (Spaltennamen wie in Postgres). Abgearbeitet wird sie von der Sync-Engine (M1, Schritt 3).
+ * (Spaltennamen wie in Postgres). Abgearbeitet wird sie von der Sync-Engine (src/sync).
  */
 export const outbox = sqliteTable('outbox', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -173,6 +173,8 @@ export const outbox = sqliteTable('outbox', {
   rowId: text('row_id').notNull(),
   fields: text('fields', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
   clientTime: text('client_time').notNull(),
+  /** Vom Server dauerhaft abgelehnt (Code und Meldung) – wird nicht erneut gesendet. */
+  error: text('error'),
 });
 
 /** Alle synchronisierten Tabellen, nach Postgres-Namen – für Sync und Outbox. */

@@ -122,16 +122,19 @@ sequenceDiagram
 
 **Push**
 - Outbox-Eintrag = `{tabelle, id, felder: {…nur geänderte Spalten…}, client_zeit}`.
-- Mehrere Patches auf dieselbe Zeile werden vor dem Senden zusammengefasst.
+- Patches gehen in Outbox-Reihenfolge raus (Pakete zu 200) und werden **nicht** zusammengefasst: Ein Artikel muss vor dem Listeneintrag ankommen, der auf ihn verweist – Zusammenfassen könnte diese Reihenfolge verletzen. Bei der Datenmenge eines Haushalts kostet das nichts.
 - Eine Postgres-Funktion `sync_push(patches jsonb)` (security invoker → RLS gilt) macht je Patch: `insert … on conflict (id) do update set <nur die übergebenen Spalten>`. Dadurch werden nur tatsächlich geänderte Felder überschrieben.
 - Auslöser: nach jeder Aktion (entprellt 500 ms), beim App-Start, bei Netz-Rückkehr (`@react-native-community/netinfo`), alle 60 s solange Outbox nicht leer.
-- Bei Fehler: exponentieller Backoff; dauerhaft abgelehnte Patches (z. B. RLS-Verstoß) landen in einer „Fehler“-Ansicht statt die Outbox zu blockieren.
+- `sync_push` spielt jeden Patch in einem eigenen Teilschritt ein (erst `update` der übergebenen Spalten, sonst `insert`) und meldet abgelehnte Patches einzeln mit Index und Fehlercode zurück. Abgelehnte bleiben mit Fehlertext (`outbox.error`) stehen und werden nicht erneut gesendet; die Einstellungen zeigen ihre Anzahl. Netzfehler lassen die Outbox unverändert.
+- Bei Fehler: exponentieller Backoff (ab M1, Schritt 4).
+- Stand M1, Schritt 3: Auslöser sind App-Start, Vordergrund, neue Outbox-Einträge (entprellt 500 ms) und Wischen nach unten in der Liste. Netzwechsel, 60-s-Takt und Backoff folgen in Schritt 4.
 
 **Pull**
 - Je Tabelle ein Cursor (`updated_at` der neuesten gesehenen Zeile). Abfrage `updated_at > cursor − 5 s` – die Überlappung fängt Transaktionen ab, die mit leicht älterem Zeitstempel committen; Einspielen ist idempotent.
 - Auslöser: App-Start, App kommt in den Vordergrund, Realtime-Event (entprellt 300 ms), Netz-Rückkehr.
 - Beim Einspielen: Serverzeile übernehmen, dann noch ausstehende eigene Outbox-Patches für diese Zeile lokal erneut anwenden – so „springt“ die UI nicht zurück.
 - Erstsynchronisation: alle Tabellen komplett laden (wenige hundert KB).
+- Umsetzung: `src/sync/engine.ts`; Cursor je Haushalt und Tabelle in localStorage, Seiten zu 1000 Zeilen (weitere Seiten per `(updated_at, id)`). Eine Zeile, die lokal nicht passt (derselbe Artikelname unter anderer ID), wird übersprungen, bis die ID-Umleitung kommt (Schritt 5).
 
 **Realtime**
 - Abonnement `postgres_changes` auf die Haushaltstabellen, gefiltert auf `household_id`. Events dienen nur als *Hinweis* „es gibt Neues“ → Pull. Vorteil: Kein Sonderpfad, verpasste Events (App im Hintergrund) sind unkritisch.

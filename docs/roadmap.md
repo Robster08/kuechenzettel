@@ -54,6 +54,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
    - Stand: erledigt. Schnell-Eingabe mit Vorschlägen (unscharf), Spezifikation aus der Eingabe („Milch 2 l“), keine Doppelten, Gruppierung nach Kategorie, Abhaken mit Kauf-Log und Vorrat → `da`, Rückgängig per Snackbar.
    - Noch offen aus B1: Kategorie für neue Artikel raten (Stichwortliste) und nachträglich ändern – neue Artikel landen vorerst unter „Sonstiges“. Kommt mit Schritt 6.
 3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
+   - Stand: erledigt. `sync_push` (Migration `…_sync_push.sql`, pgTAP-Tests), Push aus der Outbox, Pull je Tabelle ab Cursor, abgelehnte Patches bleiben markiert stehen. Doppelte neue Artikel werden noch abgelehnt statt umgeleitet (Schritt 5).
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig

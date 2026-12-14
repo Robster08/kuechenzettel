@@ -1,8 +1,8 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { db } from './client';
-import { category, item, storageLocation } from './schema';
+import { category, item, outbox, storageLocation } from './schema';
 
 function countActive(
   table: typeof item | typeof category | typeof storageLocation,
@@ -27,4 +27,15 @@ export function useCatalogCounts(householdId: string) {
     categories: categories.data[0]?.value ?? 0,
     locations: locations.data[0]?.value ?? 0,
   };
+}
+
+/** Stand der Outbox: wartende und vom Server abgelehnte Änderungen (auf diesem Gerät). */
+export function useOutboxCounts() {
+  const pending = useLiveQuery(
+    db.select({ value: count() }).from(outbox).where(isNull(outbox.error)),
+  );
+  const rejected = useLiveQuery(
+    db.select({ value: count() }).from(outbox).where(isNotNull(outbox.error)),
+  );
+  return { pending: pending.data[0]?.value ?? 0, rejected: rejected.data[0]?.value ?? 0 };
 }

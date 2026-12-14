@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Button, Divider, HelperText, List, Text, useTheme } from 'react-native-paper';
 
-import { useCatalogCounts } from '@/db/catalog';
+import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
@@ -16,6 +16,7 @@ export default function SettingsScreen() {
   const { session, signOut } = useAuth();
   const { household } = useHousehold();
   const catalog = useCatalogCounts(household?.id ?? '');
+  const outboxCounts = useOutboxCounts();
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +55,19 @@ export default function SettingsScreen() {
               : de.settings.catalogEmpty
           }
           left={(props) => <List.Icon {...props} icon="home-outline" />}
+        />
+        <List.Item
+          title={de.settings.syncTitle}
+          description={[
+            outboxCounts.pending > 0
+              ? de.settings.syncPending(outboxCounts.pending)
+              : de.settings.syncDone,
+            outboxCounts.rejected > 0 ? de.settings.syncRejected(outboxCounts.rejected) : null,
+          ]
+            .filter(Boolean)
+            .join('\n')}
+          descriptionNumberOfLines={2}
+          left={(props) => <List.Icon {...props} icon="sync" />}
         />
         <View style={styles.block}>
           <Button

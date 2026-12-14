@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, SectionList, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { Divider, List, Snackbar, Surface, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { normalizeItemName } from '@/domain/names';
@@ -19,6 +19,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { useSync } from '@/sync/SyncProvider';
 
 type Notice = { text: string; undo?: CheckOffUndo };
 
@@ -39,6 +40,20 @@ export default function ShoppingListScreen() {
 
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const { syncNow } = useSync();
+  const [refreshing, setRefreshing] = useState(false);
+
+  /** Wischen nach unten: sofort senden und abholen. */
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await syncNow();
+    } catch {
+      setNotice({ text: de.shopping.syncFailed });
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   const knownNames = useMemo(() => catalog.map((i) => i.nameNormalized), [catalog]);
   const parsed = useMemo(() => parseQuickInput(text, knownNames), [text, knownNames]);
@@ -130,6 +145,7 @@ export default function ShoppingListScreen() {
         sections={sections}
         keyExtractor={(entry) => entry.id}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
         ListEmptyComponent={
           <Text

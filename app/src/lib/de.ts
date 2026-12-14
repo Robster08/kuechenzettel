@@ -24,6 +24,7 @@ export const de = {
     checkedOff: (name: string) => `„${name}“ abgehakt.`,
     undo: 'Rückgängig',
     checkOffHint: 'Antippen zum Abhaken',
+    syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
   },
   pantryStatus: {
     available: 'da',
@@ -93,6 +94,16 @@ export const de = {
     catalog: (items: number, categories: number, locations: number) =>
       `${items} Artikel · ${categories} Kategorien · ${locations} Lagerorte`,
     catalogEmpty: 'Noch keine Artikel auf diesem Gerät.',
+    syncTitle: 'Abgleich',
+    syncDone: 'Alle Änderungen sind übertragen.',
+    syncPending: (count: number) =>
+      count === 1
+        ? '1 Änderung wartet auf Übertragung.'
+        : `${count} Änderungen warten auf Übertragung.`,
+    syncRejected: (count: number) =>
+      count === 1
+        ? '1 Änderung wurde vom Server abgelehnt.'
+        : `${count} Änderungen wurden vom Server abgelehnt.`,
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
   },

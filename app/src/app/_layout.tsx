@@ -7,6 +7,7 @@ import { DatabaseGate } from '@/db/DatabaseGate';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
+import { SyncProvider } from '@/sync/SyncProvider';
 
 // Startbildschirm stehen lassen, bis feststeht, ob eine Sitzung gespeichert ist – sonst blitzt kurz
 // die Anmeldung auf, obwohl man angemeldet ist.
@@ -26,8 +27,10 @@ export default function RootLayout() {
       <DatabaseGate>
         <AuthProvider>
           <HouseholdProvider>
-            <SplashScreenController />
-            <RootNavigator />
+            <SyncProvider>
+              <SplashScreenController />
+              <RootNavigator />
+            </SyncProvider>
           </HouseholdProvider>
         </AuthProvider>
       </DatabaseGate>
