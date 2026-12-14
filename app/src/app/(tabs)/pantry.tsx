@@ -9,6 +9,10 @@ import {
   addItemToPantry,
   addTextToPantry,
   changePantryStatus,
+  setAutoAddToList,
+  setPantryBestBefore,
+  setPantryLocation,
+  setTrackInPantry,
   undoPantryChange,
   usePantryItems,
   useStorageLocations,
@@ -19,11 +23,12 @@ import { useSearchableItems, type Actor } from '@/db/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { PantryDetailDialog } from '@/ui/PantryDetailDialog';
 import { PantryRow } from '@/ui/PantryRow';
 import { useSync } from '@/sync/SyncProvider';
 
 /** Hinweis unten; nach einer Änderung an der Liste mit „Rückgängig“. */
-type Notice = { text: string; change?: PantryChange };
+type Notice = { text: string; change?: PantryChange; untrackedItemId?: string };
 
 /**
  * Vorrat: was zuhause ist, nach Lagerort gruppiert, mit Status-Chip und MHD.
@@ -44,6 +49,9 @@ export default function PantryScreen() {
 
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Offene Detailansicht: nur die Id merken, der Eintrag selbst kommt live aus der Datenbank.
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const details = entries.find((e) => e.id === detailsId) ?? null;
   const { syncNow } = useSync();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -99,6 +107,12 @@ export default function PantryScreen() {
           : de.pantry.takenOffList(change.itemName),
       change,
     });
+  }
+
+  function onUntrack(itemId: string, itemName: string) {
+    setDetailsId(null);
+    setTrackInPantry(itemId, false);
+    setNotice({ text: de.pantry.untracked(itemName), untrackedItemId: itemId });
   }
 
   /** Enter übergibt den Text des Ereignisses (siehe Einkaufsliste: React-Zustand hinkt evtl. nach). */
@@ -178,22 +192,38 @@ export default function PantryScreen() {
             onList={entry.onListId !== null}
             onTapStatus={() => onChangeStatus(entry.id, nextPantryStatus(entry.status))}
             onSwipeEmpty={() => onChangeStatus(entry.id, 'empty')}
+            onLongPress={() => setDetailsId(entry.id)}
           />
         )}
         ItemSeparatorComponent={Divider}
         stickySectionHeadersEnabled
       />
 
+      {details ? (
+        <PantryDetailDialog
+          key={details.id}
+          entry={details}
+          locations={locations}
+          today={today}
+          onLocation={(locationId) => setPantryLocation(details.id, locationId)}
+          onBestBefore={(bestBefore) => setPantryBestBefore(details.id, bestBefore)}
+          onAutoAddToList={(value) => setAutoAddToList(details.itemId, value)}
+          onUntrack={() => onUntrack(details.itemId, details.itemName)}
+          onDismiss={() => setDetailsId(null)}
+        />
+      ) : null}
+
       <Snackbar
         visible={notice !== null}
         onDismiss={() => setNotice(null)}
         duration={5000}
         action={
-          notice?.change
+          notice?.change || notice?.untrackedItemId
             ? {
                 label: de.pantry.undo,
                 onPress: () => {
                   if (notice.change) undoPantryChange(notice.change);
+                  if (notice.untrackedItemId) setTrackInPantry(notice.untrackedItemId, true);
                 },
               }
             : undefined

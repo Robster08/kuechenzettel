@@ -1,11 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  bestBeforeFromPreset,
+  bestBeforeInputText,
   decidePantryAdd,
   formatBestBefore,
   groupByLocation,
   listEffectOfPantryStatus,
   nextPantryStatus,
+  parseBestBefore,
   type ShoppingSnapshot,
 } from '../pantry';
 
@@ -175,5 +178,48 @@ describe('listEffectOfPantryStatus', () => {
       kind: 'add',
       previous: deleted,
     });
+  });
+});
+
+describe('bestBeforeFromPreset', () => {
+  const today = new Date(2026, 11, 14);
+
+  it('rechnet +3 Tage und +1 Woche über den Jahreswechsel', () => {
+    expect(bestBeforeFromPreset('days3', today)).toBe('2026-12-17');
+    expect(bestBeforeFromPreset('week1', new Date(2026, 11, 28))).toBe('2027-01-04');
+  });
+
+  it('rechnet +1 Monat und kürzt am Monatsende', () => {
+    expect(bestBeforeFromPreset('month1', today)).toBe('2027-01-14');
+    expect(bestBeforeFromPreset('month1', new Date(2027, 0, 31))).toBe('2027-02-28');
+  });
+});
+
+describe('parseBestBefore', () => {
+  const today = new Date(2026, 11, 14);
+
+  it('versteht Datum mit und ohne Jahr', () => {
+    expect(parseBestBefore('16.12.', today)).toBe('2026-12-16');
+    expect(parseBestBefore('16.12', today)).toBe('2026-12-16');
+    expect(parseBestBefore('3.1.27', today)).toBe('2027-01-03');
+    expect(parseBestBefore(' 03.01.2027 ', today)).toBe('2027-01-03');
+  });
+
+  it('nimmt ohne Jahr das nächste Jahr, wenn das Datum lange zurückliegt', () => {
+    expect(parseBestBefore('5.1.', today)).toBe('2027-01-05');
+    expect(parseBestBefore('1.12.', today)).toBe('2026-12-01');
+  });
+
+  it('lehnt Unsinn ab', () => {
+    expect(parseBestBefore('31.2.', today)).toBeNull();
+    expect(parseBestBefore('morgen', today)).toBeNull();
+    expect(parseBestBefore('', today)).toBeNull();
+  });
+});
+
+describe('bestBeforeInputText', () => {
+  it('zeigt das MHD mit zweistelligem Jahr', () => {
+    expect(bestBeforeInputText('2027-01-03')).toBe('03.01.27');
+    expect(bestBeforeInputText(null)).toBe('');
   });
 });

@@ -79,6 +79,57 @@ export function decidePantryAdd(
 }
 
 // ---------------------------------------------------------------------------
+// MHD eingeben (C4)
+// ---------------------------------------------------------------------------
+
+/** Datum als `JJJJ-MM-TT` (lokale Zeit, wie die DB-Spalte `date`). */
+export function toIsoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export type BestBeforePreset = 'days3' | 'week1' | 'month1';
+export const BEST_BEFORE_PRESETS: BestBeforePreset[] = ['days3', 'week1', 'month1'];
+
+/** Schnellwahl: +3 Tage, +1 Woche, +1 Monat (am Monatsende auf den letzten Tag gekürzt). */
+export function bestBeforeFromPreset(preset: BestBeforePreset, today: Date): string {
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const d = today.getDate();
+  if (preset === 'days3') return toIsoDate(new Date(y, m, d + 3));
+  if (preset === 'week1') return toIsoDate(new Date(y, m, d + 7));
+  const lastDayNextMonth = new Date(y, m + 2, 0).getDate();
+  return toIsoDate(new Date(y, m + 1, Math.min(d, lastDayNextMonth)));
+}
+
+/**
+ * Eingetipptes MHD: „16.12.“, „16.12“, „16.12.27“ oder „16.12.2027“ → `JJJJ-MM-TT`, sonst null.
+ * Ohne Jahr gilt das laufende Jahr – liegt das Datum dann über 30 Tage zurück, das nächste
+ * (im Dezember „5.1.“ eingeben meint Januar).
+ */
+export function parseBestBefore(input: string, today: Date): string | null {
+  const match = /^\s*(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?\s*$/.exec(input);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  let year = match[3] ? Number(match[3]) : today.getFullYear();
+  if (year < 100) year += 2000;
+  const date = new Date(year, month - 1, day);
+  if (date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  if (!match[3]) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 30);
+    if (date < start) date.setFullYear(year + 1);
+  }
+  return toIsoDate(date);
+}
+
+/** MHD für das Eingabefeld: „16.12.27“ (immer mit Jahr, damit es eindeutig bleibt). */
+export function bestBeforeInputText(bestBefore: string | null): string {
+  const match = bestBefore ? /^(\d{4})-(\d{2})-(\d{2})/.exec(bestBefore) : null;
+  return match ? `${match[3]}.${match[2]}.${match[1].slice(2)}` : '';
+}
+
+// ---------------------------------------------------------------------------
 // Vorrat → Liste (C3)
 // ---------------------------------------------------------------------------
 

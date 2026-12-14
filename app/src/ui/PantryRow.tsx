@@ -13,6 +13,7 @@ import { PantryStatusChip } from './PantryStatusChip';
 /**
  * Eine Zeile im Vorrat: Name, MHD, 🛒 wenn auf der Liste, Status-Chip.
  * Nach links wischen setzt auf „leer“ (C2); die Zeile springt danach zurück.
+ * Langes Drücken öffnet die Detailansicht.
  */
 export function PantryRow({
   name,
@@ -21,6 +22,7 @@ export function PantryRow({
   onList,
   onTapStatus,
   onSwipeEmpty,
+  onLongPress,
 }: {
   name: string;
   description?: string;
@@ -28,6 +30,7 @@ export function PantryRow({
   onList: boolean;
   onTapStatus: () => void;
   onSwipeEmpty: () => void;
+  onLongPress: () => void;
 }) {
   const theme = useTheme();
   const swipeable = useRef<SwipeableMethods>(null);
@@ -54,7 +57,8 @@ export function PantryRow({
         style={{ backgroundColor: theme.colors.background }}
         title={name}
         description={description}
-        accessibilityHint={de.pantry.swipeHint}
+        onLongPress={onLongPress}
+        accessibilityHint={`${de.pantry.swipeHint}. ${de.pantry.detailsHint}`}
         right={() => (
           <View style={styles.right}>
             {onList ? (

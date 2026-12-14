@@ -38,6 +38,7 @@ export function usePantryItems(householdId: string) {
         status: pantryItem.status,
         bestBefore: pantryItem.bestBefore,
         locationId: pantryItem.locationId,
+        autoAddToList: item.autoAddToList,
         /** Id des offenen Listeneintrags, falls der Artikel gerade auf der Liste steht. */
         onListId: shoppingItem.id,
       })
@@ -206,6 +207,55 @@ function undoListEffect(tx: Transaction, shoppingItemId: string, list: ListEffec
   } else if (list.kind === 'remove') {
     updateWithOutbox(tx, shoppingItem, shoppingItemId, { state: 'open' }, now);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Detailansicht: Lagerort, MHD, Schalter (C3, C4, C5)
+// ---------------------------------------------------------------------------
+
+/**
+ * Lagerort des Vorratseintrags ändern. Hat der Artikel noch keinen Standard-Lagerort, wird der
+ * gewählte zum Standard – so landet er beim nächsten Nachfüllen gleich dort.
+ */
+export function setPantryLocation(pantryItemId: string, locationId: string | null): void {
+  db.transaction((tx) => {
+    const [row] = tx
+      .select({ itemId: pantryItem.itemId, defaultLocationId: item.defaultLocationId })
+      .from(pantryItem)
+      .innerJoin(item, eq(item.id, pantryItem.itemId))
+      .where(eq(pantryItem.id, pantryItemId))
+      .all();
+    if (!row) return;
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, pantryItem, pantryItemId, { locationId }, now);
+    if (locationId && !row.defaultLocationId) {
+      updateWithOutbox(tx, item, row.itemId, { defaultLocationId: locationId }, now);
+    }
+  });
+}
+
+/** MHD setzen (`JJJJ-MM-TT`) oder entfernen (null). */
+export function setPantryBestBefore(pantryItemId: string, bestBefore: string | null): void {
+  db.transaction((tx) => {
+    updateWithOutbox(tx, pantryItem, pantryItemId, { bestBefore }, new Date().toISOString());
+  });
+}
+
+/** „Nie automatisch auf die Liste“ ist die Umkehrung von `autoAddToList`. */
+export function setAutoAddToList(itemId: string, autoAddToList: boolean): void {
+  db.transaction((tx) => {
+    updateWithOutbox(tx, item, itemId, { autoAddToList }, new Date().toISOString());
+  });
+}
+
+/**
+ * „Nicht im Vorrat führen“: Der Artikel verschwindet aus dem Vorrat, der Eintrag bleibt aber
+ * erhalten – Rückgängig (oder erneutes Hinzufügen) holt ihn mit Status und MHD zurück.
+ */
+export function setTrackInPantry(itemId: string, trackInPantry: boolean): void {
+  db.transaction((tx) => {
+    updateWithOutbox(tx, item, itemId, { trackInPantry }, new Date().toISOString());
+  });
 }
 
 // ---------------------------------------------------------------------------
