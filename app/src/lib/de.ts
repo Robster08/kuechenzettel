@@ -10,9 +10,20 @@ export const de = {
     recipes: 'Rezepte',
   },
   placeholder: {
-    shoppingList: 'Hier entsteht die gemeinsame Einkaufsliste (Meilenstein M1).',
     pantry: 'Hier entsteht die Vorratsübersicht (Meilenstein M2).',
     recipes: 'Hier entstehen eure Rezepte (Meilenstein M3).',
+  },
+  shopping: {
+    inputPlaceholder: 'Artikel hinzufügen …',
+    addNew: (name: string) => `„${name}“ als neuen Artikel hinzufügen`,
+    empty: 'Die Liste ist leer.\nTippe oben ein, was ihr braucht.',
+    other: 'Sonstiges',
+    createdItem: (name: string, other: string) => `„${name}“ neu angelegt (unter ${other}).`,
+    alreadyOpen: (name: string) => `„${name}“ steht schon auf der Liste.`,
+    noteAdded: (name: string) => `„${name}“ steht schon drauf – Spezifikation ergänzt.`,
+    checkedOff: (name: string) => `„${name}“ abgehakt.`,
+    undo: 'Rückgängig',
+    checkOffHint: 'Antippen zum Abhaken',
   },
   pantryStatus: {
     available: 'da',

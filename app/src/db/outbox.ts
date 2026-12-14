@@ -1,5 +1,5 @@
-import { getTableColumns, getTableName } from 'drizzle-orm';
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { eq, getTableColumns, getTableName } from 'drizzle-orm';
+import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import type { Transaction } from './client';
 import { outbox } from './schema';
@@ -25,6 +25,31 @@ export function toPatchFields(
     fields[column.name] = value;
   }
   return fields;
+}
+
+/**
+ * Ändert eine Zeile lokal und schreibt einen Patch mit genau den geänderten Feldern in die Outbox.
+ * Setzt lokal `updatedAt` – der Server vergibt beim Abgleich seinen eigenen Zeitstempel.
+ */
+export function updateWithOutbox<TTable extends SQLiteTable & { id: AnySQLiteColumn }>(
+  tx: Transaction,
+  table: TTable,
+  id: string,
+  changes: Partial<TTable['$inferInsert']>,
+  clientTime: string,
+): void {
+  tx.update(table)
+    .set({ ...changes, updatedAt: clientTime } as never)
+    .where(eq(table.id, id))
+    .run();
+  tx.insert(outbox)
+    .values({
+      tableName: getTableName(table),
+      rowId: id,
+      fields: { id, ...toPatchFields(table, changes as Record<string, unknown>) },
+      clientTime,
+    })
+    .run();
 }
 
 /**

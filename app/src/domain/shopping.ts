@@ -1,0 +1,207 @@
+/**
+ * Regeln der Einkaufsliste (reine Funktionen, ohne Datenbank).
+ * Fachliche Grundlage: docs/produktanforderungen.md (B1–B4), docs/datenmodell.md (Abschnitt 4).
+ */
+import { normalizeItemName } from './names';
+
+export type PantryStatus = 'available' | 'low' | 'empty';
+export type ShoppingState = 'open' | 'done' | 'removed';
+
+// ---------------------------------------------------------------------------
+// Eingabe zerlegen: „Milch 2 l“ → Artikel „Milch“, Spezifikation „2 l“
+// ---------------------------------------------------------------------------
+
+export type ParsedInput = { name: string; note: string | null };
+
+/**
+ * Zerlegt die Schnell-Eingabe in Artikelname und Spezifikation.
+ * 1. Beginnt die Eingabe mit einem bekannten Artikel (längster Treffer, ganze Wörter),
+ *    ist der Rest die Spezifikation: „Rote Bete 500 g“ → „Rote Bete“ + „500 g“.
+ * 2. Sonst beginnt die Spezifikation beim ersten Wort mit einer Ziffer: „Kokosmilch 2 Dosen“.
+ * 3. Sonst ist alles der Name.
+ */
+export function parseQuickInput(
+  input: string,
+  knownNormalizedNames: Iterable<string>,
+): ParsedInput {
+  const words = input.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { name: '', note: null };
+
+  const known = new Set(knownNormalizedNames);
+  for (let count = words.length; count >= 1; count--) {
+    if (known.has(normalizeItemName(words.slice(0, count).join(' ')))) {
+      return split(words, count);
+    }
+  }
+
+  const firstNumber = words.findIndex((word, index) => index > 0 && /\d/.test(word));
+  return firstNumber > 0 ? split(words, firstNumber) : split(words, words.length);
+}
+
+function split(words: string[], nameWordCount: number): ParsedInput {
+  const note = words.slice(nameWordCount).join(' ');
+  return { name: words.slice(0, nameWordCount).join(' '), note: note.length > 0 ? note : null };
+}
+
+// ---------------------------------------------------------------------------
+// Vorschläge beim Tippen
+// ---------------------------------------------------------------------------
+
+export type SearchableItem = {
+  id: string;
+  name: string;
+  nameNormalized: string;
+  /** Wie oft gekauft (Kauf-Log) – häufige Artikel stehen weiter oben. */
+  purchaseCount: number;
+};
+
+/**
+ * Sucht Artikel zur Eingabe. Rangfolge: exakt → Anfang → Wortanfang → enthalten → unscharf
+ * (ein Tippfehler, ab 7 Zeichen zwei: „Tomte“ → „Tomaten“). Innerhalb einer Stufe nach
+ * Kaufhäufigkeit, dann alphabetisch.
+ */
+export function searchItems<T extends SearchableItem>(query: string, items: T[], limit = 6): T[] {
+  const q = normalizeItemName(query);
+  if (q.length === 0) return [];
+
+  const scored: { item: T; score: number }[] = [];
+  for (const item of items) {
+    const score = matchScore(q, item.nameNormalized);
+    if (score !== null) scored.push({ item, score });
+  }
+  scored.sort(
+    (a, b) =>
+      a.score - b.score ||
+      b.item.purchaseCount - a.item.purchaseCount ||
+      a.item.name.localeCompare(b.item.name, 'de'),
+  );
+  return scored.slice(0, limit).map((s) => s.item);
+}
+
+function matchScore(query: string, name: string): number | null {
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.split(/[\s-]/).some((word) => word.startsWith(query))) return 2;
+  if (name.includes(query)) return 3;
+  if (query.length >= 4) {
+    const allowed = query.length >= 7 ? 2 : 1;
+    // Mit dem Anfang des Namens in ähnlicher Länge vergleichen (Tippfehler, fehlender Buchstabe).
+    for (let length = query.length - 1; length <= query.length + 1; length++) {
+      if (length > name.length) break;
+      if (editDistance(query, name.slice(0, length)) <= allowed) return 4;
+    }
+  }
+  return null;
+}
+
+/** Levenshtein-Abstand mit Vertauschung benachbarter Zeichen (Damerau, eingeschränkt). */
+export function editDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+// ---------------------------------------------------------------------------
+// Hinzufügen
+// ---------------------------------------------------------------------------
+
+/** Hängt eine Spezifikation an („200 g“ + „Lasagne“ → „200 g; Lasagne“), ohne Doppelte. */
+export function appendNote(existing: string | null, addition: string | null): string | null {
+  if (!addition) return existing;
+  if (!existing) return addition;
+  const parts = existing.split(';').map((p) => p.trim());
+  return parts.includes(addition.trim()) ? existing : `${existing}; ${addition}`;
+}
+
+export type AddDecision =
+  | { kind: 'create'; note: string | null }
+  | { kind: 'reopen'; note: string | null }
+  | { kind: 'alreadyOpen'; note: string | null; noteChanged: boolean };
+
+/**
+ * Was passiert beim Hinzufügen eines Artikels? Es gibt je Artikel höchstens einen Listeneintrag
+ * (deterministische ID): fehlt er → anlegen; erledigt/entfernt → wieder öffnen (neue Spezifikation);
+ * schon offen → nicht doppelt anlegen, Spezifikation höchstens ergänzen.
+ */
+export function decideAdd(
+  existing: { state: ShoppingState; note: string | null } | null,
+  note: string | null,
+): AddDecision {
+  if (!existing) return { kind: 'create', note };
+  if (existing.state !== 'open') return { kind: 'reopen', note };
+  const merged = appendNote(existing.note, note);
+  return { kind: 'alreadyOpen', note: merged, noteChanged: merged !== existing.note };
+}
+
+// ---------------------------------------------------------------------------
+// Liste nach Ladenbereichen
+// ---------------------------------------------------------------------------
+
+export type ListEntry = {
+  id: string;
+  itemName: string;
+  note: string | null;
+  categoryId: string | null;
+};
+export type CategoryInfo = { id: string; name: string; sortOrder: number };
+export type ListSection<T extends ListEntry> = { key: string; title: string; data: T[] };
+
+/**
+ * Gruppiert offene Einträge nach Kategorie (Reihenfolge der Kategorien = Weg durch den Laden),
+ * innerhalb alphabetisch. Einträge ohne (bekannte) Kategorie landen am Ende unter `otherTitle`.
+ */
+export function groupByCategory<T extends ListEntry>(
+  entries: T[],
+  categories: CategoryInfo[],
+  otherTitle: string,
+): ListSection<T>[] {
+  const known = new Map(categories.map((c) => [c.id, c]));
+  const groups = new Map<string, T[]>();
+  for (const entry of entries) {
+    const key = entry.categoryId && known.has(entry.categoryId) ? entry.categoryId : '';
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+
+  const sections = [...groups.entries()].map(([key, data]) => ({
+    key: key || 'other',
+    title: key ? known.get(key)!.name : otherTitle,
+    order: key ? known.get(key)!.sortOrder : Number.MAX_SAFE_INTEGER,
+    data: [...data].sort((a, b) => a.itemName.localeCompare(b.itemName, 'de')),
+  }));
+  sections.sort((a, b) => a.order - b.order);
+  return sections.map(({ key, title, data }) => ({ key, title, data }));
+}
+
+// ---------------------------------------------------------------------------
+// Abhaken und Rückgängig (B3, B4)
+// ---------------------------------------------------------------------------
+
+/** Was beim Abhaken mit dem Vorrat passiert – und was Rückgängig wiederherstellen muss. */
+export type PantryEffect =
+  | { kind: 'none' }
+  | { kind: 'create'; locationId: string | null }
+  | { kind: 'update'; previousStatus: PantryStatus };
+
+/**
+ * Abhaken setzt den Vorrat auf „da“: bestehenden Eintrag ändern oder am Standard-Lagerort anlegen.
+ * Artikel, die nicht im Vorrat geführt werden (Geschenkpapier), bleiben unberührt.
+ * Ein gelöschter Vorratseintrag zählt als nicht vorhanden.
+ */
+export function pantryEffectOfCheckOff(
+  item: { trackInPantry: boolean; defaultLocationId: string | null },
+  pantry: { status: PantryStatus; deletedAt: string | null } | null,
+): PantryEffect {
+  if (!item.trackInPantry) return { kind: 'none' };
+  if (!pantry || pantry.deletedAt) return { kind: 'create', locationId: item.defaultLocationId };
+  return { kind: 'update', previousStatus: pantry.status };
+}

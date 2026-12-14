@@ -1,0 +1,329 @@
+/**
+ * Einkaufsliste auf der lokalen Datenbank: Lesen (reaktiv) und Schreiben (Transaktion + Outbox).
+ * Die Regeln selbst stehen als reine Funktionen in src/domain/shopping.ts.
+ */
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+
+import { newId, perItemId } from '@/domain/ids';
+import { displayItemName, normalizeItemName } from '@/domain/names';
+import {
+  decideAdd,
+  pantryEffectOfCheckOff,
+  parseQuickInput,
+  type AddDecision,
+  type PantryEffect,
+} from '@/domain/shopping';
+
+import { db, type Transaction } from './client';
+import { insertWithOutbox, updateWithOutbox } from './outbox';
+import { category, item, pantryItem, purchase, shoppingItem } from './schema';
+
+/** Wer gerade arbeitet: Haushalt und angemeldeter Nutzer. */
+export type Actor = { householdId: string; userId: string };
+
+// ---------------------------------------------------------------------------
+// Lesen
+// ---------------------------------------------------------------------------
+
+/** Offene Listeneinträge mit Artikelname und Kategorie. */
+export function useOpenShoppingItems(householdId: string) {
+  const { data } = useLiveQuery(
+    db
+      .select({
+        id: shoppingItem.id,
+        itemId: shoppingItem.itemId,
+        itemName: item.name,
+        note: shoppingItem.note,
+        categoryId: item.categoryId,
+      })
+      .from(shoppingItem)
+      .innerJoin(item, eq(item.id, shoppingItem.itemId))
+      .where(
+        and(
+          eq(shoppingItem.householdId, householdId),
+          eq(shoppingItem.state, 'open'),
+          isNull(shoppingItem.deletedAt),
+        ),
+      ),
+    [householdId],
+  );
+  return data;
+}
+
+export function useCategories(householdId: string) {
+  const { data } = useLiveQuery(
+    db
+      .select({ id: category.id, name: category.name, sortOrder: category.sortOrder })
+      .from(category)
+      .where(and(eq(category.householdId, householdId), isNull(category.deletedAt)))
+      .orderBy(asc(category.sortOrder)),
+    [householdId],
+  );
+  return data;
+}
+
+/** Katalog für die Vorschläge, mit Kaufhäufigkeit aus dem Kauf-Log. */
+export function useSearchableItems(householdId: string) {
+  const { data } = useLiveQuery(
+    db
+      .select({
+        id: item.id,
+        name: item.name,
+        nameNormalized: item.nameNormalized,
+        purchaseCount: count(purchase.id),
+      })
+      .from(item)
+      .leftJoin(purchase, and(eq(purchase.itemId, item.id), isNull(purchase.deletedAt)))
+      .where(and(eq(item.householdId, householdId), isNull(item.deletedAt)))
+      .groupBy(item.id),
+    [householdId],
+  );
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Hinzufügen
+// ---------------------------------------------------------------------------
+
+export type AddResult = {
+  kind: AddDecision['kind'];
+  itemName: string;
+  createdItem: boolean;
+  /** Nur bei „steht schon drauf“: wurde die Spezifikation ergänzt? */
+  noteChanged: boolean;
+};
+
+/** Setzt einen bekannten Artikel auf die Liste (Tipp auf einen Vorschlag). */
+export function addItemToList(actor: Actor, itemId: string, note: string | null): AddResult {
+  return db.transaction((tx) => addInTx(tx, actor, itemId, note, false));
+}
+
+/**
+ * Schnell-Eingabe + Enter: „Milch 2 l“ → Artikel „Milch“ mit Spezifikation „2 l“.
+ * Unbekannte Artikel werden neu angelegt (ohne Kategorie → „Sonstiges“).
+ */
+export function addTextToList(actor: Actor, text: string): AddResult | null {
+  return db.transaction((tx) => {
+    const known = tx
+      .select({ nameNormalized: item.nameNormalized })
+      .from(item)
+      .where(and(eq(item.householdId, actor.householdId), isNull(item.deletedAt)))
+      .all()
+      .map((row) => row.nameNormalized);
+    const parsed = parseQuickInput(text, known);
+    if (!parsed.name) return null;
+
+    const nameNormalized = normalizeItemName(parsed.name);
+    const [existing] = tx
+      .select({ id: item.id })
+      .from(item)
+      .where(
+        and(
+          eq(item.householdId, actor.householdId),
+          eq(item.nameNormalized, nameNormalized),
+          isNull(item.deletedAt),
+        ),
+      )
+      .all();
+    if (existing) return addInTx(tx, actor, existing.id, parsed.note, false);
+
+    const now = new Date().toISOString();
+    const itemId = newId();
+    insertWithOutbox(
+      tx,
+      item,
+      [
+        {
+          id: itemId,
+          householdId: actor.householdId,
+          name: displayItemName(parsed.name),
+          nameNormalized,
+          categoryId: null,
+          defaultLocationId: null,
+          trackInPantry: true,
+          autoAddToList: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      now,
+    );
+    return addInTx(tx, actor, itemId, parsed.note, true);
+  });
+}
+
+function addInTx(
+  tx: Transaction,
+  actor: Actor,
+  itemId: string,
+  note: string | null,
+  createdItem: boolean,
+): AddResult {
+  const now = new Date().toISOString();
+  const id = perItemId('shopping_item', actor.householdId, itemId);
+  const [itemRow] = tx.select({ name: item.name }).from(item).where(eq(item.id, itemId)).all();
+  const [existing] = tx
+    .select({ state: shoppingItem.state, note: shoppingItem.note })
+    .from(shoppingItem)
+    .where(eq(shoppingItem.id, id))
+    .all();
+
+  const decision = decideAdd(existing ?? null, note);
+  const opened = {
+    state: 'open' as const,
+    note: decision.note,
+    source: 'manual' as const,
+    recipeId: null,
+    addedBy: actor.userId,
+    doneAt: null,
+    doneBy: null,
+    deletedAt: null,
+  };
+
+  if (decision.kind === 'create') {
+    insertWithOutbox(
+      tx,
+      shoppingItem,
+      [{ id, householdId: actor.householdId, itemId, ...opened, createdAt: now, updatedAt: now }],
+      now,
+    );
+  } else if (decision.kind === 'reopen') {
+    updateWithOutbox(tx, shoppingItem, id, opened, now);
+  } else if (decision.noteChanged) {
+    updateWithOutbox(tx, shoppingItem, id, { note: decision.note }, now);
+  }
+
+  return {
+    kind: decision.kind,
+    itemName: itemRow?.name ?? '',
+    createdItem,
+    noteChanged: decision.kind === 'alreadyOpen' && decision.noteChanged,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Abhaken und Rückgängig
+// ---------------------------------------------------------------------------
+
+/** Alles, was Rückgängig braucht, um das Abhaken exakt zurückzunehmen. */
+export type CheckOffUndo = {
+  shoppingItemId: string;
+  purchaseId: string;
+  pantryItemId: string;
+  pantry: PantryEffect;
+};
+
+/**
+ * Hakt einen Eintrag ab – in einer Transaktion: Eintrag → erledigt, Kauf protokollieren,
+ * Vorrat → „da“ (anlegen, falls nötig). Gibt zurück, was Rückgängig braucht.
+ */
+export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | null {
+  return db.transaction((tx) => {
+    const [row] = tx
+      .select({
+        itemId: shoppingItem.itemId,
+        state: shoppingItem.state,
+        trackInPantry: item.trackInPantry,
+        defaultLocationId: item.defaultLocationId,
+      })
+      .from(shoppingItem)
+      .innerJoin(item, eq(item.id, shoppingItem.itemId))
+      .where(eq(shoppingItem.id, shoppingItemId))
+      .all();
+    if (!row || row.state !== 'open') return null;
+
+    const now = new Date().toISOString();
+    updateWithOutbox(
+      tx,
+      shoppingItem,
+      shoppingItemId,
+      { state: 'done', doneAt: now, doneBy: actor.userId },
+      now,
+    );
+
+    const purchaseId = newId();
+    insertWithOutbox(
+      tx,
+      purchase,
+      [
+        {
+          id: purchaseId,
+          householdId: actor.householdId,
+          itemId: row.itemId,
+          purchasedAt: now,
+          purchasedBy: actor.userId,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      now,
+    );
+
+    const pantryItemId = perItemId('pantry_item', actor.householdId, row.itemId);
+    const [pantry] = tx
+      .select({ status: pantryItem.status, deletedAt: pantryItem.deletedAt })
+      .from(pantryItem)
+      .where(eq(pantryItem.id, pantryItemId))
+      .all();
+    const effect = pantryEffectOfCheckOff(row, pantry ?? null);
+
+    if (effect.kind === 'update') {
+      updateWithOutbox(tx, pantryItem, pantryItemId, { status: 'available' }, now);
+    } else if (effect.kind === 'create' && pantry) {
+      // Gelöschter Eintrag mit derselben (deterministischen) ID → wiederbeleben.
+      updateWithOutbox(
+        tx,
+        pantryItem,
+        pantryItemId,
+        { status: 'available', locationId: effect.locationId, bestBefore: null, deletedAt: null },
+        now,
+      );
+    } else if (effect.kind === 'create') {
+      insertWithOutbox(
+        tx,
+        pantryItem,
+        [
+          {
+            id: pantryItemId,
+            householdId: actor.householdId,
+            itemId: row.itemId,
+            locationId: effect.locationId,
+            status: 'available',
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        now,
+      );
+    }
+
+    return { shoppingItemId, purchaseId, pantryItemId, pantry: effect };
+  });
+}
+
+/** Nimmt ein Abhaken zurück: Eintrag wieder offen, Kauf gelöscht, Vorrat wie vorher. */
+export function undoCheckOff(undo: CheckOffUndo): void {
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    updateWithOutbox(
+      tx,
+      shoppingItem,
+      undo.shoppingItemId,
+      { state: 'open', doneAt: null, doneBy: null },
+      now,
+    );
+    updateWithOutbox(tx, purchase, undo.purchaseId, { deletedAt: now }, now);
+    if (undo.pantry.kind === 'update') {
+      updateWithOutbox(
+        tx,
+        pantryItem,
+        undo.pantryItemId,
+        { status: undo.pantry.previousStatus },
+        now,
+      );
+    } else if (undo.pantry.kind === 'create') {
+      updateWithOutbox(tx, pantryItem, undo.pantryItemId, { deletedAt: now }, now);
+    }
+  });
+}

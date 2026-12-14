@@ -51,6 +51,8 @@ gantt
 Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 1. Login + Haushalt anlegen + Einladung (zweites Handy tritt bei)
 2. Lokales Schema + Startdaten, Liste nur lokal (ohne Sync) mit Schnell-Eingabe
+   - Stand: erledigt. Schnell-Eingabe mit Vorschlägen (unscharf), Spezifikation aus der Eingabe („Milch 2 l“), keine Doppelten, Gruppierung nach Kategorie, Abhaken mit Kauf-Log und Vorrat → `da`, Rückgängig per Snackbar.
+   - Noch offen aus B1: Kategorie für neue Artikel raten (Stichwortliste) und nachträglich ändern – neue Artikel landen vorerst unter „Sonstiges“. Kommt mit Schritt 6.
 3. Push/Pull ohne Realtime (Aktualisieren per Wischen nach unten)
 4. Realtime-Hinweise, Offline-Anzeige, Backoff
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
