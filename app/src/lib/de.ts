@@ -24,6 +24,10 @@ export const de = {
     checkedOff: (name: string) => `„${name}“ abgehakt.`,
     undo: 'Rückgängig',
     checkOffHint: 'Antippen zum Abhaken',
+    recentlyBought: (count: number) => `Zuletzt gekauft (${count})`,
+    recentHint: 'Antippen, um es wieder auf die Liste zu setzen',
+    reopened: (name: string) => `„${name}“ steht wieder auf der Liste.`,
+    frequentLabel: 'Häufig gekauft',
     syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
   },
   sync: {
@@ -112,8 +116,18 @@ export const de = {
       count === 1
         ? '1 Änderung wurde vom Server abgelehnt.'
         : `${count} Änderungen wurden vom Server abgelehnt.`,
+    categories: 'Kategorien',
+    categoriesHint: 'Reihenfolge wie euer Weg durch den Laden',
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
+  },
+  categories: {
+    title: 'Kategorien',
+    intro:
+      'Die Liste zeigt die Kategorien in dieser Reihenfolge – am besten wie euer Weg durch den Laden.',
+    moveUp: (name: string) => `${name} nach oben`,
+    moveDown: (name: string) => `${name} nach unten`,
+    empty: 'Noch keine Kategorien auf diesem Gerät.',
   },
   database: {
     migrationFailed: 'Die lokale Datenbank konnte nicht vorbereitet werden.',

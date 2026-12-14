@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  moveCategory,
+  recentCutoff,
+  recentTapAction,
+  topSuggestions,
+  UNDO_WINDOW_MS,
   appendNote,
   decideAdd,
   editDistance,
@@ -198,5 +203,78 @@ describe('pantryEffectOfCheckOff', () => {
     expect(pantryEffectOfCheckOff({ trackInPantry: false, defaultLocationId: null }, null)).toEqual(
       { kind: 'none' },
     );
+  });
+});
+
+describe('moveCategory', () => {
+  const cats = [
+    { id: 'obst', name: 'Obst', sortOrder: 0 },
+    { id: 'brot', name: 'Brot', sortOrder: 1 },
+    { id: 'kuehl', name: 'Kühlregal', sortOrder: 2 },
+  ];
+
+  it('tauscht mit dem Nachbarn und meldet nur geänderte Kategorien', () => {
+    expect(moveCategory(cats, 'kuehl', -1)).toEqual([
+      { id: 'kuehl', sortOrder: 1 },
+      { id: 'brot', sortOrder: 2 },
+    ]);
+  });
+
+  it('macht am Rand nichts', () => {
+    expect(moveCategory(cats, 'obst', -1)).toEqual([]);
+    expect(moveCategory(cats, 'kuehl', 1)).toEqual([]);
+    expect(moveCategory(cats, 'gibt-es-nicht', 1)).toEqual([]);
+  });
+
+  it('nummeriert doppelte Werte durch', () => {
+    const same = cats.map((c) => ({ ...c, sortOrder: 5 }));
+    // Bei Gleichstand alphabetisch: Brot, Kühlregal, Obst → Obst nach oben.
+    expect(moveCategory(same, 'obst', -1)).toEqual([
+      { id: 'brot', sortOrder: 0 },
+      { id: 'obst', sortOrder: 1 },
+      { id: 'kuehl', sortOrder: 2 },
+    ]);
+  });
+});
+
+describe('recentCutoff', () => {
+  it('liegt 30 Tage zurück, am Tagesbeginn', () => {
+    const cutoff = new Date(recentCutoff(new Date(2026, 11, 14, 15, 30)));
+    expect(cutoff.getFullYear()).toBe(2026);
+    expect(cutoff.getMonth()).toBe(10);
+    expect(cutoff.getDate()).toBe(14);
+    expect(cutoff.getHours()).toBe(0);
+  });
+});
+
+describe('recentTapAction', () => {
+  const now = 1_000_000_000;
+
+  it('nimmt ein gerade erst abgehaktes Abhaken zurück', () => {
+    expect(recentTapAction(now - 60_000, now)).toBe('undo');
+    expect(recentTapAction(now - UNDO_WINDOW_MS, now)).toBe('undo');
+  });
+
+  it('öffnet ältere oder fremde Einträge wieder', () => {
+    expect(recentTapAction(now - UNDO_WINDOW_MS - 1, now)).toBe('reopen');
+    expect(recentTapAction(null, now)).toBe('reopen');
+  });
+});
+
+describe('topSuggestions', () => {
+  const catalog = [
+    { id: 'milch', name: 'Milch', purchaseCount: 5 },
+    { id: 'brot', name: 'Brot', purchaseCount: 5 },
+    { id: 'eier', name: 'Eier', purchaseCount: 2 },
+    { id: 'salz', name: 'Salz', purchaseCount: 0 },
+  ];
+
+  it('nimmt die häufigsten, bei Gleichstand alphabetisch, ohne offene und nie gekaufte', () => {
+    expect(topSuggestions(catalog, ['milch']).map((i) => i.id)).toEqual(['brot', 'eier']);
+    expect(topSuggestions(catalog, []).map((i) => i.id)).toEqual(['brot', 'milch', 'eier']);
+  });
+
+  it('begrenzt die Anzahl', () => {
+    expect(topSuggestions(catalog, [], 1).map((i) => i.id)).toEqual(['brot']);
   });
 });

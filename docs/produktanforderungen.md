@@ -64,13 +64,13 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 **B2 (M) Liste nach Ladenbereichen**
 *Als Einkäufer möchte ich die Liste nach Ladenbereichen gruppiert sehen, damit ich den Laden einmal durchlaufen kann.*
 - [ ] Offene Einträge sind nach Kategorie gruppiert, in der Reihenfolge der Kategorien.
-- [ ] Die Kategorie-Reihenfolge ist per Drag & Drop änderbar.
+- [ ] Die Kategorie-Reihenfolge ist änderbar (Einstellungen → Kategorien, Pfeile hoch/runter; Drag & Drop bewusst nicht – bräuchte zwei native Bibliotheken und einen neuen Development-Build).
 - [ ] Innerhalb der Kategorie alphabetisch.
 
 **B3 (M) Abhaken**
 *Als Einkäufer möchte ich Artikel mit einem Tipp abhaken, damit ich im Laden den Überblick behalte.*
 - [ ] Ein Tipp hakt ab; der Eintrag wandert sichtbar in den Bereich „Zuletzt gekauft“ (eingeklappt).
-- [ ] Rückgängig über Snackbar (5 s) oder durch erneutes Antippen in „Zuletzt gekauft“.
+- [ ] Rückgängig über Snackbar (5 s) oder durch erneutes Antippen in „Zuletzt gekauft“ (bis 15 min nach dem Abhaken auf demselben Gerät; danach heißt Antippen „wieder auf die Liste“, der Kauf bleibt).
 - [ ] Abhaken funktioniert offline ohne Verzögerung.
 
 **B4 (M) Abhaken aktualisiert Vorrat**

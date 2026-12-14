@@ -1,16 +1,40 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
-import { Divider, List, Snackbar, Surface, Text, TextInput, useTheme } from 'react-native-paper';
+import {
+  KeyboardAvoidingView,
+  RefreshControl,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  View,
+} from 'react-native';
+import {
+  Chip,
+  Divider,
+  List,
+  Snackbar,
+  Surface,
+  Text,
+  TextInput,
+  useTheme,
+} from 'react-native-paper';
 
 import { normalizeItemName } from '@/domain/names';
-import { groupByCategory, parseQuickInput, searchItems } from '@/domain/shopping';
+import {
+  groupByCategory,
+  parseQuickInput,
+  recentCutoff,
+  searchItems,
+  topSuggestions,
+} from '@/domain/shopping';
 import {
   addItemToList,
   addTextToList,
   checkOff,
+  tapRecentlyBought,
   undoCheckOff,
   useCategories,
   useOpenShoppingItems,
+  useRecentlyBought,
   useSearchableItems,
   type Actor,
   type AddResult,
@@ -37,6 +61,10 @@ export default function ShoppingListScreen() {
   const openItems = useOpenShoppingItems(householdId);
   const categories = useCategories(householdId);
   const catalog = useSearchableItems(householdId);
+  // Beim Öffnen des Screens festgelegt; ändert sich höchstens einmal am Tag.
+  const [cutoff] = useState(() => recentCutoff(new Date()));
+  const recent = useRecentlyBought(householdId, cutoff);
+  const [recentOpen, setRecentOpen] = useState(false);
 
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -60,6 +88,14 @@ export default function ShoppingListScreen() {
   const suggestions = useMemo(() => searchItems(parsed.name, catalog), [parsed.name, catalog]);
   const hasExactMatch = suggestions.some(
     (s) => s.nameNormalized === normalizeItemName(parsed.name),
+  );
+  const chips = useMemo(
+    () =>
+      topSuggestions(
+        catalog,
+        openItems.map((i) => i.itemId),
+      ),
+    [catalog, openItems],
   );
   const sections = useMemo(
     () => groupByCategory(openItems, categories, de.shopping.other),
@@ -91,6 +127,11 @@ export default function ShoppingListScreen() {
 
   function onPickSuggestion(itemId: string) {
     report(addItemToList(actor, itemId, parsed.note));
+  }
+
+  function onTapRecent(id: string, itemId: string, name: string) {
+    tapRecentlyBought(actor, id, itemId);
+    setNotice({ text: de.shopping.reopened(name) });
   }
 
   function onCheckOff(id: string, name: string) {
@@ -138,6 +179,20 @@ export default function ShoppingListScreen() {
               />
             ) : null}
           </Surface>
+        ) : chips.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            accessibilityLabel={de.shopping.frequentLabel}
+            contentContainerStyle={styles.chips}
+          >
+            {chips.map((c) => (
+              <Chip key={c.id} icon="plus" compact onPress={() => onPickSuggestion(c.id)}>
+                {c.name}
+              </Chip>
+            ))}
+          </ScrollView>
         ) : null}
       </View>
 
@@ -147,6 +202,27 @@ export default function ShoppingListScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
+        ListFooterComponent={
+          recent.length > 0 ? (
+            <List.Accordion
+              title={de.shopping.recentlyBought(recent.length)}
+              expanded={recentOpen}
+              onPress={() => setRecentOpen((v) => !v)}
+              left={(props) => <List.Icon {...props} icon="history" />}
+            >
+              {recent.map((r) => (
+                <List.Item
+                  key={r.id}
+                  title={r.itemName}
+                  titleStyle={[styles.done, { color: theme.colors.onSurfaceVariant }]}
+                  onPress={() => onTapRecent(r.id, r.itemId, r.itemName)}
+                  accessibilityHint={de.shopping.recentHint}
+                  left={(props) => <List.Icon {...props} icon="check-circle-outline" />}
+                />
+              ))}
+            </List.Accordion>
+          ) : undefined
+        }
         ListEmptyComponent={
           <Text
             variant="bodyLarge"
@@ -198,6 +274,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
   suggestions: { borderRadius: 12, overflow: 'hidden' },
+  chips: { gap: 8 },
+  done: { textDecorationLine: 'line-through' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
 });

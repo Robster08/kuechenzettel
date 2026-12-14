@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Button, Divider, HelperText, List, Text, useTheme } from 'react-native-paper';
@@ -8,7 +9,7 @@ import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
 
 /**
- * Einstellungen (vorerst nur Haushalt und Konto). Bearbeiten von Kategorien, Lagerorten,
+ * Einstellungen: Haushalt, Kategorie-Reihenfolge, Abgleich und Konto. Bearbeiten von Lagerorten,
  * Artikeln und Import kommt mit späteren Meilensteinen dazu; der Katalog wird nur gezählt.
  */
 export default function SettingsScreen() {
@@ -55,6 +56,13 @@ export default function SettingsScreen() {
               : de.settings.catalogEmpty
           }
           left={(props) => <List.Icon {...props} icon="home-outline" />}
+        />
+        <List.Item
+          title={de.settings.categories}
+          description={de.settings.categoriesHint}
+          onPress={() => router.push('/categories')}
+          left={(props) => <List.Icon {...props} icon="sort" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
         />
         <List.Item
           title={de.settings.syncTitle}

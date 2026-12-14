@@ -71,6 +71,15 @@ function RootNavigator() {
             headerTintColor: theme.colors.onSurface,
           }}
         />
+        <Stack.Screen
+          name="categories"
+          options={{
+            headerShown: true,
+            title: de.categories.title,
+            headerStyle: { backgroundColor: theme.colors.surface },
+            headerTintColor: theme.colors.onSurface,
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!!session && !household}>
         <Stack.Screen name="onboarding" />

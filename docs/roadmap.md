@@ -60,6 +60,7 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 5. Konfliktfälle: doppelte neue Artikel, ID-Umleitung – mit automatisierten Tests
    - Stand: erledigt. `sync_push` leitet doppelte Artikel auf den bestehenden um, der Client schreibt lokale Zeilen und Outbox um (pgTAP- und Jest-Tests mit zwei simulierten Geräten). Offen: Beim Zusammenführen gewinnt die zuletzt angekommene Spezifikation, auch wenn sie leer ist.
 6. Kategorie-Sortierung, Zuletzt gekauft, Vorschlagschips, Rückgängig
+   - Stand: erledigt. Einstellungen → Kategorien (Pfeile statt Drag & Drop), „Zuletzt gekauft“ eingeklappt unter der Liste (30 Tage, Antippen = Rückgängig bis 15 min, sonst wieder öffnen), Chips mit den häufigsten Artikeln bei leerem Eingabefeld.
 7. Einkaufsmodus und Farbpunkt „wer hat’s hinzugefügt“ (beide klein)
 
 ⚠ Risiko: Sync-Randfälle. Gegenmaßnahme: Sync-Engine als reines TS-Modul mit Jest-Tests, die zwei simulierte Clients und einen simulierten Server gegeneinander laufen lassen; zusätzlich ein Integrationstest gegen lokale Supabase.

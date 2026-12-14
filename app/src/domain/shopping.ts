@@ -205,3 +205,78 @@ export function pantryEffectOfCheckOff(
   if (!pantry || pantry.deletedAt) return { kind: 'create', locationId: item.defaultLocationId };
   return { kind: 'update', previousStatus: pantry.status };
 }
+
+// ---------------------------------------------------------------------------
+// Kategorie-Reihenfolge (B2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Verschiebt eine Kategorie um eine Position nach oben (-1) oder unten (+1).
+ * Gibt nur die Kategorien zurück, deren `sortOrder` sich ändert; die Reihenfolge wird dabei
+ * auf 0, 1, 2 … durchnummeriert (doppelte Werte aus alten Daten verschwinden so nebenbei).
+ */
+export function moveCategory(
+  categories: CategoryInfo[],
+  id: string,
+  direction: -1 | 1,
+): { id: string; sortOrder: number }[] {
+  const ordered = [...categories].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'de'),
+  );
+  const from = ordered.findIndex((c) => c.id === id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ordered.length) return [];
+  [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+  return ordered
+    .map((c, index) => ({ id: c.id, sortOrder: index, before: c.sortOrder }))
+    .filter((c) => c.sortOrder !== c.before)
+    .map(({ id: changedId, sortOrder }) => ({ id: changedId, sortOrder }));
+}
+
+// ---------------------------------------------------------------------------
+// Zuletzt gekauft und Vorschlagschips (B3, B5)
+// ---------------------------------------------------------------------------
+
+/** „Zuletzt gekauft“ zeigt Einträge, die in diesen Tagen abgehakt wurden. */
+export const RECENT_DAYS = 30;
+
+/** So lange nach dem Abhaken nimmt ein Tipp in „Zuletzt gekauft“ das Abhaken ganz zurück. */
+export const UNDO_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Ab wann ein Eintrag als „zuletzt gekauft“ gilt. Auf den Tagesbeginn gerundet, damit sich
+ * die Abfrage nicht bei jedem Rendern ändert.
+ */
+export function recentCutoff(now: Date): string {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - RECENT_DAYS);
+  return start.toISOString();
+}
+
+/**
+ * Was ein Tipp in „Zuletzt gekauft“ bedeutet:
+ * - Gerade erst abgehakt (auf diesem Gerät, im Zeitfenster) → Versehen: Abhaken komplett
+ *   zurücknehmen, also auch Kauf und Vorratsstatus (B3).
+ * - Sonst → „brauchen wir wieder“: Eintrag wieder öffnen, der Kauf bleibt (B5).
+ */
+export function recentTapAction(checkedOffAt: number | null, now: number): 'undo' | 'reopen' {
+  if (checkedOffAt !== null && now - checkedOffAt <= UNDO_WINDOW_MS) return 'undo';
+  return 'reopen';
+}
+
+/**
+ * Vorschlagschips bei leerem Eingabefeld: die am häufigsten gekauften Artikel, die gerade
+ * nicht offen auf der Liste stehen. Nie Gekauftes erscheint nicht.
+ */
+export function topSuggestions<T extends { id: string; name: string; purchaseCount: number }>(
+  catalog: T[],
+  openItemIds: Iterable<string>,
+  limit = 8,
+): T[] {
+  const open = new Set(openItemIds);
+  return catalog
+    .filter((i) => i.purchaseCount > 0 && !open.has(i.id))
+    .sort((a, b) => b.purchaseCount - a.purchaseCount || a.name.localeCompare(b.name, 'de'))
+    .slice(0, limit);
+}

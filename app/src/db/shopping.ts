@@ -2,7 +2,7 @@
  * Einkaufsliste auf der lokalen Datenbank: Lesen (reaktiv) und Schreiben (Transaktion + Outbox).
  * Die Regeln selbst stehen als reine Funktionen in src/domain/shopping.ts.
  */
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { newId, perItemId } from '@/domain/ids';
@@ -11,6 +11,7 @@ import {
   decideAdd,
   pantryEffectOfCheckOff,
   parseQuickInput,
+  recentTapAction,
   type AddDecision,
   type PantryEffect,
 } from '@/domain/shopping';
@@ -47,6 +48,34 @@ export function useOpenShoppingItems(householdId: string) {
         ),
       ),
     [householdId],
+  );
+  return data;
+}
+
+/**
+ * „Zuletzt gekauft“: erledigte Einträge seit `cutoff` (siehe domain `recentCutoff`), neueste zuerst.
+ */
+export function useRecentlyBought(householdId: string, cutoff: string) {
+  const { data } = useLiveQuery(
+    db
+      .select({
+        id: shoppingItem.id,
+        itemId: shoppingItem.itemId,
+        itemName: item.name,
+        doneAt: shoppingItem.doneAt,
+      })
+      .from(shoppingItem)
+      .innerJoin(item, eq(item.id, shoppingItem.itemId))
+      .where(
+        and(
+          eq(shoppingItem.householdId, householdId),
+          eq(shoppingItem.state, 'done'),
+          gte(shoppingItem.doneAt, cutoff),
+          isNull(shoppingItem.deletedAt),
+        ),
+      )
+      .orderBy(desc(shoppingItem.doneAt)),
+    [householdId, cutoff],
   );
   return data;
 }
@@ -215,11 +244,17 @@ export type CheckOffUndo = {
 };
 
 /**
+ * Abhaken auf diesem Gerät, für Rückgängig per Tipp in „Zuletzt gekauft“. Nur im Speicher:
+ * Nach einem Neustart oder für Abhaken auf dem anderen Gerät heißt ein Tipp „wieder öffnen“.
+ */
+const recentCheckOffs = new Map<string, { undo: CheckOffUndo; at: number }>();
+
+/**
  * Hakt einen Eintrag ab – in einer Transaktion: Eintrag → erledigt, Kauf protokollieren,
  * Vorrat → „da“ (anlegen, falls nötig). Gibt zurück, was Rückgängig braucht.
  */
 export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | null {
-  return db.transaction((tx) => {
+  const undo = db.transaction((tx): CheckOffUndo | null => {
     const [row] = tx
       .select({
         itemId: shoppingItem.itemId,
@@ -300,10 +335,13 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
 
     return { shoppingItemId, purchaseId, pantryItemId, pantry: effect };
   });
+  if (undo) recentCheckOffs.set(shoppingItemId, { undo, at: Date.now() });
+  return undo;
 }
 
 /** Nimmt ein Abhaken zurück: Eintrag wieder offen, Kauf gelöscht, Vorrat wie vorher. */
 export function undoCheckOff(undo: CheckOffUndo): void {
+  recentCheckOffs.delete(undo.shoppingItemId);
   db.transaction((tx) => {
     const now = new Date().toISOString();
     updateWithOutbox(
@@ -324,6 +362,35 @@ export function undoCheckOff(undo: CheckOffUndo): void {
       );
     } else if (undo.pantry.kind === 'create') {
       updateWithOutbox(tx, pantryItem, undo.pantryItemId, { deletedAt: now }, now);
+    }
+  });
+}
+
+/**
+ * Tipp auf einen Eintrag in „Zuletzt gekauft“: gerade erst hier abgehakt → Abhaken ganz
+ * zurücknehmen; sonst wieder auf die Liste setzen (der Kauf bleibt protokolliert).
+ */
+export function tapRecentlyBought(actor: Actor, shoppingItemId: string, itemId: string): void {
+  const recent = recentCheckOffs.get(shoppingItemId);
+  if (recentTapAction(recent?.at ?? null, Date.now()) === 'undo' && recent) {
+    undoCheckOff(recent.undo);
+  } else {
+    recentCheckOffs.delete(shoppingItemId);
+    addItemToList(actor, itemId, null);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kategorie-Reihenfolge
+// ---------------------------------------------------------------------------
+
+/** Speichert eine neue Reihenfolge (nur die geänderten Kategorien, siehe domain `moveCategory`). */
+export function saveCategoryOrder(changes: { id: string; sortOrder: number }[]): void {
+  if (changes.length === 0) return;
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    for (const change of changes) {
+      updateWithOutbox(tx, category, change.id, { sortOrder: change.sortOrder }, now);
     }
   });
 }
