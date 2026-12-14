@@ -10,7 +10,6 @@ export const de = {
     recipes: 'Rezepte',
   },
   placeholder: {
-    pantry: 'Hier entsteht die Vorratsübersicht (Meilenstein M2).',
     recipes: 'Hier entstehen eure Rezepte (Meilenstein M3).',
   },
   shopping: {
@@ -65,6 +64,20 @@ export const de = {
     available: 'da',
     low: 'knapp',
     empty: 'leer',
+  },
+  pantry: {
+    inputPlaceholder: 'Zum Vorrat hinzufügen …',
+    addNew: (name: string) => `„${name}“ als neuen Artikel anlegen`,
+    empty:
+      'Der Vorrat ist leer.\nAbgehakte Einkäufe landen hier von selbst – oder tippe oben ein, was da ist.',
+    noLocation: 'Ohne Lagerort',
+    added: (name: string) => `„${name}“ ist jetzt im Vorrat.`,
+    restocked: (name: string) => `„${name}“ ist wieder da.`,
+    alreadyAvailable: (name: string) => `„${name}“ ist schon da.`,
+    createdItem: (name: string) => `„${name}“ neu angelegt (ohne Lagerort).`,
+    bestBefore: (date: string) => `MHD ${date}`,
+    statusHint: 'Antippen schaltet weiter: da, knapp, leer',
+    statusLabel: (status: string) => `Status: ${status}`,
   },
   auth: {
     subtitle: 'Eure gemeinsame Einkaufsliste',

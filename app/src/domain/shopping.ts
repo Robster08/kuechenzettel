@@ -154,7 +154,38 @@ export type ListEntry = {
   categoryId: string | null;
 };
 export type CategoryInfo = { id: string; name: string; sortOrder: number };
-export type ListSection<T extends ListEntry> = { key: string; title: string; data: T[] };
+export type ListSection<T> = { key: string; title: string; data: T[] };
+
+/** Eine Gruppe, nach der sortiert wird: Kategorie, Lagerort … */
+export type GroupInfo = { id: string; name: string; sortOrder: number };
+
+/**
+ * Gruppiert Einträge nach `keyOf` in der Reihenfolge der Gruppen, innerhalb alphabetisch.
+ * Einträge ohne (bekannte) Gruppe landen am Ende unter `otherTitle` (Schlüssel `other`).
+ */
+export function groupEntries<T extends { itemName: string }>(
+  entries: T[],
+  keyOf: (entry: T) => string | null,
+  groups: GroupInfo[],
+  otherTitle: string,
+): ListSection<T>[] {
+  const known = new Map(groups.map((g) => [g.id, g]));
+  const buckets = new Map<string, T[]>();
+  for (const entry of entries) {
+    const raw = keyOf(entry);
+    const key = raw && known.has(raw) ? raw : '';
+    buckets.set(key, [...(buckets.get(key) ?? []), entry]);
+  }
+
+  const sections = [...buckets.entries()].map(([key, data]) => ({
+    key: key || 'other',
+    title: key ? known.get(key)!.name : otherTitle,
+    order: key ? known.get(key)!.sortOrder : Number.MAX_SAFE_INTEGER,
+    data: [...data].sort((a, b) => a.itemName.localeCompare(b.itemName, 'de')),
+  }));
+  sections.sort((a, b) => a.order - b.order);
+  return sections.map(({ key, title, data }) => ({ key, title, data }));
+}
 
 /**
  * Gruppiert offene Einträge nach Kategorie (Reihenfolge der Kategorien = Weg durch den Laden),
@@ -165,21 +196,7 @@ export function groupByCategory<T extends ListEntry>(
   categories: CategoryInfo[],
   otherTitle: string,
 ): ListSection<T>[] {
-  const known = new Map(categories.map((c) => [c.id, c]));
-  const groups = new Map<string, T[]>();
-  for (const entry of entries) {
-    const key = entry.categoryId && known.has(entry.categoryId) ? entry.categoryId : '';
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
-  }
-
-  const sections = [...groups.entries()].map(([key, data]) => ({
-    key: key || 'other',
-    title: key ? known.get(key)!.name : otherTitle,
-    order: key ? known.get(key)!.sortOrder : Number.MAX_SAFE_INTEGER,
-    data: [...data].sort((a, b) => a.itemName.localeCompare(b.itemName, 'de')),
-  }));
-  sections.sort((a, b) => a.order - b.order);
-  return sections.map(({ key, title, data }) => ({ key, title, data }));
+  return groupEntries(entries, (e) => e.categoryId, categories, otherTitle);
 }
 
 // ---------------------------------------------------------------------------

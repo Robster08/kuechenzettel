@@ -140,53 +140,70 @@ export function addItemToList(actor: Actor, itemId: string, note: string | null)
  */
 export function addTextToList(actor: Actor, text: string, note?: string | null): AddResult | null {
   return db.transaction((tx) => {
-    const known = tx
-      .select({ nameNormalized: item.nameNormalized })
-      .from(item)
-      .where(and(eq(item.householdId, actor.householdId), isNull(item.deletedAt)))
-      .all()
-      .map((row) => row.nameNormalized);
-    const parsed = parseQuickInput(text, known);
+    const parsed = parseQuickInput(text, knownItemNames(tx, actor.householdId));
     if (!parsed.name) return null;
     if (note !== undefined) parsed.note = note;
 
-    const nameNormalized = normalizeItemName(parsed.name);
-    const [existing] = tx
-      .select({ id: item.id })
-      .from(item)
-      .where(
-        and(
-          eq(item.householdId, actor.householdId),
-          eq(item.nameNormalized, nameNormalized),
-          isNull(item.deletedAt),
-        ),
-      )
-      .all();
-    if (existing) return addInTx(tx, actor, existing.id, parsed.note, false);
-
-    const now = new Date().toISOString();
-    const itemId = newId();
-    insertWithOutbox(
-      tx,
-      item,
-      [
-        {
-          id: itemId,
-          householdId: actor.householdId,
-          name: displayItemName(parsed.name),
-          nameNormalized,
-          categoryId: null,
-          defaultLocationId: null,
-          trackInPantry: true,
-          autoAddToList: true,
-          createdAt: now,
-          updatedAt: now,
-        },
-      ],
-      now,
-    );
-    return addInTx(tx, actor, itemId, parsed.note, true);
+    const { itemId, created } = findOrCreateItem(tx, actor.householdId, parsed.name);
+    return addInTx(tx, actor, itemId, parsed.note, created);
   });
+}
+
+/** Normalisierte Namen aller Artikel des Haushalts – für `parseQuickInput`. */
+export function knownItemNames(tx: Transaction, householdId: string): string[] {
+  return tx
+    .select({ nameNormalized: item.nameNormalized })
+    .from(item)
+    .where(and(eq(item.householdId, householdId), isNull(item.deletedAt)))
+    .all()
+    .map((row) => row.nameNormalized);
+}
+
+/**
+ * Sucht den Artikel mit diesem Namen im Haushalt oder legt ihn neu an
+ * (ohne Kategorie → „Sonstiges“, ohne Lagerort, im Vorrat geführt).
+ */
+export function findOrCreateItem(
+  tx: Transaction,
+  householdId: string,
+  name: string,
+): { itemId: string; created: boolean } {
+  const nameNormalized = normalizeItemName(name);
+  const [existing] = tx
+    .select({ id: item.id })
+    .from(item)
+    .where(
+      and(
+        eq(item.householdId, householdId),
+        eq(item.nameNormalized, nameNormalized),
+        isNull(item.deletedAt),
+      ),
+    )
+    .all();
+  if (existing) return { itemId: existing.id, created: false };
+
+  const now = new Date().toISOString();
+  const itemId = newId();
+  insertWithOutbox(
+    tx,
+    item,
+    [
+      {
+        id: itemId,
+        householdId,
+        name: displayItemName(name),
+        nameNormalized,
+        categoryId: null,
+        defaultLocationId: null,
+        trackInPantry: true,
+        autoAddToList: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    now,
+  );
+  return { itemId, created: true };
 }
 
 function addInTx(

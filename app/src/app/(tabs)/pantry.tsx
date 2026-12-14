@@ -1,6 +1,183 @@
-import { de } from '@/lib/de';
-import { PlaceholderScreen } from '@/ui/PlaceholderScreen';
+import { useMemo, useState } from 'react';
+import { KeyboardAvoidingView, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { Divider, List, Snackbar, Surface, Text, TextInput, useTheme } from 'react-native-paper';
 
+import { normalizeItemName } from '@/domain/names';
+import { formatBestBefore, groupByLocation, nextPantryStatus } from '@/domain/pantry';
+import { parseQuickInput, searchItems } from '@/domain/shopping';
+import {
+  addItemToPantry,
+  addTextToPantry,
+  setPantryStatus,
+  usePantryItems,
+  useStorageLocations,
+  type PantryAddResult,
+} from '@/db/pantry';
+import { useSearchableItems, type Actor } from '@/db/shopping';
+import { useAuth } from '@/lib/auth';
+import { de } from '@/lib/de';
+import { useHousehold } from '@/lib/household';
+import { PantryStatusChip } from '@/ui/PantryStatusChip';
+import { useSync } from '@/sync/SyncProvider';
+
+/**
+ * Vorrat: was zuhause ist, nach Lagerort gruppiert, mit Status-Chip und MHD.
+ * Oben dieselbe Schnell-Eingabe wie bei der Liste. Liest und schreibt nur die lokale Datenbank.
+ */
 export default function PantryScreen() {
-  return <PlaceholderScreen text={de.placeholder.pantry} />;
+  const theme = useTheme();
+  const { session } = useAuth();
+  const { household } = useHousehold();
+  const householdId = household?.id ?? '';
+  const actor: Actor = { householdId, userId: session?.user.id ?? '' };
+
+  const entries = usePantryItems(householdId);
+  const locations = useStorageLocations(householdId);
+  const catalog = useSearchableItems(householdId);
+  // Für die MHD-Anzeige genügt das Datum beim Öffnen des Screens.
+  const [today] = useState(() => new Date());
+
+  const [text, setText] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const { syncNow } = useSync();
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await syncNow();
+    } catch {
+      setNotice(de.shopping.syncFailed);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const knownNames = useMemo(() => catalog.map((i) => i.nameNormalized), [catalog]);
+  const parsed = useMemo(() => parseQuickInput(text, knownNames), [text, knownNames]);
+  const suggestions = useMemo(() => searchItems(parsed.name, catalog), [parsed.name, catalog]);
+  const hasExactMatch = suggestions.some(
+    (s) => s.nameNormalized === normalizeItemName(parsed.name),
+  );
+  const sections = useMemo(
+    () => groupByLocation(entries, locations, de.pantry.noLocation),
+    [entries, locations],
+  );
+
+  function report(result: PantryAddResult | null) {
+    setText('');
+    if (!result) return;
+    const name = result.itemName;
+    setNotice(
+      result.createdItem
+        ? de.pantry.createdItem(name)
+        : result.kind === 'alreadyAvailable'
+          ? de.pantry.alreadyAvailable(name)
+          : result.kind === 'restock'
+            ? de.pantry.restocked(name)
+            : de.pantry.added(name),
+    );
+  }
+
+  /** Enter übergibt den Text des Ereignisses (siehe Einkaufsliste: React-Zustand hinkt evtl. nach). */
+  function onSubmit(input: string) {
+    if (!input.trim()) return;
+    report(addTextToPantry(actor, input));
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.flex, { backgroundColor: theme.colors.background }]}
+      behavior="padding"
+    >
+      <View style={styles.inputArea}>
+        <TextInput
+          mode="outlined"
+          dense
+          placeholder={de.pantry.inputPlaceholder}
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={(e) => onSubmit(e.nativeEvent.text)}
+          submitBehavior="submit"
+          returnKeyType="done"
+          autoCorrect={false}
+          left={<TextInput.Icon icon="plus" />}
+          right={text ? <TextInput.Icon icon="close" onPress={() => setText('')} /> : undefined}
+        />
+        {parsed.name ? (
+          <Surface style={styles.suggestions} elevation={2}>
+            {suggestions.map((s) => (
+              <List.Item
+                key={s.id}
+                title={s.name}
+                onPress={() => report(addItemToPantry(actor, s.id))}
+                left={(props) => <List.Icon {...props} icon="home-plus-outline" />}
+              />
+            ))}
+            {!hasExactMatch ? (
+              <List.Item
+                title={de.pantry.addNew(parsed.name)}
+                onPress={() => onSubmit(text)}
+                left={(props) => <List.Icon {...props} icon="plus-circle-outline" />}
+              />
+            ) : null}
+          </Surface>
+        ) : null}
+      </View>
+
+      <SectionList
+        sections={sections}
+        keyExtractor={(entry) => entry.id}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
+        ListEmptyComponent={
+          <Text
+            variant="bodyLarge"
+            style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {de.pantry.empty}
+          </Text>
+        }
+        renderSectionHeader={({ section }) => (
+          <List.Subheader style={{ backgroundColor: theme.colors.background }}>
+            {section.title.toUpperCase()}
+          </List.Subheader>
+        )}
+        renderItem={({ item: entry }) => (
+          <List.Item
+            title={entry.itemName}
+            description={
+              entry.bestBefore
+                ? de.pantry.bestBefore(formatBestBefore(entry.bestBefore, today))
+                : undefined
+            }
+            right={() => (
+              <View style={styles.right}>
+                <PantryStatusChip
+                  status={entry.status}
+                  onPress={() => setPantryStatus(entry.id, nextPantryStatus(entry.status))}
+                />
+              </View>
+            )}
+          />
+        )}
+        ItemSeparatorComponent={Divider}
+        stickySectionHeadersEnabled
+      />
+
+      <Snackbar visible={notice !== null} onDismiss={() => setNotice(null)} duration={4000}>
+        {notice}
+      </Snackbar>
+    </KeyboardAvoidingView>
+  );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
+  suggestions: { borderRadius: 12, overflow: 'hidden' },
+  right: { justifyContent: 'center' },
+  emptyContainer: { flexGrow: 1, justifyContent: 'center' },
+  empty: { textAlign: 'center', padding: 24 },
+});
