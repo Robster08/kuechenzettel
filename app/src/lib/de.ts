@@ -190,6 +190,8 @@ export const de = {
     categoriesHint: 'Reihenfolge wie euer Weg durch den Laden',
     showAddedBy: 'Wer hat’s hinzugefügt',
     showAddedByHint: 'Farbpunkt je Person an den Listeneinträgen',
+    locations: 'Lagerorte',
+    locationsHint: 'Anlegen, umbenennen, sortieren',
     expiryDays: 'Läuft bald ab',
     expiryDaysHint: 'Hinweis im Vorrat, wenn das MHD so nah ist',
     expiryDayOption: (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`),
@@ -203,6 +205,29 @@ export const de = {
     moveUp: (name: string) => `${name} nach oben`,
     moveDown: (name: string) => `${name} nach unten`,
     empty: 'Noch keine Kategorien auf diesem Gerät.',
+  },
+  locations: {
+    title: 'Lagerorte',
+    intro:
+      'Der Vorrat ist nach diesen Lagerorten gruppiert, in dieser Reihenfolge. Antippen benennt um.',
+    add: 'Lagerort hinzufügen',
+    renameTitle: 'Lagerort umbenennen',
+    renameHint: 'Antippen zum Umbenennen',
+    nameLabel: 'Name',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    delete: 'Löschen',
+    deleteTitle: (name: string) => `„${name}“ löschen?`,
+    deleteText: (count: number) =>
+      count === 0
+        ? 'Hier liegt gerade nichts.'
+        : count === 1
+          ? '1 Eintrag im Vorrat steht danach unter „Ohne Lagerort“.'
+          : `${count} Einträge im Vorrat stehen danach unter „Ohne Lagerort“.`,
+    problems: {
+      empty: 'Bitte einen Namen eingeben.',
+      duplicate: 'Diesen Lagerort gibt es schon.',
+    },
   },
   database: {
     migrationFailed: 'Die lokale Datenbank konnte nicht vorbereitet werden.',

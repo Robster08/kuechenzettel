@@ -78,6 +78,15 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="locations"
+          options={{
+            headerShown: true,
+            title: de.locations.title,
+            headerStyle: { backgroundColor: theme.colors.surface },
+            headerTintColor: theme.colors.onSurface,
+          }}
+        />
+        <Stack.Screen
           name="categories"
           options={{
             headerShown: true,

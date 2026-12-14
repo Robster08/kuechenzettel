@@ -5,10 +5,13 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
-import { perItemId } from '@/domain/ids';
+import { newId, perItemId } from '@/domain/ids';
 import {
+  checkLocationName,
   decidePantryAdd,
   listEffectOfPantryStatus,
+  nextSortOrder,
+  type LocationNameProblem,
   type ListEffect,
   type PantryAddDecision,
   type ShoppingSnapshot,
@@ -359,4 +362,102 @@ function addInTx(
     createdItem,
     removedFromList: list.kind === 'remove',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Lagerorte verwalten (C5)
+// ---------------------------------------------------------------------------
+
+function activeLocations(tx: Transaction, householdId: string) {
+  return tx
+    .select({
+      id: storageLocation.id,
+      name: storageLocation.name,
+      sortOrder: storageLocation.sortOrder,
+    })
+    .from(storageLocation)
+    .where(and(eq(storageLocation.householdId, householdId), isNull(storageLocation.deletedAt)))
+    .all();
+}
+
+/** Legt einen Lagerort am Ende der Reihenfolge an; liefert ein Problem statt zu speichern. */
+export function addStorageLocation(householdId: string, name: string): LocationNameProblem | null {
+  return db.transaction((tx) => {
+    const existing = activeLocations(tx, householdId);
+    const problem = checkLocationName(name, existing);
+    if (problem) return problem;
+    const now = new Date().toISOString();
+    insertWithOutbox(
+      tx,
+      storageLocation,
+      [
+        {
+          id: newId(),
+          householdId,
+          name: name.trim(),
+          sortOrder: nextSortOrder(existing),
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      now,
+    );
+    return null;
+  });
+}
+
+export function renameStorageLocation(
+  householdId: string,
+  id: string,
+  name: string,
+): LocationNameProblem | null {
+  return db.transaction((tx) => {
+    const problem = checkLocationName(name, activeLocations(tx, householdId), id);
+    if (problem) return problem;
+    updateWithOutbox(tx, storageLocation, id, { name: name.trim() }, new Date().toISOString());
+    return null;
+  });
+}
+
+/** Speichert eine neue Reihenfolge (nur die geänderten Lagerorte, siehe domain `moveCategory`). */
+export function saveLocationOrder(changes: { id: string; sortOrder: number }[]): void {
+  if (changes.length === 0) return;
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    for (const change of changes) {
+      updateWithOutbox(tx, storageLocation, change.id, { sortOrder: change.sortOrder }, now);
+    }
+  });
+}
+
+/** Wie viele Vorratseinträge liegen an diesem Lagerort? (für die Rückfrage beim Löschen) */
+export function countPantryAtLocation(locationId: string): number {
+  return db
+    .select({ id: pantryItem.id })
+    .from(pantryItem)
+    .where(and(eq(pantryItem.locationId, locationId), isNull(pantryItem.deletedAt)))
+    .all().length;
+}
+
+/**
+ * Löscht einen Lagerort (weich, `deleted_at`). Vorratseinträge dort werden „Ohne Lagerort“,
+ * Artikel verlieren ihn als Standard – in derselben Transaktion, damit beide Geräte dasselbe sehen.
+ */
+export function deleteStorageLocation(locationId: string): void {
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, storageLocation, locationId, { deletedAt: now }, now);
+    const entries = tx
+      .select({ id: pantryItem.id })
+      .from(pantryItem)
+      .where(eq(pantryItem.locationId, locationId))
+      .all();
+    for (const e of entries) updateWithOutbox(tx, pantryItem, e.id, { locationId: null }, now);
+    const items = tx
+      .select({ id: item.id })
+      .from(item)
+      .where(eq(item.defaultLocationId, locationId))
+      .all();
+    for (const i of items) updateWithOutbox(tx, item, i.id, { defaultLocationId: null }, now);
+  });
 }

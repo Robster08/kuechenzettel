@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   bestBeforeFromPreset,
   bestBeforeInputText,
+  checkLocationName,
   daysUntil,
   decidePantryAdd,
   expiringEntries,
@@ -13,6 +14,7 @@ import {
   groupByStatus,
   listEffectOfPantryStatus,
   nextPantryStatus,
+  nextSortOrder,
   parseBestBefore,
   type ShoppingSnapshot,
 } from '../pantry';
@@ -291,5 +293,28 @@ describe('Läuft bald ab', () => {
       3,
     );
     expect(list.map((e) => e.itemName)).toEqual(['Sahne', 'Joghurt']);
+  });
+});
+
+describe('Lagerorte verwalten', () => {
+  const locations = [
+    { id: 'k', name: 'Kühlschrank', sortOrder: 0 },
+    { id: 'v', name: 'Vorratsschrank', sortOrder: 4 },
+  ];
+
+  it('lehnt leere und doppelte Namen ab', () => {
+    expect(checkLocationName('  ', locations)).toBe('empty');
+    expect(checkLocationName('kühlschrank', locations)).toBe('duplicate');
+    expect(checkLocationName('Keller', locations)).toBeNull();
+  });
+
+  it('erlaubt beim Umbenennen den eigenen Namen', () => {
+    expect(checkLocationName('KÜHLSCHRANK', locations, 'k')).toBeNull();
+    expect(checkLocationName('Vorratsschrank', locations, 'k')).toBe('duplicate');
+  });
+
+  it('hängt neue Lagerorte hinten an', () => {
+    expect(nextSortOrder(locations)).toBe(5);
+    expect(nextSortOrder([])).toBe(0);
   });
 });

@@ -19,8 +19,8 @@ import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/hou
 import { EXPIRY_DAY_OPTIONS, useExpiryDays, useShowAddedBy } from '@/lib/preferences';
 
 /**
- * Einstellungen: Haushalt, Kategorie-Reihenfolge, Abgleich und Konto. Bearbeiten von Lagerorten,
- * Artikeln und Import kommt mit späteren Meilensteinen dazu; der Katalog wird nur gezählt.
+ * Einstellungen: Haushalt, Kategorien, Lagerorte, Abgleich und Konto. Bearbeiten von Artikeln
+ * und Import kommt mit späteren Meilensteinen dazu; der Katalog wird nur gezählt.
  */
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -74,6 +74,13 @@ export default function SettingsScreen() {
           description={de.settings.categoriesHint}
           onPress={() => router.push('/categories')}
           left={(props) => <List.Icon {...props} icon="sort" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+        />
+        <List.Item
+          title={de.settings.locations}
+          description={de.settings.locationsHint}
+          onPress={() => router.push('/locations')}
+          left={(props) => <List.Icon {...props} icon="fridge-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
         />
         <List.Item

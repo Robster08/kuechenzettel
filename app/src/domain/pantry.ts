@@ -240,3 +240,29 @@ export function listEffectOfPantryStatus(
   if (!item.autoAddToList || isOpen(shopping)) return { kind: 'none' };
   return { kind: 'add', previous: shopping };
 }
+
+// ---------------------------------------------------------------------------
+// Lagerorte verwalten (C5)
+// ---------------------------------------------------------------------------
+
+export type LocationNameProblem = 'empty' | 'duplicate';
+
+/**
+ * Prüft einen Lagerort-Namen: nicht leer, und kein anderer Lagerort heißt schon so
+ * (ohne Groß-/Kleinschreibung). `exceptId` ist der Lagerort, der gerade umbenannt wird.
+ */
+export function checkLocationName(
+  name: string,
+  existing: { id: string; name: string }[],
+  exceptId: string | null = null,
+): LocationNameProblem | null {
+  const wanted = normalizeItemName(name);
+  if (!wanted) return 'empty';
+  const taken = existing.some((l) => l.id !== exceptId && normalizeItemName(l.name) === wanted);
+  return taken ? 'duplicate' : null;
+}
+
+/** Neuer Lagerort kommt ans Ende: eins mehr als die höchste bisherige Position. */
+export function nextSortOrder(existing: { sortOrder: number }[]): number {
+  return existing.reduce((max, l) => Math.max(max, l.sortOrder + 1), 0);
+}
