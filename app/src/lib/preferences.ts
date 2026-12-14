@@ -4,6 +4,8 @@
  */
 import { useSyncExternalStore } from 'react';
 
+import { UNITS, type Unit } from '@/domain/quantity';
+
 const KEY_SHOW_ADDED_BY = 'kuechenzettel.pref.showAddedBy';
 
 const listeners = new Set<() => void>();
@@ -25,4 +27,24 @@ export function useShowAddedBy(): [boolean, (value: boolean) => void] {
     listeners.forEach((l) => l());
   };
   return [value, set];
+}
+
+const KEY_UNITS = 'kuechenzettel.pref.units';
+
+function readUnits(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(KEY_UNITS) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** Zuletzt gewählte Einheit je Artikel (auf diesem Gerät) – Vorschlag im Mengen-Dialog. */
+export function rememberedUnit(itemId: string): Unit | null {
+  const unit = readUnits()[itemId];
+  return (UNITS as readonly string[]).includes(unit) ? (unit as Unit) : null;
+}
+
+export function rememberUnit(itemId: string, unit: Unit): void {
+  localStorage.setItem(KEY_UNITS, JSON.stringify({ ...readUnits(), [itemId]: unit }));
 }

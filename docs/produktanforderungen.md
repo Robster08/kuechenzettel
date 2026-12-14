@@ -60,6 +60,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Unbekannter Begriff + Enter legt einen neuen Artikel an; die Kategorie wird geraten (Stichwortliste) oder fällt auf „Sonstiges“, ist nachträglich änderbar und wird gemerkt.
 - [ ] Eingabe „Milch 2 l“ o. ä.: Alles nach dem erkannten Artikelnamen wird zur Spezifikation (S).
 - [ ] Steht der Artikel schon offen auf der Liste, wird er nicht doppelt angelegt; es erscheint ein kurzer Hinweis.
+- [ ] Langes Drücken auf einen Vorschlag, einen Chip oder „… neu anlegen“ öffnet erst den Mengen-Dialog und fügt dann mit Menge hinzu. Alternativ bietet nach dem Hinzufügen der Hinweis „Menge“ an (optional). Im Mengen-Dialog: Einheit wählen (Stück, g, kg, ml, l, Packung), Schnellwahl antippen oder eigene Zahl eingeben. Vorgeschlagen wird die zuletzt für den Artikel gewählte Einheit, beim ersten Mal geraten aus Artikelname und Kategorie (Getränke → l, Fleisch → g, sonst Stück). Die Menge steht in der Spezifikation („500 g“), Freitext daneben bleibt möglich.
 
 **B2 (M) Liste nach Ladenbereichen**
 *Als Einkäufer möchte ich die Liste nach Ladenbereichen gruppiert sehen, damit ich den Laden einmal durchlaufen kann.*
@@ -98,7 +99,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Löscht eine Person einen Eintrag, den die andere offline abhakt, geht die Kaufinformation nicht verloren: Der Kauf wird protokolliert und der Vorrat steht auf „da“, egal welche Änderung zuletzt ankommt.
 
 **B8 (S) Einträge bearbeiten**
-- [ ] Langes Drücken öffnet: Spezifikation, Kategorie des Artikels, Löschen.
+- [ ] Langes Drücken öffnet: Menge und Spezifikation (Mengen-Dialog aus B1). Kategorie des Artikels und Löschen folgen.
 - [ ] Wischen nach links löscht (mit Rückgängig).
 
 **B9 (S) Wer hat was hinzugefügt**

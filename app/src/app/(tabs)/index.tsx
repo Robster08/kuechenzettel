@@ -2,6 +2,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   RefreshControl,
   ScrollView,
@@ -23,6 +24,7 @@ import {
 } from 'react-native-paper';
 
 import { normalizeItemName } from '@/domain/names';
+import { suggestUnit } from '@/domain/quantity';
 import {
   groupByCategory,
   parseQuickInput,
@@ -34,6 +36,9 @@ import {
   addItemToList,
   addTextToList,
   checkOff,
+  getItemContext,
+  getQuantityContext,
+  setShoppingNote,
   tapRecentlyBought,
   undoCheckOff,
   useCategories,
@@ -48,10 +53,21 @@ import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
-import { useShowAddedBy } from '@/lib/preferences';
+import { rememberUnit, rememberedUnit, useShowAddedBy } from '@/lib/preferences';
+import { QuantityDialog } from '@/ui/QuantityDialog';
 import { useSync } from '@/sync/SyncProvider';
 
-type Notice = { text: string; undo?: CheckOffUndo };
+/** Ziel des Mengen-Dialogs; `apply` speichert und liefert die Artikel-ID (zum Merken der Einheit). */
+type QuantityTarget = {
+  itemId: string | null;
+  itemName: string;
+  categoryName: string | null;
+  note: string | null;
+  apply: (note: string | null) => string | null;
+};
+
+/** Hinweis unten: nach Abhaken mit „Rückgängig“, nach Hinzufügen mit „Menge“. */
+type Notice = { text: string; undo?: CheckOffUndo; quantityFor?: string };
 
 const KEEP_AWAKE_TAG = 'shopping-mode';
 
@@ -135,18 +151,68 @@ export default function ShoppingListScreen() {
     [openItems, categories],
   );
 
-  function report(result: AddResult | null) {
+  function report(result: AddResult | null, quantityChosen = false) {
     setText('');
     if (!result) return;
-    if (result.kind === 'alreadyOpen') {
-      setNotice({
-        text: result.noteChanged
+    const text =
+      result.kind === 'alreadyOpen'
+        ? result.noteChanged
           ? de.shopping.noteAdded(result.itemName)
-          : de.shopping.alreadyOpen(result.itemName),
-      });
-    } else if (result.createdItem) {
-      setNotice({ text: de.shopping.createdItem(result.itemName, de.shopping.other) });
-    }
+          : de.shopping.alreadyOpen(result.itemName)
+        : result.createdItem
+          ? de.shopping.createdItem(result.itemName, de.shopping.other)
+          : de.shopping.added(result.itemName);
+    // „Menge“ nur anbieten, wenn sie nicht gerade schon gewählt wurde.
+    setNotice(quantityChosen ? { text } : { text, quantityFor: result.shoppingItemId });
+  }
+
+  // Mengen-Dialog: für einen Eintrag auf der Liste (Snackbar „Menge“, langes Drücken auf den
+  // Eintrag) oder vor dem Hinzufügen (langes Drücken auf Vorschlag oder Chip).
+  const [quantity, setQuantity] = useState<QuantityTarget | null>(null);
+
+  function openQuantity(shoppingItemId: string) {
+    setNotice(null);
+    const ctx = getQuantityContext(shoppingItemId);
+    if (!ctx) return;
+    setQuantity({
+      ...ctx,
+      apply: (note) => {
+        setShoppingNote(shoppingItemId, note);
+        return ctx.itemId;
+      },
+    });
+  }
+
+  /** Langes Drücken auf einen Vorschlag/Chip: erst Menge wählen, dann hinzufügen. */
+  function openQuantityBeforeAdd(itemId: string) {
+    Keyboard.dismiss(); // sonst verdeckt die Tastatur die Knöpfe des Dialogs
+    const ctx = getItemContext(itemId);
+    if (!ctx) return;
+    setQuantity({
+      ...ctx,
+      note: parsed.note,
+      apply: (note) => {
+        report(addItemToList(actor, itemId, note), true);
+        return itemId;
+      },
+    });
+  }
+
+  /** Langes Drücken auf „… neu anlegen“: erst Menge wählen, dann Artikel anlegen. */
+  function openQuantityBeforeCreate() {
+    Keyboard.dismiss();
+    const name = parsed.name;
+    setQuantity({
+      itemId: null,
+      itemName: name,
+      categoryName: null,
+      note: parsed.note,
+      apply: (note) => {
+        const result = addTextToList(actor, name, note);
+        report(result, true);
+        return result?.itemId ?? null;
+      },
+    });
   }
 
   /**
@@ -224,6 +290,8 @@ export default function ShoppingListScreen() {
                 title={s.name}
                 description={parsed.note ?? undefined}
                 onPress={() => onPickSuggestion(s.id)}
+                onLongPress={() => openQuantityBeforeAdd(s.id)}
+                accessibilityHint={de.shopping.addWithQuantityHint}
                 left={(props) => <List.Icon {...props} icon="cart-plus" />}
               />
             ))}
@@ -232,6 +300,8 @@ export default function ShoppingListScreen() {
                 title={de.shopping.addNew(parsed.name)}
                 description={parsed.note ?? undefined}
                 onPress={() => onSubmit(text)}
+                onLongPress={openQuantityBeforeCreate}
+                accessibilityHint={de.shopping.addWithQuantityHint}
                 left={(props) => <List.Icon {...props} icon="plus-circle-outline" />}
               />
             ) : null}
@@ -245,7 +315,14 @@ export default function ShoppingListScreen() {
             contentContainerStyle={styles.chips}
           >
             {chips.map((c) => (
-              <Chip key={c.id} icon="plus" compact onPress={() => onPickSuggestion(c.id)}>
+              <Chip
+                key={c.id}
+                icon="plus"
+                compact
+                onPress={() => onPickSuggestion(c.id)}
+                onLongPress={() => openQuantityBeforeAdd(c.id)}
+                accessibilityHint={de.shopping.addWithQuantityHint}
+              >
                 {c.name}
               </Chip>
             ))}
@@ -309,7 +386,8 @@ export default function ShoppingListScreen() {
               titleStyle={shoppingMode ? styles.bigTitle : undefined}
               descriptionStyle={shoppingMode ? styles.bigDescription : undefined}
               onPress={() => onCheckOff(entry.id, entry.itemName)}
-              accessibilityHint={de.shopping.checkOffHint}
+              onLongPress={() => openQuantity(entry.id)}
+              accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}`}
               left={(props) => <List.Icon {...props} icon="checkbox-blank-circle-outline" />}
               right={() =>
                 sourceIcon || dotColor ? (
@@ -358,11 +436,37 @@ export default function ShoppingListScreen() {
                   if (notice.undo) undoCheckOff(notice.undo);
                 },
               }
-            : undefined
+            : notice?.quantityFor
+              ? {
+                  label: de.shopping.quantityAction,
+                  onPress: () => {
+                    if (notice.quantityFor) openQuantity(notice.quantityFor);
+                  },
+                }
+              : undefined
         }
       >
         {notice?.text}
       </Snackbar>
+
+      {quantity ? (
+        <QuantityDialog
+          key={quantity.itemId ?? quantity.itemName}
+          itemName={quantity.itemName}
+          note={quantity.note}
+          suggestedUnit={suggestUnit(
+            quantity.itemName,
+            quantity.categoryName,
+            quantity.itemId ? rememberedUnit(quantity.itemId) : null,
+          )}
+          onDismiss={() => setQuantity(null)}
+          onSave={(note, unit) => {
+            const itemId = quantity.apply(note);
+            if (itemId && unit) rememberUnit(itemId, unit);
+            setQuantity(null);
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

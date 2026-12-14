@@ -119,6 +119,9 @@ export function useSearchableItems(householdId: string) {
 
 export type AddResult = {
   kind: AddDecision['kind'];
+  /** Der Listeneintrag – z. B. um gleich danach eine Menge zu setzen. */
+  shoppingItemId: string;
+  itemId: string;
   itemName: string;
   createdItem: boolean;
   /** Nur bei „steht schon drauf“: wurde die Spezifikation ergänzt? */
@@ -133,8 +136,9 @@ export function addItemToList(actor: Actor, itemId: string, note: string | null)
 /**
  * Schnell-Eingabe + Enter: „Milch 2 l“ → Artikel „Milch“ mit Spezifikation „2 l“.
  * Unbekannte Artikel werden neu angelegt (ohne Kategorie → „Sonstiges“).
+ * `note` ersetzt die Spezifikation aus dem Text (z. B. aus dem Mengen-Dialog).
  */
-export function addTextToList(actor: Actor, text: string): AddResult | null {
+export function addTextToList(actor: Actor, text: string, note?: string | null): AddResult | null {
   return db.transaction((tx) => {
     const known = tx
       .select({ nameNormalized: item.nameNormalized })
@@ -144,6 +148,7 @@ export function addTextToList(actor: Actor, text: string): AddResult | null {
       .map((row) => row.nameNormalized);
     const parsed = parseQuickInput(text, known);
     if (!parsed.name) return null;
+    if (note !== undefined) parsed.note = note;
 
     const nameNormalized = normalizeItemName(parsed.name);
     const [existing] = tx
@@ -227,6 +232,8 @@ function addInTx(
 
   return {
     kind: decision.kind,
+    shoppingItemId: id,
+    itemId,
     itemName: itemRow?.name ?? '',
     createdItem,
     noteChanged: decision.kind === 'alreadyOpen' && decision.noteChanged,
@@ -394,5 +401,54 @@ export function saveCategoryOrder(changes: { id: string; sortOrder: number }[]):
     for (const change of changes) {
       updateWithOutbox(tx, category, change.id, { sortOrder: change.sortOrder }, now);
     }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Menge / Spezifikation
+// ---------------------------------------------------------------------------
+
+/** Was der Mengen-Dialog über einen Listeneintrag wissen muss. */
+export type QuantityContext = {
+  shoppingItemId: string;
+  itemId: string;
+  itemName: string;
+  categoryName: string | null;
+  note: string | null;
+};
+
+export function getQuantityContext(shoppingItemId: string): QuantityContext | null {
+  const [row] = db
+    .select({
+      itemId: shoppingItem.itemId,
+      itemName: item.name,
+      categoryName: category.name,
+      note: shoppingItem.note,
+    })
+    .from(shoppingItem)
+    .innerJoin(item, eq(item.id, shoppingItem.itemId))
+    .leftJoin(category, eq(category.id, item.categoryId))
+    .where(eq(shoppingItem.id, shoppingItemId))
+    .all();
+  return row ? { shoppingItemId, ...row } : null;
+}
+
+/** Name und Kategorie eines Katalogartikels – für den Mengen-Dialog vor dem Hinzufügen. */
+export function getItemContext(
+  itemId: string,
+): { itemId: string; itemName: string; categoryName: string | null } | null {
+  const [row] = db
+    .select({ itemName: item.name, categoryName: category.name })
+    .from(item)
+    .leftJoin(category, eq(category.id, item.categoryId))
+    .where(eq(item.id, itemId))
+    .all();
+  return row ? { itemId, ...row } : null;
+}
+
+/** Setzt die Spezifikation eines Listeneintrags (z. B. „500 g“). */
+export function setShoppingNote(shoppingItemId: string, note: string | null): void {
+  db.transaction((tx) => {
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, { note }, new Date().toISOString());
   });
 }

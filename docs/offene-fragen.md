@@ -16,7 +16,7 @@
 | E8 | Lokale Entwicklung | **Mit Docker Desktop** auf dem **privaten Rechner** (kostenlos), ist aber noch nicht installiert | Installation als erster Schritt in M0, M0 auf 4 Abende erhöht |
 | E9 | Testgerät | **Echtes Handy und Emulator** | M0 um Android Studio und Debugging-Einrichtung ergänzt |
 | E10 | Vorrat-Umfang | **Alles** erfassbar; Gewürze in den Startdaten mit „nicht automatisch auf die Liste“ | Startdaten entsprechend |
-| E11 | Mengen | **Freitext** („2 Stück“), keine +/−-Knöpfe | Wie in B1 beschrieben |
+| E11 | Mengen | Ursprünglich Freitext. **Geändert nach dem ersten Handytest:** Mengen-Dialog mit Einheit (Stück, g, kg, ml, l, Packung) und Schnellwahl, per langem Drücken schon beim Hinzufügen (Vorschlag/Chip), sonst optional danach bzw. per langem Drücken auf den Eintrag; gespeichert weiter als Text in der Spezifikation, Einheit je Artikel gemerkt (lokal) | B1 und B8 angepasst |
 | E12 | Wer hat’s hinzugefügt | **Farbpunkt, abschaltbar** | B9 präzisiert |
 | E13 | Einkaufsmodus | **In M1** | Neue Story B10, M1 Schritt 7 |
 | E14 | Mahlzeiten im Plan | **Mittag- und Abendessen**, kein Frühstück | P1 angepasst |

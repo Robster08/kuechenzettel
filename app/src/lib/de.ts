@@ -36,7 +36,22 @@ export const de = {
     fromRecipe: 'aus einem Rezept',
     addedByMe: 'von dir hinzugefügt',
     addedByOther: 'von der anderen Person hinzugefügt',
+    added: (name: string) => `„${name}“ steht auf der Liste.`,
+    quantityAction: 'Menge',
+    editHint: 'Lange drücken, um die Menge zu ändern',
+    addWithQuantityHint: 'Lange drücken, um vorher die Menge zu wählen',
     syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
+  },
+  quantity: {
+    title: (name: string) => `Menge für ${name}`,
+    unitLabel: 'Einheit',
+    amountLabel: 'Menge',
+    customAmount: 'Andere Menge',
+    restLabel: 'Notiz (optional)',
+    save: 'Übernehmen',
+    clear: 'Ohne Menge',
+    cancel: 'Abbrechen',
+    invalidAmount: 'Bitte eine Zahl größer als 0 eingeben.',
   },
   sync: {
     /** Kurztexte der Anzeige im Kopf (siehe src/ui/SyncIndicator.tsx). */
