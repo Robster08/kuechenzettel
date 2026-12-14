@@ -4,6 +4,9 @@
     "slug": "kuechenzettel",
     "scheme": "kuechenzettel",
     "version": "0.1.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -23,6 +26,15 @@
     "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-font", "expo-web-browser"],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bd8622af-09dd-42a2-917c-0db7fe009b01"
+      }
+    },
+    "owner": "robster08",
+    "updates": {
+      "url": "https://u.expo.dev/bd8622af-09dd-42a2-917c-0db7fe009b01"
     }
   }
 }

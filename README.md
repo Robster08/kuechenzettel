@@ -150,9 +150,9 @@ npx supabase test db                                     # aus dem Hauptordner, 
    ```powershell
    npx supabase login
    npx supabase link --project-ref <project-ref>
-   npx supabase db push
+   npx supabase db push --remote
    ```
-3. *Authentication → URL Configuration*: `kuechenzettel://**` als Redirect-URL eintragen.
+3. *Authentication → URL Configuration*: `kuechenzettel://**` als Redirect-URL eintragen. *Sign In / Providers*: „Confirm email“ aus; im Provider *Email* „Email OTP length“ auf **6** (Cloud-Vorgabe ist 8, die App erwartet 6 Stellen).
 4. *Authentication → Emails → Templates*: Für **Confirm signup** und **Magic Link** Betreff und Text aus `supabase/templates/confirmation.html` bzw. `magic_link.html` übernehmen (enthalten Code und Link). Hinweis: Der eingebaute Mailversand der Cloud schickt nur an Mitglieder des Supabase-Teams und nur wenige Mails pro Stunde – für den Alltag eigenen SMTP-Versand eintragen (*Authentication → Emails → SMTP Settings*).
 5. **Google-Anmeldung:**
    - In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen (kostenlos, ohne Abrechnung), *APIs & Dienste → OAuth-Zustimmungsbildschirm* einrichten (Typ „Extern“, beide Google-Konten als Testnutzer).
@@ -168,19 +168,21 @@ npx supabase test db                                     # aus dem Hauptordner, 
    cd app
    npx eas-cli@latest login
    npx eas-cli@latest init                      # verknüpft das Projekt, trägt projectId in app.json ein
-   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value <url> --environment preview --environment production --visibility plaintext
-   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --environment preview --environment production --visibility plaintext
+   npx eas-cli@latest update:configure          # trägt die Update-Adresse (updates.url) in app.json ein
+   npx eas-cli@latest env:set production --name EXPO_PUBLIC_SUPABASE_URL --value <url> --visibility plaintext
+   npx eas-cli@latest env:set production --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --visibility plaintext
    ```
 2. APK bauen (in der Expo-Cloud, Free Tier):
    ```powershell
    npx eas-cli@latest build --platform android --profile production
    ```
    Am Ende gibt es einen Link/QR-Code zum APK. Auf beiden Handys öffnen und installieren („Installation aus unbekannten Quellen“ für den Browser einmalig erlauben).
+   Ist auf dem Handy noch die Entwickler-App installiert, diese vorher deinstallieren: gleicher Paketname, andere Signatur – Android verweigert sonst die Installation.
 3. Kleine Änderungen ohne neue Installation (nur JavaScript/TypeScript) per Over-the-Air-Update:
    ```powershell
-   npx eas-cli@latest update --channel production --message "Kurze Beschreibung"
+   npx eas-cli@latest update --channel production --environment production --message "Kurze Beschreibung"
    ```
-   *(EAS Update wird mit `npx expo install expo-updates` aktiviert, sobald der erste echte Build ansteht – Teil von M4.)*
+   Die App lädt ein Update beim Start im Hintergrund und nutzt es ab dem nächsten Start. Welche Updates zu welchem APK passen, bestimmt `runtimeVersion` (Richtlinie `fingerprint` in `app.json`): Ändert sich nativer Code (neues Paket mit nativem Teil, Plugin, Expo-SDK), passt ein Update nicht mehr – dann ist ein neuer Build nötig.
 
 Profile in [`app/eas.json`](app/eas.json): `development` (Entwickler-App), `preview` (Test-APK), `production` (Alltags-APK).
 
