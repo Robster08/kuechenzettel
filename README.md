@@ -117,7 +117,9 @@ Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert 
 
 **Ab Android 17:** Beim ersten Start fragt das System „Allow Küchenzettel to find, connect to … nearby devices?“. Das ist die Berechtigung für das lokale Netz – mit **Allow** bestätigen. Sonst darf die App den Entwicklungsserver auf dem Rechner nicht erreichen und zeigt „Unable to load script“. Falls versehentlich abgelehnt: *Einstellungen → Apps → Küchenzettel → Berechtigungen → Geräte in der Nähe* erlauben und die App neu starten.
 
-**Anmelden (lokal):** In der App eine beliebige Test-Adresse eingeben (z. B. `person1@test.local`) und „Anmeldecode senden“ tippen. Die Mail landet nicht im echten Postfach, sondern in **Mailpit**: <http://127.0.0.1:54324>. Den 6-stelligen Code in der App eingeben. Der Link in der Mail funktioniert lokal nicht (er zeigt auf `127.0.0.1`). Google ist lokal ausgegraut – das geht erst mit Supabase Cloud (siehe Deployment). Abmelden: Symbol oben rechts.
+**Anmelden (lokal):** In der App eine beliebige Test-Adresse eingeben (z. B. `person1@test.local`) und „Anmeldecode senden“ tippen. Die Mail landet nicht im echten Postfach, sondern in **Mailpit**: <http://127.0.0.1:54324>. Den 6-stelligen Code in der App eingeben. Der Link in der Mail funktioniert lokal nicht (er zeigt auf `127.0.0.1`). Google ist lokal ausgegraut – das geht erst mit Supabase Cloud (siehe Deployment).
+
+**Haushalt (lokal):** Nach der ersten Anmeldung „Haushalt anlegen“ tippen. Zum Beitreten einer zweiten Person: Zahnrad oben rechts → „Person einladen“, Code notieren, abmelden, mit einer anderen Test-Adresse (z. B. `person2@test.local`) anmelden und den Code unter „Einem Haushalt beitreten“ eingeben. Abmelden ebenfalls in den Einstellungen. Zurücksetzen der lokalen Datenbank: `npx supabase db reset`.
 
 ### 5. Backend starten (erst ab V3 relevant)
 

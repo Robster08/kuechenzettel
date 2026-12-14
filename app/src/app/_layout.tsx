@@ -1,9 +1,11 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
-import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { MD3DarkTheme, MD3LightTheme, PaperProvider, useTheme } from 'react-native-paper';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { de } from '@/lib/de';
+import { HouseholdProvider, useHousehold } from '@/lib/household';
 
 // Startbildschirm stehen lassen, bis feststeht, ob eine Sitzung gespeichert ist – sonst blitzt kurz
 // die Anmeldung auf, obwohl man angemeldet ist.
@@ -21,30 +23,51 @@ export default function RootLayout() {
     <PaperProvider theme={theme}>
       <StatusBar style="auto" />
       <AuthProvider>
-        <SplashScreenController />
-        <RootNavigator />
+        <HouseholdProvider>
+          <SplashScreenController />
+          <RootNavigator />
+        </HouseholdProvider>
       </AuthProvider>
     </PaperProvider>
   );
 }
 
+/** Startbildschirm erst ausblenden, wenn Sitzung und – falls angemeldet – Haushalt bekannt sind. */
 function SplashScreenController() {
-  const { isLoading } = useAuth();
-  if (!isLoading) SplashScreen.hide();
+  const { isLoading, session } = useAuth();
+  const { status } = useHousehold();
+  if (!isLoading && !(session && status === 'loading')) SplashScreen.hide();
   return null;
 }
 
 /**
- * Geschützte Routen (Stack.Protected): Ohne Sitzung sind nur Anmeldung und Rücksprung erreichbar,
- * mit Sitzung nur die Tabs. Ändert sich die Sitzung, wechselt Expo Router selbst den Screen.
+ * Geschützte Routen (Stack.Protected): Expo Router zeigt nur die Screens, deren Bedingung gilt,
+ * und wechselt von selbst, sobald sich Sitzung oder Haushalt ändern.
+ * - nicht angemeldet:           Anmeldung und Rücksprung aus Magic Link / Google
+ * - angemeldet, ohne Haushalt:  Onboarding (anlegen oder beitreten)
+ * - angemeldet, mit Haushalt:   Tabs und Einstellungen
  */
 function RootNavigator() {
+  const theme = useTheme();
   const { session } = useAuth();
+  const { household } = useHousehold();
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session}>
+      <Stack.Protected guard={!!session && !!household}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="settings"
+          options={{
+            headerShown: true,
+            title: de.settings.title,
+            headerStyle: { backgroundColor: theme.colors.surface },
+            headerTintColor: theme.colors.onSurface,
+          }}
+        />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session && !household}>
+        <Stack.Screen name="onboarding" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />

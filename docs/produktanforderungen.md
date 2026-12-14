@@ -40,7 +40,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 
 **A2 (M) Haushalt teilen**
 *Als Erstnutzer möchte ich die zweite Person in den Haushalt einladen, damit wir dieselben Daten sehen.*
-- [ ] Beim ersten Start wird automatisch ein Haushalt angelegt.
+- [ ] Beim ersten Start wählt man: neuen Haushalt anlegen (Name vorbelegt mit „Unser Haushalt“) oder mit Einladungscode beitreten. (Nicht automatisch anlegen – sonst hätte die zweite Person einen leeren Haushalt, bevor sie den Code eingibt.)
 - [ ] Ich kann einen Einladungscode (6 Zeichen, 48 h gültig) erzeugen.
 - [ ] Wer den Code eingibt, wird Mitglied und sieht sofort alle Daten.
 - [ ] Ein Nutzer gehört genau einem Haushalt an (im MVP).

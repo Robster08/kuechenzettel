@@ -48,6 +48,40 @@ export const de = {
       generic: 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
     },
   },
+  household: {
+    welcomeTitle: 'Willkommen!',
+    welcomeText:
+      'Legt einen gemeinsamen Haushalt an – oder tretet mit einem Einladungscode einem bestehenden bei.',
+    createTitle: 'Neuen Haushalt anlegen',
+    nameLabel: 'Name des Haushalts',
+    defaultName: 'Unser Haushalt',
+    create: 'Haushalt anlegen',
+    or: 'oder',
+    joinTitle: 'Einem Haushalt beitreten',
+    codeLabel: 'Einladungscode',
+    codeHint: 'Den Code erzeugt die andere Person unter Einstellungen → „Person einladen“.',
+    join: 'Beitreten',
+    loadFailed: 'Haushalt konnte nicht geladen werden.',
+    retry: 'Erneut versuchen',
+    errors: {
+      invalidInvitation: 'Der Code ist ungültig, schon benutzt oder abgelaufen.',
+      network: 'Keine Verbindung zum Server. Bitte Internetverbindung prüfen.',
+      generic: 'Das hat nicht geklappt. Bitte erneut versuchen.',
+    },
+  },
+  settings: {
+    title: 'Einstellungen',
+    open: 'Einstellungen',
+    householdSection: 'Haushalt',
+    invite: 'Person einladen',
+    inviteText:
+      'Die andere Person meldet sich in der App an und gibt diesen Code ein. Er gilt 48 Stunden und nur einmal.',
+    share: 'Code teilen',
+    shareMessage: (code: string) =>
+      `Komm in unseren Haushalt bei Küchenzettel: Melde dich in der App an und gib den Code ${code} ein (48 Stunden gültig).`,
+    accountSection: 'Konto',
+    signedInAs: (email: string) => `Angemeldet als ${email}`,
+  },
   config: {
     missingSupabase:
       'Supabase ist nicht konfiguriert. Bitte .env.local anlegen (siehe .env.example).',

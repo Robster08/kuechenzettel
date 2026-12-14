@@ -1,9 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
-import { Alert, type ColorValue } from 'react-native';
+import { router, Tabs } from 'expo-router';
+import { type ColorValue } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
 
-import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -18,15 +17,6 @@ function tabIcon(name: IconName) {
 /** Untere Tab-Leiste. Die App startet auf der Einkaufsliste (index). */
 export default function TabsLayout() {
   const theme = useTheme();
-  const { signOut } = useAuth();
-
-  // Vorläufig oben rechts; wandert später in die Einstellungen.
-  function confirmSignOut() {
-    Alert.alert(de.auth.signOutConfirmTitle, de.auth.signOutConfirmText, [
-      { text: de.auth.cancel, style: 'cancel' },
-      { text: de.auth.signOut, style: 'destructive', onPress: () => void signOut() },
-    ]);
-  }
 
   return (
     <Tabs
@@ -38,7 +28,11 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.onSurface,
         headerRight: () => (
-          <IconButton icon="logout" accessibilityLabel={de.auth.signOut} onPress={confirmSignOut} />
+          <IconButton
+            icon="cog-outline"
+            accessibilityLabel={de.settings.open}
+            onPress={() => router.push('/settings')}
+          />
         ),
       }}
     >

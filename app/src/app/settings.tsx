@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Button, Divider, HelperText, List, Text, useTheme } from 'react-native-paper';
+
+import { useAuth } from '@/lib/auth';
+import { de } from '@/lib/de';
+import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
+
+/**
+ * Einstellungen (vorerst nur Haushalt und Konto). Kategorien, Lagerorte, Artikel und Import
+ * kommen mit späteren Meilensteinen dazu.
+ */
+export default function SettingsScreen() {
+  const theme = useTheme();
+  const { session, signOut } = useAuth();
+  const { household } = useHousehold();
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onInvite() {
+    setBusy(true);
+    setError(null);
+    try {
+      setCode(await createInvitation());
+    } catch (e) {
+      setError(householdErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmSignOut() {
+    Alert.alert(de.auth.signOutConfirmTitle, de.auth.signOutConfirmText, [
+      { text: de.auth.cancel, style: 'cancel' },
+      { text: de.auth.signOut, style: 'destructive', onPress: () => void signOut() },
+    ]);
+  }
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.colors.background }}
+      contentContainerStyle={styles.content}
+    >
+      <List.Section>
+        <List.Subheader>{de.settings.householdSection}</List.Subheader>
+        <List.Item
+          title={household?.name ?? ''}
+          left={(props) => <List.Icon {...props} icon="home-outline" />}
+        />
+        <View style={styles.block}>
+          <Button
+            mode="contained-tonal"
+            icon="account-plus-outline"
+            onPress={() => void onInvite()}
+            loading={busy}
+            disabled={busy}
+          >
+            {de.settings.invite}
+          </Button>
+          {code ? (
+            <View style={styles.codeBox}>
+              <Text variant="displaySmall" selectable style={styles.code}>
+                {code}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={[styles.center, { color: theme.colors.onSurfaceVariant }]}
+              >
+                {de.settings.inviteText}
+              </Text>
+              <Button
+                mode="outlined"
+                icon="share-variant"
+                onPress={() => void Share.share({ message: de.settings.shareMessage(code) })}
+              >
+                {de.settings.share}
+              </Button>
+            </View>
+          ) : null}
+          {error ? (
+            <HelperText type="error" visible>
+              {error}
+            </HelperText>
+          ) : null}
+        </View>
+      </List.Section>
+
+      <Divider />
+
+      <List.Section>
+        <List.Subheader>{de.settings.accountSection}</List.Subheader>
+        {session?.user.email ? (
+          <List.Item
+            title={de.settings.signedInAs(session.user.email)}
+            left={(props) => <List.Icon {...props} icon="account-circle-outline" />}
+          />
+        ) : null}
+        <View style={styles.block}>
+          <Button mode="outlined" icon="logout" onPress={confirmSignOut}>
+            {de.auth.signOut}
+          </Button>
+        </View>
+      </List.Section>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingBottom: 32 },
+  block: { paddingHorizontal: 16, gap: 12 },
+  codeBox: { alignItems: 'center', gap: 12, paddingVertical: 8 },
+  code: { letterSpacing: 6, fontVariant: ['tabular-nums'] },
+  center: { textAlign: 'center' },
+});

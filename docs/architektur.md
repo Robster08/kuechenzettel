@@ -162,7 +162,9 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
   - Google öffnet sich im System-Browser (Custom Tab, `expo-web-browser`), kein natives Google-SDK. Braucht einen OAuth-Client in der Google Cloud Console und eine https-Adresse – testbar daher erst mit Supabase Cloud.
   - Navigation: `Stack.Protected` im Wurzel-Layout – ohne Sitzung nur Anmeldung und Rücksprung erreichbar, mit Sitzung nur die Tabs.
 - Sitzung in `expo-secure-store`; Supabase-Client erneuert das Token automatisch.
-- Erststart: Nach Login prüft die App, ob ein `household_member`-Eintrag existiert. Wenn nein: „Neuen Haushalt anlegen“ oder „Einladungscode eingeben“ (Postgres-Funktionen `create_household()` und `redeem_invitation(code)`).
+- Erststart: Nach Login prüft die App, ob ein `household_member`-Eintrag existiert. Wenn nein: Screen `onboarding` mit „Neuen Haushalt anlegen“ oder „Einladungscode eingeben“ (Postgres-Funktionen `create_household()` und `redeem_invitation(code)`). Den Code erzeugt ein Mitglied unter Einstellungen → „Person einladen“ (`create_invitation()`) und teilt ihn über das Android-Teilen-Menü.
+  - Der Haushalt (ID, Name) wird je Nutzer zwischengespeichert (`app/src/lib/household.tsx`), damit die App auch ohne Netz direkt in die Tabs startet. Kommt die lokale Datenbank (M1, Schritt 2), wandert das dorthin.
+  - Navigation: drei Zustände per `Stack.Protected` – nicht angemeldet → Anmeldung; angemeldet ohne Haushalt → Onboarding; mit Haushalt → Tabs und Einstellungen.
 - Ist das Token offline abgelaufen, arbeitet die App lokal weiter; der Sync wartet auf erneuerte Anmeldung.
 - Backend: prüft das Supabase-JWT über die JWKS der Supabase-Instanz und reicht es für Datenbankabfragen weiter – das Backend liest mit den Rechten des Nutzers, RLS gilt auch dort. Kein Service-Role-Key im Backend nötig (Ausnahme: geplante Jobs).
 
