@@ -1,0 +1,51 @@
+%% Küchenzettel – Abgleich mit der Cloud (Stand: M3 Schritt 2, Dezember 2026)
+%% Zwei Geräte, ein Haushalt. Nummern = Reihenfolge einer Änderung von Gerät 1 zu Gerät 2.
+%% Die Schichten innerhalb der App zeigt architektur-app.mmd.
+flowchart LR
+    subgraph G1["📱 Gerät 1"]
+        direction TB
+        DB1[("SQLite<br/>Tabellen + Outbox")]
+        Engine1["<b>sync/engine.ts</b><br/>Push aus der Outbox,<br/>Pull je Tabelle ab Cursor"]
+        Logic1["<b>sync/logic.ts</b><br/>ID-Umleitung,<br/>Zusammenführen"]
+        Status1["<b>sync/status.ts</b><br/>Backoff 2 s … 5 min"]
+        Prov1["<b>SyncProvider</b><br/>löst Abgleich aus: Realtime,<br/>Netz zurück, 60-s-Takt"]
+        Prov1 --> Engine1
+        Engine1 --> Logic1
+        Engine1 --> Status1
+        DB1 -- "1 · Patches lesen" --> Engine1
+    end
+
+    subgraph SB["☁️ Supabase – lokal in Docker / Cloud Frankfurt"]
+        direction TB
+        Auth["<b>Auth</b><br/>Google-OAuth, E-Mail-Link"]
+        Push["<b>sync_push()</b><br/>Patches übernehmen,<br/>doppelte Artikel umleiten"]
+        PG[("<b>Postgres</b><br/>RLS je Haushalt:<br/>my_household_ids()")]
+        RT["<b>Realtime</b><br/>Änderungshinweise"]
+        Push --> PG
+        PG -. "3 · Hinweis" .-> RT
+    end
+
+    subgraph G2["📱 Gerät 2"]
+        direction TB
+        Prov2["<b>SyncProvider</b>"]
+        Engine2["<b>sync/engine.ts</b>"]
+        DB2[("SQLite")]
+        UI2["Bildschirme<br/>aktualisieren sich"]
+        Prov2 -- "5 · Pull starten" --> Engine2
+        Engine2 -- "7 · Zeilen schreiben" --> DB2
+        DB2 -. "8 · Änderung gemeldet" .-> UI2
+    end
+
+    Engine1 -- "2 · rpc('sync_push')" --> Push
+    RT -. "4 · Hinweis<br/>(entprellt 300 ms)" .-> Prov2
+    Engine2 -- "6 · select ab Cursor" --> PG
+    G1 -. "Anmeldung" .-> Auth
+
+    subgraph Weitere["Außerdem"]
+        direction TB
+        EAS["<b>Expo EAS Update</b><br/>OTA-Updates, Kanal production"]
+        API["<b>Backend – FastAPI</b> (ab V3, Gerüst)<br/>KI-Vorschläge, Claude-API-Key nur hier"]
+    end
+
+    EAS -. "JS-Bundle an beide Geräte" .-> G2
+    API -. "geplant, für beide Geräte" .-> G2

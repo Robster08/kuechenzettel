@@ -1,0 +1,47 @@
+%% Küchenzettel – Schichten in der App (Stand: M3 Schritt 2, Dezember 2026)
+%% Regel: Die UI liest nur aus der lokalen SQLite-DB; Schreiben = lokale Transaktion + Outbox.
+%% Den Weg von der Outbox zur Cloud zeigt architektur-sync.mmd.
+flowchart TB
+    Rahmen["<b>Rahmen</b> – app/src/app/_layout.tsx<br/>PaperProvider → DatabaseGate → AuthProvider<br/>→ HouseholdProvider → SyncProvider"]
+
+    subgraph Routen["Bildschirme – Expo Router (app/src/app)"]
+        direction LR
+        Liste["Einkaufsliste<br/>(tabs)/index"]
+        Vorrat["Vorrat<br/>(tabs)/pantry"]
+        Rezepte["Rezepte<br/>(tabs)/recipes · recipe/[id]<br/>recipe-form"]
+        Sonst["Einstellungen · Kategorien<br/>Lagerorte · Anmeldung"]
+    end
+
+    subgraph Darstellung["Darstellung"]
+        direction LR
+        UI["<b>ui/</b><br/>PantryRow · PantryDetailDialog<br/>PantryStatusChip · QuantityDialog<br/>SwipeAction · SyncIndicator"]
+        Texte["<b>lib/de.ts</b><br/>alle Oberflächentexte"]
+    end
+
+    subgraph Domain["Fachlogik – reine Funktionen mit Jest-Tests (app/src/domain)"]
+        direction LR
+        DShop["shopping.ts<br/>Liste"]
+        DPantry["pantry.ts<br/>Vorrat ↔ Liste"]
+        DRecipes["recipes.ts<br/>Entwurf, diffRows,<br/>Verfügbarkeit"]
+        DMisc["ids.ts · names.ts<br/>quantity.ts · categoryGuess.ts"]
+    end
+
+    subgraph DB["Lokale Datenbank (app/src/db)"]
+        Repos["<b>shopping.ts · pantry.ts · recipes.ts · catalog.ts</b><br/>Hooks zum Lesen, Funktionen zum Schreiben"]
+        Live["<b>live.ts</b> – useLiveRows<br/>lädt neu, wenn sich eine<br/>beteiligte Tabelle ändert"]
+        Outbox["<b>outbox.ts</b><br/>Änderung + Patch<br/>in einer Transaktion"]
+        Drizzle["<b>client.ts · schema.ts</b><br/>Drizzle ORM"]
+        SQLite[("<b>expo-sqlite</b><br/>Tabellen + Outbox<br/>nie hart löschen: deleted_at")]
+    end
+
+    Rahmen --> Routen
+    Routen --> Darstellung
+    Routen -- "lesen und schreiben" --> Repos
+    Routen -. "Regeln prüfen<br/>(z. B. Formular)" .-> Domain
+    Repos -- "Regeln anwenden" --> Domain
+    Repos -- "lesen" --> Live
+    Repos -- "schreiben" --> Outbox
+    Live --> Drizzle
+    Outbox --> Drizzle
+    Drizzle --> SQLite
+    SQLite -. "Änderung gemeldet" .-> Live
