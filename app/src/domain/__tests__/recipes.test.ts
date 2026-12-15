@@ -14,7 +14,10 @@ import {
   isMissing,
   moveInList,
   parseWholeNumber,
+  preselectForList,
   recipeFields,
+  recipeListChange,
+  recipeNote,
   summarizeRecipes,
   type DraftIngredient,
   type IngredientAvailability,
@@ -244,5 +247,73 @@ describe('summarizeRecipes', () => {
       { id: 'r2', ingredientCount: 1, ingredientNames: ['Reis'], missing: 0 },
       { id: 'r3', ingredientCount: 0, ingredientNames: [], missing: 0 },
     ]);
+  });
+});
+
+describe('preselectForList', () => {
+  it('wählt fehlende Pflicht-Zutaten vor', () => {
+    expect(preselectForList('empty', false)).toBe(true);
+    expect(preselectForList('low', false)).toBe(true);
+    expect(preselectForList('unknown', false)).toBe(true);
+  });
+
+  it('wählt vorhandene, nicht geführte und optionale Zutaten nicht vor', () => {
+    expect(preselectForList('available', false)).toBe(false);
+    expect(preselectForList('untracked', false)).toBe(false);
+    expect(preselectForList('empty', true)).toBe(false);
+  });
+});
+
+describe('recipeNote', () => {
+  it('verbindet Menge und Rezeptname', () => {
+    expect(recipeNote('500 g', 'Lasagne')).toBe('500 g · Lasagne');
+  });
+
+  it('nimmt ohne Menge nur den Rezeptnamen', () => {
+    expect(recipeNote(null, 'Lasagne')).toBe('Lasagne');
+    expect(recipeNote('  ', ' Lasagne ')).toBe('Lasagne');
+  });
+});
+
+describe('recipeListChange', () => {
+  it('legt einen fehlenden Eintrag an', () => {
+    expect(recipeListChange(null, '500 g · Lasagne')).toEqual({
+      kind: 'create',
+      note: '500 g · Lasagne',
+    });
+  });
+
+  it('öffnet erledigte und entfernte Einträge mit Quelle Rezept und neuer Spezifikation', () => {
+    for (const state of ['done', 'removed'] as const) {
+      expect(recipeListChange({ state, note: '2 l', source: 'manual' }, 'Lasagne')).toEqual({
+        kind: 'update',
+        changes: { state: 'open', note: 'Lasagne', source: 'recipe' },
+      });
+    }
+  });
+
+  it('hängt bei offenen Einträgen die Spezifikation an und behält die Quelle', () => {
+    expect(
+      recipeListChange(
+        { state: 'open', note: '200 g · Salat', source: 'manual' },
+        '500 g · Lasagne',
+      ),
+    ).toEqual({ kind: 'update', changes: { note: '200 g · Salat; 500 g · Lasagne' } });
+  });
+
+  it('ändert nichts, wenn dieselbe Spezifikation schon dasteht', () => {
+    expect(
+      recipeListChange(
+        { state: 'open', note: '500 g · Lasagne', source: 'recipe' },
+        '500 g · Lasagne',
+      ),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('macht aus einem automatischen Vorrat-Eintrag einen Rezept-Eintrag', () => {
+    expect(recipeListChange({ state: 'open', note: null, source: 'pantry' }, 'Lasagne')).toEqual({
+      kind: 'update',
+      changes: { note: 'Lasagne', source: 'recipe' },
+    });
   });
 });

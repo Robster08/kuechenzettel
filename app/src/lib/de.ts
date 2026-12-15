@@ -253,6 +253,14 @@ export const de = {
       unknown: 'nicht im Vorrat',
       untracked: 'nicht im Vorrat geführt',
     },
+    /** Rezept → Einkaufsliste (D3). */
+    toList: 'Fehlende auf die Liste',
+    toListTitle: 'Auf die Einkaufsliste',
+    toListConfirm: (n: number) => (n === 1 ? '1 Artikel hinzufügen' : `${n} Artikel hinzufügen`),
+    onList: 'steht auf der Liste',
+    addedToList: (n: number) =>
+      n === 1 ? '1 Artikel auf der Liste' : `${n} Artikel auf der Liste`,
+    showList: 'Anzeigen',
     add: 'Neues Rezept',
     empty: 'Noch keine Rezepte. Mit „Neues Rezept“ legt ihr das erste an.',
     noMatches: (query: string) => `Kein Rezept passt zu „${query}“.`,

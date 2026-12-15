@@ -6,13 +6,15 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
-import { newId } from '@/domain/ids';
+import { newId, perItemId } from '@/domain/ids';
 import {
   changedFields,
   diffRows,
   filledIngredients,
   filledSteps,
   recipeFields,
+  recipeListChange,
+  recipeNote,
   summarizeRecipes,
   type RecipeDraft,
 } from '@/domain/recipes';
@@ -20,8 +22,8 @@ import {
 import { db, type Transaction } from './client';
 import { useLiveRows } from './live';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
-import { item, pantryItem, recipe, recipeIngredient, recipeStep } from './schema';
-import { findOrCreateItem } from './shopping';
+import { item, pantryItem, recipe, recipeIngredient, recipeStep, shoppingItem } from './schema';
+import { findOrCreateItem, type Actor } from './shopping';
 
 // ---------------------------------------------------------------------------
 // Lesen
@@ -32,6 +34,14 @@ const pantryJoin = and(
   eq(pantryItem.itemId, recipeIngredient.itemId),
   eq(pantryItem.householdId, recipeIngredient.householdId),
   isNull(pantryItem.deletedAt),
+);
+
+/** Offener Listeneintrag zum Artikel einer Zutat – für den Hinweis „steht auf der Liste“. */
+const openListJoin = and(
+  eq(shoppingItem.itemId, recipeIngredient.itemId),
+  eq(shoppingItem.householdId, recipeIngredient.householdId),
+  eq(shoppingItem.state, 'open'),
+  isNull(shoppingItem.deletedAt),
 );
 
 /**
@@ -97,10 +107,12 @@ function ingredientsQuery(recipeId: string) {
       sortOrder: recipeIngredient.sortOrder,
       trackInPantry: item.trackInPantry,
       pantryStatus: pantryItem.status,
+      shoppingItemId: shoppingItem.id,
     })
     .from(recipeIngredient)
     .innerJoin(item, eq(item.id, recipeIngredient.itemId))
     .leftJoin(pantryItem, pantryJoin)
+    .leftJoin(shoppingItem, openListJoin)
     .where(and(eq(recipeIngredient.recipeId, recipeId), isNull(recipeIngredient.deletedAt)))
     .orderBy(asc(recipeIngredient.sortOrder), asc(item.name));
 }
@@ -114,14 +126,14 @@ function stepsQuery(recipeId: string) {
 }
 
 /**
- * Ein Rezept mit Zutaten (samt Vorratsstatus) und Schritten, live – ändert sich mit, wenn das
- * andere Gerät speichert oder sich der Vorrat ändert.
+ * Ein Rezept mit Zutaten (samt Vorratsstatus und offenem Listeneintrag) und Schritten, live –
+ * ändert sich mit, wenn das andere Gerät speichert oder sich Vorrat oder Liste ändern.
  */
 export function useRecipe(recipeId: string) {
   const head = useLiveQuery(recipeQuery(recipeId), [recipeId]);
   const ingredients = useLiveRows(
     ingredientsQuery(recipeId),
-    [recipeIngredient, item, pantryItem],
+    [recipeIngredient, item, pantryItem, shoppingItem],
     recipeId,
   );
   const steps = useLiveQuery(stepsQuery(recipeId), [recipeId]);
@@ -300,6 +312,91 @@ function saveSteps(
   for (const rowId of changes.remove) {
     updateWithOutbox(tx, recipeStep, rowId, { deletedAt: now }, now);
   }
+}
+
+/**
+ * Setzt ausgewählte Zutaten eines Rezepts auf die Einkaufsliste (D3) – in einer Transaktion:
+ * je Zutat Quelle „Rezept“ und Spezifikation „500 g · Lasagne“; steht der Artikel schon offen
+ * drauf, wird die Spezifikation angehängt (domain `recipeListChange`). Gibt die Zahl der
+ * Artikel zurück, die jetzt (auch) wegen des Rezepts auf der Liste stehen.
+ */
+export function addIngredientsToList(
+  actor: Actor,
+  recipeId: string,
+  ingredientIds: string[],
+): number {
+  if (ingredientIds.length === 0) return 0;
+  return db.transaction((tx) => {
+    const [head] = tx
+      .select({ title: recipe.title })
+      .from(recipe)
+      .where(eq(recipe.id, recipeId))
+      .all();
+    if (!head) return 0;
+    const wanted = new Set(ingredientIds);
+    const rows = tx
+      .select({
+        id: recipeIngredient.id,
+        itemId: recipeIngredient.itemId,
+        quantity: recipeIngredient.quantity,
+      })
+      .from(recipeIngredient)
+      .where(and(eq(recipeIngredient.recipeId, recipeId), isNull(recipeIngredient.deletedAt)))
+      .all()
+      .filter((r) => wanted.has(r.id));
+
+    const now = new Date().toISOString();
+    const done = new Set<string>();
+    for (const row of rows) {
+      // Dieselbe Zutat zweimal im Rezept → ein Listeneintrag, Spezifikationen hängen sich an.
+      const id = perItemId('shopping_item', actor.householdId, row.itemId);
+      const [existing] = tx
+        .select({ state: shoppingItem.state, note: shoppingItem.note, source: shoppingItem.source })
+        .from(shoppingItem)
+        .where(eq(shoppingItem.id, id))
+        .all();
+      const change = recipeListChange(existing ?? null, recipeNote(row.quantity, head.title));
+      if (change.kind === 'create') {
+        insertWithOutbox(
+          tx,
+          shoppingItem,
+          [
+            {
+              id,
+              householdId: actor.householdId,
+              itemId: row.itemId,
+              state: 'open',
+              note: change.note,
+              source: 'recipe',
+              recipeId,
+              addedBy: actor.userId,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+          now,
+        );
+      } else if (change.kind === 'update') {
+        const reopened = change.changes.state === 'open';
+        updateWithOutbox(
+          tx,
+          shoppingItem,
+          id,
+          {
+            ...change.changes,
+            ...(change.changes.source ? { recipeId } : {}),
+            // Wieder geöffnet: wie neu hinzugefügt (wer, nicht mehr erledigt/gelöscht).
+            ...(reopened
+              ? { addedBy: actor.userId, doneAt: null, doneBy: null, deletedAt: null }
+              : {}),
+          },
+          now,
+        );
+      }
+      done.add(row.itemId);
+    }
+    return done.size;
+  });
 }
 
 /** Löscht ein Rezept samt Zutaten und Schritten (`deleted_at`, eine Transaktion). */

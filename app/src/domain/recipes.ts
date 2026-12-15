@@ -1,9 +1,9 @@
 /**
  * Regeln für Rezepte (reine Funktionen, ohne Datenbank).
- * Fachliche Grundlage: docs/produktanforderungen.md (D1, D2), docs/datenmodell.md (Rezept).
+ * Fachliche Grundlage: docs/produktanforderungen.md (D1–D3), docs/datenmodell.md (Rezept).
  */
 import { normalizeItemName } from './names';
-import type { PantryStatus } from './shopping';
+import { decideAdd, type PantryStatus, type ShoppingSource, type ShoppingState } from './shopping';
 
 // ---------------------------------------------------------------------------
 // Formular-Entwurf
@@ -255,4 +255,54 @@ export function summarizeRecipes<R extends { id: string }>(
       missing,
     };
   });
+}
+
+// ---------------------------------------------------------------------------
+// Rezept → Einkaufsliste (D3)
+// ---------------------------------------------------------------------------
+
+/** Im Auswahlblatt vorausgewählt: fehlende Pflicht-Zutaten (leer, knapp, unbekannt). */
+export function preselectForList(availability: IngredientAvailability, optional: boolean): boolean {
+  return !optional && isMissing(availability);
+}
+
+/** Spezifikation des Listeneintrags: „500 g · Lasagne“, ohne Menge nur „Lasagne“. */
+export function recipeNote(quantity: string | null, recipeTitle: string): string {
+  const q = quantity?.trim();
+  return q ? `${q} · ${recipeTitle.trim()}` : recipeTitle.trim();
+}
+
+/** Ein bestehender Listeneintrag, soweit für „Rezept → Liste“ wichtig. */
+export type ExistingListEntry = {
+  state: ShoppingState;
+  note: string | null;
+  source: ShoppingSource;
+};
+
+/** Was mit dem (je Artikel einzigen) Listeneintrag geschieht. */
+export type RecipeListChange =
+  | { kind: 'create'; note: string }
+  | { kind: 'update'; changes: Partial<{ state: 'open'; note: string | null; source: 'recipe' }> }
+  | { kind: 'none' };
+
+/**
+ * Setzt eine Zutat auf die Liste (D3). Fehlt der Eintrag → anlegen; erledigt/entfernt → wieder
+ * öffnen mit Quelle Rezept und neuer Spezifikation; schon offen → Spezifikation anhängen statt
+ * doppelt anlegen. Stand er nur automatisch vom Vorrat drauf, wird die Quelle „Rezept“ – sonst
+ * nähme die Regel „Vorrat wieder da“ ihn von der Liste, obwohl das Rezept ihn braucht.
+ * Von Hand angelegte Einträge behalten ihre Quelle.
+ */
+export function recipeListChange(
+  existing: ExistingListEntry | null,
+  note: string,
+): RecipeListChange {
+  const decision = decideAdd(existing, note);
+  if (decision.kind === 'create') return { kind: 'create', note };
+  if (decision.kind === 'reopen') {
+    return { kind: 'update', changes: { state: 'open', note, source: 'recipe' } };
+  }
+  const changes: Partial<{ note: string | null; source: 'recipe' }> = {};
+  if (decision.noteChanged) changes.note = decision.note;
+  if (existing?.source === 'pantry') changes.source = 'recipe';
+  return Object.keys(changes).length > 0 ? { kind: 'update', changes } : { kind: 'none' };
 }
