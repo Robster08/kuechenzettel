@@ -3,16 +3,21 @@ import { describe, expect, it } from '@jest/globals';
 import {
   changedFields,
   checkRecipe,
+  countAvailability,
   diffRows,
   emptyDraft,
   filledIngredients,
   filledSteps,
   filterRecipes,
   hasIngredient,
+  ingredientAvailability,
+  isMissing,
   moveInList,
   parseWholeNumber,
   recipeFields,
+  summarizeRecipes,
   type DraftIngredient,
+  type IngredientAvailability,
 } from '../recipes';
 
 function ingredient(over: Partial<DraftIngredient>): DraftIngredient {
@@ -169,5 +174,75 @@ describe('filterRecipes', () => {
       'Linsensuppe',
     ]);
     expect(filterRecipes(recipes, '')).toBe(recipes);
+  });
+
+  it('findet Rezepte auch über eine Zutat', () => {
+    const withIngredients = [
+      { title: 'Ofengemüse', ingredientNames: ['Paprika', 'Feta'] },
+      { title: 'Lasagne', ingredientNames: ['Hackfleisch'] },
+    ];
+    expect(filterRecipes(withIngredients, 'feta').map((r) => r.title)).toEqual(['Ofengemüse']);
+  });
+});
+
+describe('ingredientAvailability', () => {
+  it('nimmt den Vorratsstatus, sonst „unbekannt“', () => {
+    expect(ingredientAvailability(true, 'low')).toBe('low');
+    expect(ingredientAvailability(true, null)).toBe('unknown');
+  });
+
+  it('nicht im Vorrat geführte Artikel bleiben außen vor', () => {
+    expect(ingredientAvailability(false, 'empty')).toBe('untracked');
+  });
+});
+
+describe('isMissing', () => {
+  it('leer, knapp und unbekannt fehlen', () => {
+    expect(
+      ['available', 'low', 'empty', 'unknown', 'untracked'].filter((a) =>
+        isMissing(a as IngredientAvailability),
+      ),
+    ).toEqual(['low', 'empty', 'unknown']);
+  });
+});
+
+describe('countAvailability', () => {
+  it('zählt da und fehlend ohne optionale und nicht geführte Zutaten', () => {
+    expect(
+      countAvailability([
+        { availability: 'available', optional: false },
+        { availability: 'empty', optional: false },
+        { availability: 'unknown', optional: false },
+        { availability: 'empty', optional: true },
+        { availability: 'untracked', optional: false },
+      ]),
+    ).toEqual({ available: 1, missing: 2 });
+  });
+});
+
+describe('summarizeRecipes', () => {
+  it('ergänzt Zahl, Namen und fehlende Zutaten je Rezept', () => {
+    const rows = [
+      {
+        recipeId: 'r1',
+        name: 'Hackfleisch',
+        optional: false,
+        trackInPantry: true,
+        pantryStatus: 'empty' as const,
+      },
+      { recipeId: 'r1', name: 'Ricotta', optional: true, trackInPantry: true, pantryStatus: null },
+      {
+        recipeId: 'r2',
+        name: 'Reis',
+        optional: false,
+        trackInPantry: true,
+        pantryStatus: 'available' as const,
+      },
+    ];
+    expect(summarizeRecipes([{ id: 'r1' }, { id: 'r2' }, { id: 'r3' }], rows)).toEqual([
+      { id: 'r1', ingredientCount: 2, ingredientNames: ['Hackfleisch', 'Ricotta'], missing: 1 },
+      { id: 'r2', ingredientCount: 1, ingredientNames: ['Reis'], missing: 0 },
+      { id: 'r3', ingredientCount: 0, ingredientNames: [], missing: 0 },
+    ]);
   });
 });

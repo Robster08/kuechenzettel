@@ -7,10 +7,12 @@ import { useRecipes } from '@/db/recipes';
 import { filterRecipes } from '@/domain/recipes';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { pantryStatusColors } from '@/ui/PantryStatusChip';
 
 /**
- * Rezepte-Übersicht (D2): alle Rezepte alphabetisch mit Suche nach Titel. Antippen öffnet das
- * Rezept, „Neues Rezept“ das Formular. Liest nur lokal.
+ * Rezepte-Übersicht (D2): alle Rezepte alphabetisch, je Rezept „Alles da“ bzw. „3 fehlen“ laut
+ * Vorrat, Suche nach Titel oder Zutat. Antippen öffnet das Rezept, „Neues Rezept“ das Formular.
+ * Liest nur lokal.
  */
 export default function RecipesScreen() {
   const theme = useTheme();
@@ -44,14 +46,34 @@ export default function RecipesScreen() {
             {search.trim() ? de.recipes.noMatches(search.trim()) : de.recipes.empty}
           </Text>
         }
-        renderItem={({ item: r }) => (
-          <List.Item
-            title={r.title}
-            description={de.recipes.meta(r.servings, r.durationMinutes, r.ingredientCount)}
-            onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })}
-            left={(props) => <List.Icon {...props} icon="silverware-fork-knife" />}
-          />
-        )}
+        renderItem={({ item: r }) => {
+          // Ohne Zutaten kein Kennzeichen; sonst „Alles da“ (grün) bzw. „2 fehlen“ (gelb).
+          const label =
+            r.ingredientCount === 0
+              ? null
+              : r.missing === 0
+                ? de.recipes.allThere
+                : de.recipes.missingCount(r.missing);
+          const colors = pantryStatusColors(r.missing === 0 ? 'available' : 'low', theme.dark);
+          return (
+            <List.Item
+              title={r.title}
+              description={de.recipes.meta(r.servings, r.durationMinutes, r.ingredientCount)}
+              onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })}
+              left={(props) => <List.Icon {...props} icon="silverware-fork-knife" />}
+              right={() =>
+                label ? (
+                  <Text
+                    variant="labelMedium"
+                    style={[styles.badge, { backgroundColor: colors.bg, color: colors.fg }]}
+                  >
+                    {label}
+                  </Text>
+                ) : null
+              }
+            />
+          );
+        }}
       />
       <FAB
         icon="plus"
@@ -71,4 +93,12 @@ const styles = StyleSheet.create({
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
+  // Wie das „da“ in der Einkaufsliste.
+  badge: {
+    alignSelf: 'center',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
 });

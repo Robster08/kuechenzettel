@@ -1,15 +1,38 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { IconButton, List, Text, useTheme } from 'react-native-paper';
+import { IconButton, List, Text, useTheme, type MD3Theme } from 'react-native-paper';
 
 import { deleteRecipe, useRecipe } from '@/db/recipes';
+import {
+  countAvailability,
+  ingredientAvailability,
+  isMissing,
+  type IngredientAvailability,
+} from '@/domain/recipes';
 import { de } from '@/lib/de';
+import { pantryStatusColors } from '@/ui/PantryStatusChip';
+
+/** Symbol und Farbe je Vorratsstatus einer Zutat (Ampel wie im Vorrat). */
+function availabilityLook(a: IngredientAvailability, theme: MD3Theme) {
+  switch (a) {
+    case 'available':
+      return { icon: 'check-circle', color: pantryStatusColors('available', theme.dark).fg };
+    case 'low':
+      return { icon: 'alert-circle', color: pantryStatusColors('low', theme.dark).fg };
+    case 'empty':
+      return { icon: 'close-circle', color: pantryStatusColors('empty', theme.dark).fg };
+    case 'unknown':
+      return { icon: 'help-circle-outline', color: theme.colors.onSurfaceVariant };
+    case 'untracked':
+      return { icon: 'minus-circle-outline', color: theme.colors.outline };
+  }
+}
 
 /**
- * Ein Rezept lesen: Eckdaten, Zutaten mit Menge, nummerierte Schritte, Notizen. Oben rechts
- * Bearbeiten und Löschen. Wird das Rezept (auch auf dem anderen Gerät) gelöscht, geht es
- * zurück zur Übersicht.
+ * Ein Rezept lesen: Eckdaten, darunter „Alles da“ bzw. „3 fehlen · 5 da“ (D2); Zutaten mit Menge
+ * und Vorratsstatus (Ampel wie im Vorrat), nummerierte Schritte, Notizen. Oben rechts Bearbeiten
+ * und Löschen. Wird das Rezept (auch auf dem anderen Gerät) gelöscht, geht es zurück zur Übersicht.
  */
 export default function RecipeScreen() {
   const theme = useTheme();
@@ -30,6 +53,15 @@ export default function RecipeScreen() {
 
   const muted = { color: theme.colors.onSurfaceVariant };
   const meta = recipe ? de.recipes.meta(recipe.servings, recipe.durationMinutes) : '';
+  const rows = ingredients.map((i) => ({
+    ...i,
+    availability: ingredientAvailability(i.trackInPantry, i.pantryStatus),
+  }));
+  const counts = countAvailability(rows);
+  const summaryColor = pantryStatusColors(
+    counts.missing === 0 ? 'available' : 'low',
+    theme.dark,
+  ).fg;
 
   return (
     <ScrollView style={{ backgroundColor: theme.colors.background }}>
@@ -57,26 +89,43 @@ export default function RecipeScreen() {
           {meta}
         </Text>
       ) : null}
+      {counts.available + counts.missing > 0 ? (
+        <Text variant="titleSmall" style={[styles.availability, { color: summaryColor }]}>
+          {de.recipes.availability(counts.available, counts.missing)}
+        </Text>
+      ) : null}
 
       <List.Subheader>{de.recipes.ingredientsTitle.toUpperCase()}</List.Subheader>
-      {ingredients.length === 0 ? (
+      {rows.length === 0 ? (
         <Text style={[styles.none, muted]}>{de.recipes.noIngredients}</Text>
       ) : (
-        ingredients.map((i) => (
-          <List.Item
-            key={i.id}
-            title={i.name}
-            description={i.optional ? de.recipes.optional : undefined}
-            style={styles.ingredient}
-            right={() =>
-              i.quantity ? (
-                <Text variant="bodyLarge" style={styles.quantity}>
-                  {i.quantity}
-                </Text>
-              ) : null
-            }
-          />
-        ))
+        rows.map((i) => {
+          const look = availabilityLook(i.availability, theme);
+          // Unter dem Namen: „optional“ und, falls die Zutat fehlt, warum („leer“, „knapp“ …).
+          const description = [
+            i.optional ? de.recipes.optional : null,
+            isMissing(i.availability) ? de.recipes.ingredientStatus[i.availability] : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <List.Item
+              key={i.id}
+              title={i.name}
+              description={description || undefined}
+              style={styles.ingredient}
+              accessibilityLabel={`${i.name}, ${de.recipes.ingredientStatus[i.availability]}`}
+              left={(props) => <List.Icon {...props} icon={look.icon} color={look.color} />}
+              right={() =>
+                i.quantity ? (
+                  <Text variant="bodyLarge" style={styles.quantity}>
+                    {i.quantity}
+                  </Text>
+                ) : null
+              }
+            />
+          );
+        })
       )}
 
       <List.Subheader>{de.recipes.stepsTitle.toUpperCase()}</List.Subheader>
@@ -114,6 +163,7 @@ export default function RecipeScreen() {
 const styles = StyleSheet.create({
   headerButtons: { flexDirection: 'row' },
   meta: { paddingHorizontal: 16, paddingTop: 12 },
+  availability: { paddingHorizontal: 16, paddingTop: 4 },
   none: { paddingHorizontal: 16, paddingBottom: 8 },
   ingredient: { paddingVertical: 2 },
   quantity: { alignSelf: 'center' },

@@ -18,6 +18,7 @@ import {
 } from '@/domain/shopping';
 
 import { db, type Transaction } from './client';
+import { useLiveRows } from './live';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
 import { category, item, pantryItem, purchase, shoppingItem } from './schema';
 
@@ -28,9 +29,12 @@ export type Actor = { householdId: string; userId: string };
 // Lesen
 // ---------------------------------------------------------------------------
 
-/** Offene Listeneinträge mit Artikelname und Kategorie. */
+/**
+ * Offene Listeneinträge mit Artikelname, Kategorie und Vorratsstatus. Lädt auch neu, wenn sich
+ * nur Artikel oder Vorrat ändern (z. B. „da“ kommt vom anderen Gerät).
+ */
 export function useOpenShoppingItems(householdId: string) {
-  const { data } = useLiveQuery(
+  return useLiveRows(
     db
       .select({
         id: shoppingItem.id,
@@ -61,9 +65,9 @@ export function useOpenShoppingItems(householdId: string) {
           isNull(shoppingItem.deletedAt),
         ),
       ),
-    [householdId],
+    [shoppingItem, item, pantryItem],
+    householdId,
   );
-  return data;
 }
 
 /**

@@ -3,6 +3,7 @@
  * Fachliche Grundlage: docs/produktanforderungen.md (D1, D2), docs/datenmodell.md (Rezept).
  */
 import { normalizeItemName } from './names';
+import type { PantryStatus } from './shopping';
 
 // ---------------------------------------------------------------------------
 // Formular-Entwurf
@@ -159,9 +160,99 @@ export function diffRows<F extends Record<string, unknown>>(
 // Übersicht
 // ---------------------------------------------------------------------------
 
-/** Rezepte nach Titel filtern (ohne Groß-/Kleinschreibung und Umlaut-Unterschiede). */
-export function filterRecipes<T extends { title: string }>(recipes: T[], query: string): T[] {
+/**
+ * Rezepte nach Titel oder Zutat filtern (ohne Groß-/Kleinschreibung und Umlaut-Unterschiede):
+ * „feta“ findet „Ofengemüse“, wenn Feta darin vorkommt.
+ */
+export function filterRecipes<T extends { title: string; ingredientNames?: string[] }>(
+  recipes: T[],
+  query: string,
+): T[] {
   const q = normalizeItemName(query);
   if (q === '') return recipes;
-  return recipes.filter((r) => normalizeItemName(r.title).includes(q));
+  return recipes.filter(
+    (r) =>
+      normalizeItemName(r.title).includes(q) ||
+      (r.ingredientNames ?? []).some((name) => normalizeItemName(name).includes(q)),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Abgleich mit dem Vorrat (D2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Was der Vorrat über eine Zutat weiß: Status aus dem Vorrat, `unknown` = nicht im Vorrat,
+ * `untracked` = Artikel wird bewusst nicht im Vorrat geführt (zählt weder als da noch als fehlend).
+ */
+export type IngredientAvailability = PantryStatus | 'unknown' | 'untracked';
+
+export function ingredientAvailability(
+  trackInPantry: boolean,
+  pantryStatus: PantryStatus | null,
+): IngredientAvailability {
+  if (!trackInPantry) return 'untracked';
+  return pantryStatus ?? 'unknown';
+}
+
+/** Fehlt die Zutat zum Kochen? Knapp zählt mit (wie im Auswahlblatt, D3). */
+export function isMissing(availability: IngredientAvailability): boolean {
+  return availability === 'empty' || availability === 'low' || availability === 'unknown';
+}
+
+/**
+ * Zählt da und fehlend für die Anzeige „✓ 5 da · 3 fehlen“ und „Alles da“. Optionale und nicht
+ * geführte Zutaten zählen nicht mit – sie sollen ein Rezept nicht als unvollständig markieren.
+ */
+export function countAvailability(
+  ingredients: { availability: IngredientAvailability; optional: boolean }[],
+): { available: number; missing: number } {
+  let available = 0;
+  let missing = 0;
+  for (const i of ingredients) {
+    if (i.optional || i.availability === 'untracked') continue;
+    if (isMissing(i.availability)) missing++;
+    else available++;
+  }
+  return { available, missing };
+}
+
+/** Eine Zutat mit dem, was die Übersicht braucht (eine Zeile je Zutat, aus der Datenbank). */
+export type IngredientStatusRow = {
+  recipeId: string;
+  name: string;
+  optional: boolean;
+  trackInPantry: boolean;
+  pantryStatus: PantryStatus | null;
+};
+
+/**
+ * Ergänzt die Rezepte der Übersicht um Zahl und Namen der Zutaten (für die Suche) und um die
+ * Zahl fehlender Zutaten (für „Alles da“ bzw. „3 fehlen“).
+ */
+export function summarizeRecipes<R extends { id: string }>(
+  recipes: R[],
+  rows: IngredientStatusRow[],
+): (R & { ingredientCount: number; ingredientNames: string[]; missing: number })[] {
+  const byRecipe = new Map<string, IngredientStatusRow[]>();
+  for (const row of rows) {
+    const list = byRecipe.get(row.recipeId);
+    if (list) list.push(row);
+    else byRecipe.set(row.recipeId, [row]);
+  }
+  return recipes.map((r) => {
+    const ingredients = byRecipe.get(r.id) ?? [];
+    const { missing } = countAvailability(
+      ingredients.map((i) => ({
+        availability: ingredientAvailability(i.trackInPantry, i.pantryStatus),
+        optional: i.optional,
+      })),
+    );
+    return {
+      ...r,
+      ingredientCount: ingredients.length,
+      ingredientNames: ingredients.map((i) => i.name),
+      missing,
+    };
+  });
 }

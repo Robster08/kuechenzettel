@@ -19,6 +19,7 @@ import {
 import { parseQuickInput, type PantryStatus } from '@/domain/shopping';
 
 import { db, type Transaction } from './client';
+import { useLiveRows } from './live';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
 import { item, pantryItem, shoppingItem, storageLocation } from './schema';
 import { findOrCreateItem, knownItemNames, type Actor } from './shopping';
@@ -29,10 +30,11 @@ import { findOrCreateItem, knownItemNames, type Actor } from './shopping';
 
 /**
  * Alle Vorratseinträge des Haushalts mit Artikelname (nur Artikel, die im Vorrat geführt werden)
- * und ob der Artikel gerade offen auf der Einkaufsliste steht.
+ * und ob der Artikel gerade offen auf der Einkaufsliste steht. Lädt auch neu, wenn sich nur
+ * Artikel oder Liste ändern.
  */
 export function usePantryItems(householdId: string) {
-  const { data } = useLiveQuery(
+  return useLiveRows(
     db
       .select({
         id: pantryItem.id,
@@ -64,9 +66,9 @@ export function usePantryItems(householdId: string) {
           eq(item.trackInPantry, true),
         ),
       ),
-    [householdId],
+    [pantryItem, item, shoppingItem],
+    householdId,
   );
-  return data;
 }
 
 export function useStorageLocations(householdId: string) {

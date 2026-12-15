@@ -236,7 +236,23 @@ export const de = {
     },
   },
   recipes: {
-    searchPlaceholder: 'Rezepte suchen …',
+    searchPlaceholder: 'Rezept oder Zutat suchen …',
+    allThere: 'Alles da',
+    missingCount: (n: number) => (n === 1 ? '1 fehlt' : `${n} fehlen`),
+    /** Zeile unter den Eckdaten: „Alles da“ bzw. „3 fehlen · 5 da“. */
+    availability: (available: number, missing: number) => {
+      if (missing === 0) return 'Alles da';
+      const missingText = missing === 1 ? '1 fehlt' : `${missing} fehlen`;
+      return available === 0 ? missingText : `${missingText} · ${available} da`;
+    },
+    /** Vorratsstatus einer Zutat (D2); „untracked“ = Artikel wird nicht im Vorrat geführt. */
+    ingredientStatus: {
+      available: 'da',
+      low: 'knapp',
+      empty: 'leer',
+      unknown: 'nicht im Vorrat',
+      untracked: 'nicht im Vorrat geführt',
+    },
     add: 'Neues Rezept',
     empty: 'Noch keine Rezepte. Mit „Neues Rezept“ legt ihr das erste an.',
     noMatches: (query: string) => `Kein Rezept passt zu „${query}“.`,

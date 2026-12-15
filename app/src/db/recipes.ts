@@ -2,8 +2,9 @@
  * Rezepte auf der lokalen Datenbank: Lesen (reaktiv) und Schreiben (Transaktion + Outbox).
  * Die Regeln stehen als reine Funktionen in src/domain/recipes.ts.
  */
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useMemo } from 'react';
 
 import { newId } from '@/domain/ids';
 import {
@@ -12,40 +13,64 @@ import {
   filledIngredients,
   filledSteps,
   recipeFields,
+  summarizeRecipes,
   type RecipeDraft,
 } from '@/domain/recipes';
 
 import { db, type Transaction } from './client';
+import { useLiveRows } from './live';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
-import { item, recipe, recipeIngredient, recipeStep } from './schema';
+import { item, pantryItem, recipe, recipeIngredient, recipeStep } from './schema';
 import { findOrCreateItem } from './shopping';
 
 // ---------------------------------------------------------------------------
 // Lesen
 // ---------------------------------------------------------------------------
 
-/** Alle Rezepte des Haushalts für die Übersicht, alphabetisch, mit Zahl der Zutaten. */
+/** Vorratsstatus einer Zutat: null = nicht im Vorrat (oder Artikel wird nicht geführt). */
+const pantryJoin = and(
+  eq(pantryItem.itemId, recipeIngredient.itemId),
+  eq(pantryItem.householdId, recipeIngredient.householdId),
+  isNull(pantryItem.deletedAt),
+);
+
+/**
+ * Alle Rezepte des Haushalts für die Übersicht, alphabetisch – mit Zahl und Namen der Zutaten
+ * (Suche) und Zahl der fehlenden Zutaten laut Vorrat („Alles da“ / „3 fehlen“, domain
+ * `summarizeRecipes`). Aktualisiert sich auch, wenn sich nur der Vorrat ändert.
+ */
 export function useRecipes(householdId: string) {
-  const { data } = useLiveQuery(
+  const { data: recipes } = useLiveQuery(
     db
       .select({
         id: recipe.id,
         title: recipe.title,
         servings: recipe.servings,
         durationMinutes: recipe.durationMinutes,
-        ingredientCount: count(recipeIngredient.id),
       })
       .from(recipe)
-      .leftJoin(
-        recipeIngredient,
-        and(eq(recipeIngredient.recipeId, recipe.id), isNull(recipeIngredient.deletedAt)),
-      )
       .where(and(eq(recipe.householdId, householdId), isNull(recipe.deletedAt)))
-      .groupBy(recipe.id)
       .orderBy(asc(recipe.title)),
     [householdId],
   );
-  return data;
+  const rows = useLiveRows(
+    db
+      .select({
+        recipeId: recipeIngredient.recipeId,
+        name: item.name,
+        optional: recipeIngredient.optional,
+        trackInPantry: item.trackInPantry,
+        pantryStatus: pantryItem.status,
+      })
+      .from(recipeIngredient)
+      .innerJoin(item, eq(item.id, recipeIngredient.itemId))
+      .leftJoin(pantryItem, pantryJoin)
+      .where(and(eq(recipeIngredient.householdId, householdId), isNull(recipeIngredient.deletedAt)))
+      .orderBy(asc(recipeIngredient.sortOrder)),
+    [recipeIngredient, item, pantryItem],
+    householdId,
+  );
+  return useMemo(() => summarizeRecipes(recipes, rows), [recipes, rows]);
 }
 
 function recipeQuery(recipeId: string) {
@@ -70,9 +95,12 @@ function ingredientsQuery(recipeId: string) {
       quantity: recipeIngredient.quantity,
       optional: recipeIngredient.optional,
       sortOrder: recipeIngredient.sortOrder,
+      trackInPantry: item.trackInPantry,
+      pantryStatus: pantryItem.status,
     })
     .from(recipeIngredient)
     .innerJoin(item, eq(item.id, recipeIngredient.itemId))
+    .leftJoin(pantryItem, pantryJoin)
     .where(and(eq(recipeIngredient.recipeId, recipeId), isNull(recipeIngredient.deletedAt)))
     .orderBy(asc(recipeIngredient.sortOrder), asc(item.name));
 }
@@ -85,16 +113,23 @@ function stepsQuery(recipeId: string) {
     .orderBy(asc(recipeStep.sortOrder), asc(recipeStep.createdAt));
 }
 
-/** Ein Rezept mit Zutaten und Schritten, live (ändert sich mit, wenn das andere Gerät speichert). */
+/**
+ * Ein Rezept mit Zutaten (samt Vorratsstatus) und Schritten, live – ändert sich mit, wenn das
+ * andere Gerät speichert oder sich der Vorrat ändert.
+ */
 export function useRecipe(recipeId: string) {
   const head = useLiveQuery(recipeQuery(recipeId), [recipeId]);
-  const ingredients = useLiveQuery(ingredientsQuery(recipeId), [recipeId]);
+  const ingredients = useLiveRows(
+    ingredientsQuery(recipeId),
+    [recipeIngredient, item, pantryItem],
+    recipeId,
+  );
   const steps = useLiveQuery(stepsQuery(recipeId), [recipeId]);
   return {
     recipe: head.data[0] ?? null,
     // Noch nicht geladen ist etwas anderes als „gelöscht“ (dann zurück zur Übersicht).
     loaded: head.updatedAt !== undefined,
-    ingredients: ingredients.data,
+    ingredients,
     steps: steps.data,
   };
 }
