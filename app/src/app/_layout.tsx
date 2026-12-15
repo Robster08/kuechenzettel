@@ -95,6 +95,23 @@ function RootNavigator() {
             headerTintColor: theme.colors.onSurface,
           }}
         />
+        {/* Titel und Knöpfe setzen die Rezept-Screens selbst (Stack.Screen im Screen). */}
+        <Stack.Screen
+          name="recipe/[id]"
+          options={{
+            headerShown: true,
+            headerStyle: { backgroundColor: theme.colors.surface },
+            headerTintColor: theme.colors.onSurface,
+          }}
+        />
+        <Stack.Screen
+          name="recipe-form"
+          options={{
+            headerShown: true,
+            headerStyle: { backgroundColor: theme.colors.surface },
+            headerTintColor: theme.colors.onSurface,
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!!session && !household}>
         <Stack.Screen name="onboarding" />

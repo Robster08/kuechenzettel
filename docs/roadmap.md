@@ -87,6 +87,14 @@ Reihenfolge in kleinen Schritten, jeweils auf dem Handy testbar:
 ### M3 – Rezepte
 - Formular mit Zutaten-Vorschlägen (Wiederverwendung aus M1), Schritte umsortierbar.
 - Abgleich mit Vorrat und Auswahlblatt.
+- Ohne Foto und Tags (A13); Tabellen und Sync gab es schon seit M0, keine Migration nötig.
+
+Schritte:
+1. Rezepte anlegen, bearbeiten, löschen; Übersicht mit Suche nach Titel (D1, D2 teilweise).
+   - Stand: erledigt. Rezepte-Tab mit Suche und „Neues Rezept“; Ansicht mit Eckdaten, Zutaten (Menge, „optional“), nummerierten Schritten und Notizen; Bearbeiten und Löschen (mit Rückfrage, `deleted_at` auch für Zutaten und Schritte) oben rechts. Formular: Zutaten über dieselbe Eingabe mit Vorschlägen wie in der Liste („Hackfleisch 500 g“ → Artikel + Menge), unbekannte Zutaten werden beim Speichern als Artikel angelegt (Kategorie geraten); Schritte mit Pfeilen umsortieren; Rückfrage beim Verlassen mit ungespeicherten Änderungen. Speichern schreibt nur Geändertes (`diffRows` in `src/domain/recipes.ts`), damit gleichzeitiges Bearbeiten verschiedener Teile nicht kollidiert. Zutaten haben (noch) keine Pfeile – die Reihenfolge ist die der Eingabe.
+2. Abgleich mit dem Vorrat: Ansicht zeigt je Zutat da/knapp/leer/unbekannt, Übersicht „Alles da“ bzw. „3 Zutaten fehlen“, Suche auch nach Zutat (D2).
+3. „Fehlende auf die Liste“ mit Auswahlblatt, Quelle Rezept, Spezifikation „Menge · Rezeptname“ (D3).
+4. „Gekocht“ fragt, was jetzt knapp/leer ist (D4, S).
 
 ### M4 – Umstieg
 - Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.

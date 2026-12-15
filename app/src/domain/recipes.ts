@@ -1,0 +1,167 @@
+/**
+ * Regeln für Rezepte (reine Funktionen, ohne Datenbank).
+ * Fachliche Grundlage: docs/produktanforderungen.md (D1, D2), docs/datenmodell.md (Rezept).
+ */
+import { normalizeItemName } from './names';
+
+// ---------------------------------------------------------------------------
+// Formular-Entwurf
+// ---------------------------------------------------------------------------
+
+/** Zutat im Formular. `id` null = neu; `itemId` null = Artikel wird beim Speichern gesucht/angelegt. */
+export type DraftIngredient = {
+  /** Stabiler Schlüssel für die Anzeige (React), auch für noch nicht gespeicherte Zeilen. */
+  key: string;
+  id: string | null;
+  itemId: string | null;
+  name: string;
+  quantity: string;
+  optional: boolean;
+};
+
+export type DraftStep = { key: string; id: string | null; text: string };
+
+/** Alles, was das Formular bearbeitet – Zahlen noch als Text, wie eingegeben. */
+export type RecipeDraft = {
+  title: string;
+  servings: string;
+  duration: string;
+  notes: string;
+  ingredients: DraftIngredient[];
+  steps: DraftStep[];
+};
+
+export function emptyDraft(): RecipeDraft {
+  return { title: '', servings: '', duration: '', notes: '', ingredients: [], steps: [] };
+}
+
+export type RecipeProblem = 'titleEmpty' | 'servingsInvalid' | 'durationInvalid';
+
+/**
+ * Ganze Zahl aus einem Eingabefeld: leer → null, ungültig oder kleiner `min` → undefined.
+ */
+export function parseWholeNumber(text: string, min: number): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const value = Number(trimmed);
+  return value >= min ? value : undefined;
+}
+
+/** Prüft den Entwurf: Titel Pflicht, Portionen ≥ 1, Zeit ≥ 0 Minuten (beides optional). */
+export function checkRecipe(draft: RecipeDraft): RecipeProblem[] {
+  const problems: RecipeProblem[] = [];
+  if (draft.title.trim() === '') problems.push('titleEmpty');
+  if (parseWholeNumber(draft.servings, 1) === undefined) problems.push('servingsInvalid');
+  if (parseWholeNumber(draft.duration, 0) === undefined) problems.push('durationInvalid');
+  return problems;
+}
+
+/** Spalten der Tabelle `recipe`, wie sie aus dem Formular gespeichert werden. */
+export type RecipeFields = {
+  title: string;
+  servings: number | null;
+  durationMinutes: number | null;
+  notes: string | null;
+};
+
+/** Macht aus dem (geprüften) Entwurf die zu speichernden Felder – getrimmt, leer = null. */
+export function recipeFields(draft: RecipeDraft): RecipeFields {
+  const notes = draft.notes.trim();
+  return {
+    title: draft.title.trim(),
+    servings: parseWholeNumber(draft.servings, 1) ?? null,
+    durationMinutes: parseWholeNumber(draft.duration, 0) ?? null,
+    notes: notes === '' ? null : notes,
+  };
+}
+
+/** Zutaten mit Namen und Schritte mit Text – leere Zeilen werden nicht gespeichert. */
+export function filledIngredients(draft: RecipeDraft): DraftIngredient[] {
+  return draft.ingredients.filter((i) => i.name.trim() !== '');
+}
+
+export function filledSteps(draft: RecipeDraft): DraftStep[] {
+  return draft.steps.filter((s) => s.text.trim() !== '');
+}
+
+/** Steht dieser Artikel (per Id oder gleichem Namen) schon unter den Zutaten? */
+export function hasIngredient(draft: RecipeDraft, itemId: string | null, name: string): boolean {
+  const normalized = normalizeItemName(name);
+  return draft.ingredients.some(
+    (i) => (itemId !== null && i.itemId === itemId) || normalizeItemName(i.name) === normalized,
+  );
+}
+
+/** Verschiebt ein Element um `delta` Plätze (Pfeile im Formular); außerhalb → unverändert. */
+export function moveInList<T>(list: T[], index: number, delta: number): T[] {
+  const target = index + delta;
+  if (index < 0 || index >= list.length || target < 0 || target >= list.length) return list;
+  const next = [...list];
+  const [moved] = next.splice(index, 1);
+  next.splice(target, 0, moved as T);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Speichern: nur Änderungen schreiben
+// ---------------------------------------------------------------------------
+
+/** Nur die Felder, die sich geändert haben (für sparsame Patches in der Outbox). */
+export function changedFields<T extends Record<string, unknown>>(before: T, after: T): Partial<T> {
+  const changes: Partial<T> = {};
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    if (before[key] !== after[key]) changes[key] = after[key];
+  }
+  return changes;
+}
+
+export type RowChanges<F extends Record<string, unknown>> = {
+  insert: (F & { sortOrder: number })[];
+  update: { id: string; changes: Partial<F & { sortOrder: number }> }[];
+  remove: string[];
+};
+
+/**
+ * Vergleicht gespeicherte Zeilen (Zutaten oder Schritte) mit dem Formular. Die Reihenfolge im
+ * Formular wird zu `sortOrder` (0, 1, 2 …). Ergebnis: neue Zeilen, geänderte Felder je
+ * bestehender Zeile und Zeilen, die im Formular fehlen (→ `deleted_at`). So ändert Speichern
+ * nur, was der Nutzer angefasst hat – bearbeiten beide Geräte verschiedene Schritte, kollidiert
+ * nichts.
+ */
+export function diffRows<F extends Record<string, unknown>>(
+  existing: ({ id: string; sortOrder: number } & F)[],
+  wanted: ({ id: string | null } & F)[],
+): RowChanges<F> {
+  const byId = new Map(existing.map((row) => [row.id, row]));
+  const result: RowChanges<F> = { insert: [], update: [], remove: [] };
+  const kept = new Set<string>();
+
+  wanted.forEach((row, sortOrder) => {
+    const { id, ...fields } = row;
+    const next = { ...(fields as unknown as F), sortOrder };
+    const before = id === null ? undefined : byId.get(id);
+    if (!before || id === null) {
+      result.insert.push(next);
+      return;
+    }
+    kept.add(id);
+    // changedFields vergleicht nur die Schlüssel von `next` – die Id spielt keine Rolle.
+    const changes = changedFields(before as F & { sortOrder: number }, next);
+    if (Object.keys(changes).length > 0) result.update.push({ id, changes });
+  });
+
+  for (const row of existing) if (!kept.has(row.id)) result.remove.push(row.id);
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Übersicht
+// ---------------------------------------------------------------------------
+
+/** Rezepte nach Titel filtern (ohne Groß-/Kleinschreibung und Umlaut-Unterschiede). */
+export function filterRecipes<T extends { title: string }>(recipes: T[], query: string): T[] {
+  const q = normalizeItemName(query);
+  if (q === '') return recipes;
+  return recipes.filter((r) => normalizeItemName(r.title).includes(q));
+}
