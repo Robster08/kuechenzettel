@@ -11,16 +11,20 @@ import {
   type MD3Theme,
 } from 'react-native-paper';
 
+import { changePantryStatuses, undoPantryChanges } from '@/db/pantry';
 import { addIngredientsToList, deleteRecipe, useRecipe } from '@/db/recipes';
 import {
+  cookableIngredients,
   countAvailability,
   ingredientAvailability,
   isMissing,
   type IngredientAvailability,
 } from '@/domain/recipes';
+import type { PantryStatus } from '@/domain/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { CookedDialog } from '@/ui/CookedDialog';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { RecipeToListDialog } from '@/ui/RecipeToListDialog';
 
@@ -45,6 +49,7 @@ function availabilityLook(a: IngredientAvailability, theme: MD3Theme) {
  * und Vorratsstatus (Ampel wie im Vorrat), nummerierte Schritte, Notizen. Oben rechts Bearbeiten
  * und Löschen. Wird das Rezept (auch auf dem anderen Gerät) gelöscht, geht es zurück zur Übersicht.
  * Unter den Zutaten „Fehlende auf die Liste“ (D3): Auswahlblatt, danach Hinweis mit „Anzeigen“.
+ * Am Ende „Gekocht“ (D4): fragt, was jetzt knapp/leer ist; mit Rückgängig.
  */
 export default function RecipeScreen() {
   const theme = useTheme();
@@ -52,8 +57,12 @@ export default function RecipeScreen() {
   const { recipe, loaded, ingredients, steps } = useRecipe(id);
   const { session } = useAuth();
   const { household } = useHousehold();
-  const [choosing, setChoosing] = useState(false);
-  const [added, setAdded] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<'toList' | 'cooked' | null>(null);
+  // Hinweis unten mit einer Aktion („Anzeigen“ bzw. „Rückgängig“).
+  const [notice, setNotice] = useState<{
+    text: string;
+    action: { label: string; onPress: () => void };
+  } | null>(null);
 
   useEffect(() => {
     if (loaded && !recipe && router.canGoBack()) router.back();
@@ -67,11 +76,27 @@ export default function RecipeScreen() {
     ]);
   }
 
+  const actor =
+    household && session ? { householdId: household.id, userId: session.user.id } : null;
+
   function addToList(ingredientIds: string[]) {
-    setChoosing(false);
-    if (!household || !session) return;
-    const actor = { householdId: household.id, userId: session.user.id };
-    setAdded(addIngredientsToList(actor, id, ingredientIds));
+    setSheet(null);
+    if (!actor) return;
+    const count = addIngredientsToList(actor, id, ingredientIds);
+    setNotice({
+      text: de.recipes.addedToList(count),
+      action: { label: de.recipes.showList, onPress: () => router.navigate('/') },
+    });
+  }
+
+  function saveCooked(changes: { pantryItemId: string; status: PantryStatus }[]) {
+    setSheet(null);
+    if (!actor || changes.length === 0) return;
+    const done = changePantryStatuses(actor, changes);
+    setNotice({
+      text: de.recipes.cookedDone(done.length),
+      action: { label: de.recipes.undo, onPress: () => undoPantryChanges(done) },
+    });
   }
 
   const muted = { color: theme.colors.onSurfaceVariant };
@@ -81,6 +106,7 @@ export default function RecipeScreen() {
     availability: ingredientAvailability(i.trackInPantry, i.pantryStatus),
   }));
   const counts = countAvailability(rows);
+  const cookable = cookableIngredients(rows);
   const summaryColor = pantryStatusColors(
     counts.missing === 0 ? 'available' : 'low',
     theme.dark,
@@ -156,7 +182,7 @@ export default function RecipeScreen() {
             mode="contained-tonal"
             icon="cart-plus"
             style={styles.toList}
-            onPress={() => setChoosing(true)}
+            onPress={() => setSheet('toList')}
           >
             {de.recipes.toList}
           </Button>
@@ -189,10 +215,32 @@ export default function RecipeScreen() {
             </Text>
           </>
         ) : null}
+        {cookable.length > 0 ? (
+          <Button
+            mode="contained-tonal"
+            icon="chef-hat"
+            style={styles.cooked}
+            onPress={() => setSheet('cooked')}
+          >
+            {de.recipes.cooked}
+          </Button>
+        ) : null}
         <View style={styles.bottom} />
       </ScrollView>
 
-      {choosing ? (
+      {sheet === 'cooked' ? (
+        <CookedDialog
+          ingredients={cookable.map((i) => ({
+            pantryItemId: i.pantryItemId,
+            name: i.name,
+            availability: i.availability,
+          }))}
+          onConfirm={saveCooked}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === 'toList' ? (
         <RecipeToListDialog
           ingredients={rows.map((i) => ({
             id: i.id,
@@ -203,17 +251,17 @@ export default function RecipeScreen() {
             onList: i.shoppingItemId !== null,
           }))}
           onConfirm={addToList}
-          onDismiss={() => setChoosing(false)}
+          onDismiss={() => setSheet(null)}
         />
       ) : null}
 
       <Snackbar
-        visible={added !== null}
-        onDismiss={() => setAdded(null)}
+        visible={notice !== null}
+        onDismiss={() => setNotice(null)}
         duration={5000}
-        action={{ label: de.recipes.showList, onPress: () => router.navigate('/') }}
+        action={notice?.action}
       >
-        {added !== null ? de.recipes.addedToList(added) : ''}
+        {notice?.text ?? ''}
       </Snackbar>
     </View>
   );
@@ -223,6 +271,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerButtons: { flexDirection: 'row' },
   toList: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 8 },
+  cooked: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 24 },
   meta: { paddingHorizontal: 16, paddingTop: 12 },
   availability: { paddingHorizontal: 16, paddingTop: 4 },
   none: { paddingHorizontal: 16, paddingBottom: 8 },

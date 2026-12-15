@@ -261,6 +261,15 @@ export const de = {
     addedToList: (n: number) =>
       n === 1 ? '1 Artikel auf der Liste' : `${n} Artikel auf der Liste`,
     showList: 'Anzeigen',
+    /** Gekocht (D4). */
+    cooked: 'Gekocht',
+    cookedTitle: 'Gekocht',
+    cookedHint: 'Was ist jetzt knapp oder leer? Ohne Auswahl bleibt alles, wie es ist.',
+    cookedSave: (n: number) =>
+      n === 0 ? 'Fertig' : n === 1 ? '1 Zutat aktualisieren' : `${n} Zutaten aktualisieren`,
+    cookedDone: (n: number) =>
+      n === 1 ? '1 Zutat im Vorrat aktualisiert' : `${n} Zutaten im Vorrat aktualisiert`,
+    undo: 'Rückgängig',
     add: 'Neues Rezept',
     empty: 'Noch keine Rezepte. Mit „Neues Rezept“ legt ihr das erste an.',
     noMatches: (query: string) => `Kein Rezept passt zu „${query}“.`,

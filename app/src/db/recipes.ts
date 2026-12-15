@@ -107,6 +107,7 @@ function ingredientsQuery(recipeId: string) {
       sortOrder: recipeIngredient.sortOrder,
       trackInPantry: item.trackInPantry,
       pantryStatus: pantryItem.status,
+      pantryItemId: pantryItem.id,
       shoppingItemId: shoppingItem.id,
     })
     .from(recipeIngredient)

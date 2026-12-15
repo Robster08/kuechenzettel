@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import {
   changedFields,
   checkRecipe,
+  cookableIngredients,
+  cookedStatusChanges,
   countAvailability,
   diffRows,
   emptyDraft,
@@ -315,5 +317,41 @@ describe('recipeListChange', () => {
       kind: 'update',
       changes: { note: 'Lasagne', source: 'recipe' },
     });
+  });
+});
+
+describe('cookableIngredients', () => {
+  it('bietet nur Zutaten an, die im Vorrat stehen – jede nur einmal', () => {
+    const rows = [
+      { id: 'a', pantryItemId: 'p1', availability: 'available' as IngredientAvailability },
+      { id: 'b', pantryItemId: null, availability: 'unknown' as IngredientAvailability },
+      { id: 'c', pantryItemId: 'p2', availability: 'untracked' as IngredientAvailability },
+      { id: 'd', pantryItemId: 'p3', availability: 'empty' as IngredientAvailability },
+      { id: 'e', pantryItemId: 'p1', availability: 'available' as IngredientAvailability },
+    ];
+    expect(cookableIngredients(rows).map((r) => r.id)).toEqual(['a', 'd']);
+  });
+});
+
+describe('cookedStatusChanges', () => {
+  const ingredients = [
+    { pantryItemId: 'p1', availability: 'available' as const },
+    { pantryItemId: 'p2', availability: 'low' as const },
+    { pantryItemId: 'p3', availability: 'empty' as const },
+  ];
+
+  it('ändert ohne Wahl nichts (Vorauswahl: keine)', () => {
+    expect(cookedStatusChanges(ingredients, {})).toEqual([]);
+  });
+
+  it('übernimmt nur Wahlen, die den Status wirklich ändern', () => {
+    expect(cookedStatusChanges(ingredients, { p1: 'low', p2: 'empty', p3: 'empty' })).toEqual([
+      { pantryItemId: 'p1', status: 'low' },
+      { pantryItemId: 'p2', status: 'empty' },
+    ]);
+  });
+
+  it('ignoriert Wahlen für Zutaten, die nicht angeboten wurden', () => {
+    expect(cookedStatusChanges(ingredients, { fremd: 'empty' })).toEqual([]);
   });
 });

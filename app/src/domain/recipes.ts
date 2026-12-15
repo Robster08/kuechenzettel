@@ -258,6 +258,50 @@ export function summarizeRecipes<R extends { id: string }>(
 }
 
 // ---------------------------------------------------------------------------
+// Gekocht (D4)
+// ---------------------------------------------------------------------------
+
+/** Was nach dem Kochen gewählt werden kann; keine Wahl = unverändert. */
+export type CookedChoice = 'low' | 'empty';
+
+/**
+ * Zutaten, die „Gekocht“ anbietet: nur solche, die im Vorrat stehen (sonst gibt es keinen Status
+ * zum Ändern). Jeder Vorratseintrag nur einmal, auch wenn die Zutat doppelt im Rezept steht.
+ */
+export function cookableIngredients<
+  T extends { pantryItemId: string | null; availability: IngredientAvailability },
+>(ingredients: T[]): (T & { pantryItemId: string; availability: PantryStatus })[] {
+  const seen = new Set<string>();
+  const result: (T & { pantryItemId: string; availability: PantryStatus })[] = [];
+  for (const i of ingredients) {
+    if (i.pantryItemId === null || seen.has(i.pantryItemId)) continue;
+    if (i.availability !== 'available' && i.availability !== 'low' && i.availability !== 'empty') {
+      continue;
+    }
+    seen.add(i.pantryItemId);
+    result.push({ ...i, pantryItemId: i.pantryItemId, availability: i.availability });
+  }
+  return result;
+}
+
+/**
+ * Aus den Wahlen im Blatt die Statusänderungen: nur gewählte Zutaten, deren Status sich wirklich
+ * ändert (leer bleibt leer → keine Änderung).
+ */
+export function cookedStatusChanges(
+  ingredients: { pantryItemId: string; availability: PantryStatus }[],
+  choices: Record<string, CookedChoice | undefined>,
+): { pantryItemId: string; status: CookedChoice }[] {
+  const changes: { pantryItemId: string; status: CookedChoice }[] = [];
+  for (const i of ingredients) {
+    const choice = choices[i.pantryItemId];
+    if (choice && choice !== i.availability)
+      changes.push({ pantryItemId: i.pantryItemId, status: choice });
+  }
+  return changes;
+}
+
+// ---------------------------------------------------------------------------
 // Rezept → Einkaufsliste (D3)
 // ---------------------------------------------------------------------------
 

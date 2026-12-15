@@ -109,33 +109,67 @@ export function changePantryStatus(
   pantryItemId: string,
   status: PantryStatus,
 ): PantryChange | null {
-  return db.transaction((tx): PantryChange | null => {
-    const [row] = tx
-      .select({ itemId: pantryItem.itemId, status: pantryItem.status, itemName: item.name })
-      .from(pantryItem)
-      .innerJoin(item, eq(item.id, pantryItem.itemId))
-      .where(eq(pantryItem.id, pantryItemId))
-      .all();
-    if (!row) return null;
+  return db.transaction((tx) =>
+    changeStatusInTx(tx, actor, pantryItemId, status, new Date().toISOString()),
+  );
+}
+
+/**
+ * Mehrere Statusänderungen in einer Transaktion (z. B. „Gekocht“, D4) – je Eintrag wie
+ * `changePantryStatus`. Gibt die Änderungen für ein gemeinsames Rückgängig zurück.
+ */
+export function changePantryStatuses(
+  actor: Actor,
+  changes: { pantryItemId: string; status: PantryStatus }[],
+): PantryChange[] {
+  if (changes.length === 0) return [];
+  return db.transaction((tx) => {
     const now = new Date().toISOString();
-    updateWithOutbox(tx, pantryItem, pantryItemId, { status }, now);
-    const { shoppingItemId, list } = applyListEffect(tx, actor, row.itemId, status, now);
-    return {
-      pantryItemId,
-      previousStatus: row.status,
-      shoppingItemId,
-      list,
-      itemName: row.itemName,
-    };
+    return changes
+      .map((c) => changeStatusInTx(tx, actor, c.pantryItemId, c.status, now))
+      .filter((c): c is PantryChange => c !== null);
   });
+}
+
+function changeStatusInTx(
+  tx: Transaction,
+  actor: Actor,
+  pantryItemId: string,
+  status: PantryStatus,
+  now: string,
+): PantryChange | null {
+  const [row] = tx
+    .select({ itemId: pantryItem.itemId, status: pantryItem.status, itemName: item.name })
+    .from(pantryItem)
+    .innerJoin(item, eq(item.id, pantryItem.itemId))
+    .where(eq(pantryItem.id, pantryItemId))
+    .all();
+  if (!row) return null;
+  updateWithOutbox(tx, pantryItem, pantryItemId, { status }, now);
+  const { shoppingItemId, list } = applyListEffect(tx, actor, row.itemId, status, now);
+  return {
+    pantryItemId,
+    previousStatus: row.status,
+    shoppingItemId,
+    list,
+    itemName: row.itemName,
+  };
 }
 
 /** Nimmt eine Statusänderung zurück: Vorrat wie vorher, Listeneintrag wie vorher. */
 export function undoPantryChange(change: PantryChange): void {
+  undoPantryChanges([change]);
+}
+
+/** Nimmt mehrere Statusänderungen in einer Transaktion zurück (in umgekehrter Reihenfolge). */
+export function undoPantryChanges(changes: PantryChange[]): void {
+  if (changes.length === 0) return;
   db.transaction((tx) => {
     const now = new Date().toISOString();
-    updateWithOutbox(tx, pantryItem, change.pantryItemId, { status: change.previousStatus }, now);
-    undoListEffect(tx, change.shoppingItemId, change.list, now);
+    for (const change of [...changes].reverse()) {
+      updateWithOutbox(tx, pantryItem, change.pantryItemId, { status: change.previousStatus }, now);
+      undoListEffect(tx, change.shoppingItemId, change.list, now);
+    }
   });
 }
 
