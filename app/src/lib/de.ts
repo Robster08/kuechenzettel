@@ -221,6 +221,7 @@ export const de = {
         date: '16.12.2026',
         items: [
           'Rezept aus Text: Instagram- oder ChatGPT-Text einfügen – die KI füllt das Formular aus.',
+          'Englische Rezepte werden beim KI-Import übersetzt, Einheiten in g, ml und °C umgerechnet.',
           'Neuigkeiten und Version in den Einstellungen.',
         ],
       },

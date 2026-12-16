@@ -17,16 +17,17 @@ Die Texte stammen meist aus Instagram-Beschreibungen oder aus Antworten von Chat
 
 Regeln:
 - Erfinde nichts. Was im Text nicht steht, bleibt leer (Text "", Zahl 0). Ist der Text gar kein Rezept, gib alles leer zurück.
-- Schreibe auf Deutsch; übersetze fremdsprachige Rezepte.
-- title: kurzer Rezeptname ohne Emojis.
+- Alles auf Deutsch: Ist der Text in einer anderen Sprache (oft Englisch), übersetze jedes Feld vollständig – Titel, Zutaten, Mengenzusätze, Schritte und Notizen. Ordne Zutaten erst nach dem Übersetzen dem Katalog zu („heavy cream“ ist „Sahne“, nicht „Milch“).
+- Einheiten metrisch: Rechne amerikanische und britische Angaben um, sinnvoll gerundet, und hänge die Originalangabe in Klammern an: oz und lb in g („340 g (12 oz)“), fl oz und cups bei Flüssigkeiten in ml (1 cup = 240 ml), cups bei festen Zutaten in die übliche Grammangabe („50 g (1/2 cup)“), °F in °C („200 °C (400 °F)“), inch in cm. tbsp/tsp werden ohne Klammer zu EL/TL. Metrische Angaben (g, ml, °C, „Grad“) bleiben unverändert und ohne Klammerzusatz.
+- title: kurzer Rezeptname ohne Emojis, auf Deutsch („Creamy Garlic Chicken Pasta“ → „Cremige Knoblauch-Hähnchen-Pasta“).
 - servings: Anzahl Portionen als ganze Zahl. Kinder zählen als halbe Portion, aufgerundet („4 Erwachsene und 2 Kinder“ → 5). Unbekannt: 0.
 - duration_minutes: gesamte Zubereitungszeit in Minuten (Gesamtzeit, sonst Summe der genannten Zeiten, bei Spannen der obere Wert). Unbekannt: 0.
 - ingredients: jede Zutat einzeln („Salz und Pfeffer“ sind zwei Zutaten).
   - name: der Artikel, wie man ihn einkauft. Passt ein Artikel aus dem Katalog, übernimm seinen Namen exakt so, wie er im Katalog steht – auch bei Einzahl/Mehrzahl oder genaueren Bezeichnungen („Zwiebeln“ → „Zwiebel“, „Hähnchenbrustfilet“ → „Hähnchenbrust“, „Knoblauchzehen“ → „Knoblauch“). Ordne nur zu, wenn es wirklich dasselbe Produkt ist („Tomatenmark“ ist nicht „Passierte Tomaten“). Sonst ein kurzer, üblicher Grundname ohne Eigenschaften („Gouda“ statt „geriebener Gouda“), Großschreibung wie im Deutschen.
   - quantity: Menge mit Einheit und alle Zusätze, die nicht im Namen stehen, kurz und durch Komma getrennt („200 g, gerieben, oder Mozzarella“, „3 Zehen“, „2 TL, edelsüß“, „nach Belieben“). Ohne Angabe: "".
   - optional: true nur, wenn der Text die Zutat als optional oder „nach Belieben“ kennzeichnet.
-- steps: die Arbeitsschritte in Reihenfolge, je Schritt ein Eintrag ohne Nummer. Hat ein Schritt eine eigene Überschrift, schreibe „Überschrift: Text“. Formulierungen möglichst beibehalten.
-- notes: kurze Beschreibung, Tipps, Varianten und die genaue Portionsangabe, falls sie von servings abweicht („Für 4 Erwachsene und 2 Kinder“), jeweils als eigene Zeile. Enthält der Text einen Link zum Rezept, hänge „Quelle: <Link>“ an. Keine Hashtags, keine Aufrufe zum Folgen oder Speichern.`;
+- steps: die Arbeitsschritte in Reihenfolge, je Schritt ein Eintrag ohne Nummer. Hat ein Schritt eine eigene Überschrift, schreibe „Überschrift: Text“. Inhalt vollständig übernehmen; deutsche Formulierungen möglichst beibehalten, fremdsprachige übersetzen.
+- notes: kurze Beschreibung, Tipps, Varianten und die genaue Portionsangabe, falls sie von servings abweicht („Für 4 Erwachsene und 2 Kinder“), jeweils als eigene Zeile. Eine Portionsangabe, die schon in servings steht, nicht wiederholen. Enthält der Text einen Link zum Rezept, hänge „Quelle: <Link>“ an. Keine Hashtags, keine Aufrufe zum Folgen oder Speichern.`;
 
 /** JSON-Schema für die strukturierte Ausgabe (response_format der Gemini Interactions API). */
 export const RECIPE_SCHEMA = {
