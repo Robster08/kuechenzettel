@@ -5,13 +5,27 @@
 import { GoogleGenAI } from '@google/genai';
 import { withSupabase } from '@supabase/server';
 
-import { buildUserMessage, MAX_CATALOG, MAX_TEXT, RECIPE_SCHEMA, SYSTEM_PROMPT } from './prompt.ts';
+import {
+  buildUserMessage,
+  MAX_BODY,
+  MAX_CATALOG,
+  MAX_NAME,
+  MAX_OUTPUT_TOKENS,
+  MAX_TEXT,
+  RECIPE_SCHEMA,
+  SYSTEM_PROMPT,
+} from './prompt.ts';
 
 const MODEL = Deno.env.get('RECIPE_IMPORT_MODEL') ?? 'gemini-3.5-flash-lite';
 
 /** Supabase-Secret, lokal in supabase/functions/.env. Fehlt er, antwortet die Funktion mit 503. */
 const apiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
 const gemini = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+/** Nur die Fehlermeldung loggen – das ganze Fehlerobjekt kann Request-Details enthalten. */
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 300) : 'unbekannter Fehler';
+}
 
 function fail(status: number, code: string): Response {
   return Response.json({ error: code }, { status });
@@ -25,9 +39,12 @@ export default {
       return fail(503, 'not_configured');
     }
 
+    // Größe vor dem Parsen begrenzen: jeder Aufruf kostet bei Gemini Geld.
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return fail(413, 'body_too_large');
     let body: unknown;
     try {
-      body = await req.json();
+      body = JSON.parse(raw);
     } catch {
       return fail(400, 'invalid_json');
     }
@@ -35,7 +52,9 @@ export default {
     if (typeof text !== 'string' || text.trim() === '') return fail(400, 'text_missing');
     if (text.length > MAX_TEXT) return fail(413, 'text_too_long');
     const names = Array.isArray(catalog)
-      ? catalog.filter((n): n is string => typeof n === 'string').slice(0, MAX_CATALOG)
+      ? catalog
+        .filter((n): n is string => typeof n === 'string' && n.length <= MAX_NAME)
+        .slice(0, MAX_CATALOG)
       : [];
 
     try {
@@ -45,7 +64,7 @@ export default {
         input: buildUserMessage(text, names),
         response_format: { type: 'text', mime_type: 'application/json', schema: RECIPE_SCHEMA },
         // Kaum Nachdenken nötig: schneller und günstiger (Denk-Tokens kosten wie Ausgabe).
-        generation_config: { thinking_level: 'minimal' },
+        generation_config: { thinking_level: 'minimal', max_output_tokens: MAX_OUTPUT_TOKENS },
         // Nichts bei Google aufbewahren – die Antwort wird nur einmal gebraucht.
         store: false,
       });
@@ -61,10 +80,14 @@ export default {
       const status = (error as { status?: unknown }).status;
       if (status === 429) return fail(429, 'rate_limited');
       if (status === 400 || status === 401 || status === 403) {
-        console.error('Gemini lehnt die Anfrage ab (Key, Abrechnung oder Modell prüfen)', error);
+        console.error(
+          'Gemini lehnt die Anfrage ab (Key, Abrechnung oder Modell prüfen)',
+          status,
+          describe(error),
+        );
         return fail(503, 'not_configured');
       }
-      console.error('Gemini-Fehler', error);
+      console.error('Gemini-Fehler', status, describe(error));
       return fail(502, 'upstream_error');
     }
   }),

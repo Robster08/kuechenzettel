@@ -1,0 +1,18 @@
+# Dependabot: nur Sicherheits-Updates für npm (Versions-Updates sind aus, weil Expo-Pakete
+# zur SDK-Version passen müssen – die kommen über `npx expo install`). Sicherheits-Updates
+# und -Warnungen müssen zusätzlich in den Repo-Einstellungen eingeschaltet sein.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  # GitHub Actions monatlich gesammelt aktualisieren.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

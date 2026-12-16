@@ -4,6 +4,12 @@
 /** Obergrenzen für die Eingabe (Schutz vor versehentlich riesigen Texten und Kosten). */
 export const MAX_TEXT = 20_000;
 export const MAX_CATALOG = 2_000;
+/** Längere Artikelnamen werden ignoriert (echte Namen sind kurz). */
+export const MAX_NAME = 80;
+/** Obergrenze für den ganzen Request-Body in Zeichen, bevor JSON gelesen wird. */
+export const MAX_BODY = 200_000;
+/** Obergrenze für die Antwort: deckelt Kosten auch bei manipulierten Eingaben. */
+export const MAX_OUTPUT_TOKENS = 8_192;
 
 export const SYSTEM_PROMPT =
   `Du wandelst Rezepttexte in ein strukturiertes Rezept für eine deutsche Haushalts-App um.
