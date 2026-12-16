@@ -203,6 +203,46 @@ export const de = {
     expiryDayOption: (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`),
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
+    infoSection: 'Info',
+    version: (version: string, updated: string | null) =>
+      updated ? `Version ${version} · Update vom ${updated}` : `Version ${version}`,
+    releaseNotes: 'Neuigkeiten',
+    releaseNotesHint: (date: string) => `Was sich zuletzt geändert hat (${date})`,
+  },
+  /**
+   * Neuigkeiten in den Einstellungen – neueste zuerst. Bei jeder Veröffentlichung (OTA oder
+   * Build) mit Nutzer-sichtbaren Änderungen oben einen Eintrag ergänzen: kurz, aus Sicht der Nutzer.
+   */
+  releaseNotes: {
+    title: 'Neuigkeiten',
+    close: 'Schließen',
+    entries: [
+      {
+        date: '16.12.2026',
+        items: [
+          'Rezept aus Text: Instagram- oder ChatGPT-Text einfügen – die KI füllt das Formular aus.',
+          'Neuigkeiten und Version in den Einstellungen.',
+        ],
+      },
+      {
+        date: '15.12.2026',
+        items: [
+          'Rezepte anlegen, bearbeiten und löschen.',
+          'Rezepte zeigen, welche Zutaten laut Vorrat da sind.',
+          '„Fehlende auf die Liste“ setzt fehlende Zutaten auf die Einkaufsliste.',
+          '„Gekocht“ fragt, welche Zutaten jetzt knapp oder leer sind.',
+          'Vorrat: Detailansicht, Ablauf-Hinweise, Suche und eigene Lagerorte.',
+          'Liste: zeigt, was laut Vorrat schon da ist; Kategorie ändern; neue Artikel bekommen Kategorie und Lagerort vorgeschlagen.',
+        ],
+      },
+      {
+        date: '14.12.2026',
+        items: [
+          'Erste Version auf beiden Handys.',
+          'Vorrat mit da/knapp/leer – knappe und leere Artikel landen automatisch auf der Liste.',
+        ],
+      },
+    ],
   },
   categories: {
     title: 'Kategorien',

@@ -6,6 +6,7 @@ Private Android-App (2 Nutzer, ein Haushalt): Einkaufsliste, Vorrat, Rezepte. Ko
 - Antworten und Erklärungen auf **Deutsch**. Der Entwickler kennt Python gut; React-Native-/Expo-Konzepte kurz erklären, wenn sie neu sind.
 - In kleinen, testbaren Schritten arbeiten (Reihenfolge laut `docs/roadmap.md`). Nach jedem Schritt: was ist fertig, wie teste ich es auf dem Handy.
 - Wartbarkeit vor Eleganz: wenig Abhängigkeiten, wenig Infrastruktur, keine Abstraktion auf Vorrat.
+- Vor jeder Veröffentlichung (OTA oder Build) mit für Nutzer sichtbaren Änderungen die Neuigkeiten in `app/src/lib/de.ts` (`releaseNotes`, neueste zuerst) um einen kurzen Eintrag ergänzen.
 
 ## Öffentliches Repo – keine Geheimnisse, keine persönlichen Daten
 Das GitHub-Repo ist **öffentlich**. Der Code darf einsehbar sein, aber Folgendes darf **nie** eingecheckt werden – auch nicht in Tests, Kommentaren, Doku, Seed-Daten oder Commit-Nachrichten:

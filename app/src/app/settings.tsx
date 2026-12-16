@@ -1,4 +1,6 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import {
@@ -17,9 +19,17 @@ import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
 import { EXPIRY_DAY_OPTIONS, useExpiryDays, useShowAddedBy } from '@/lib/preferences';
+import { ReleaseNotesDialog } from '@/ui/ReleaseNotesDialog';
+
+const appVersion = Constants.expoConfig?.version ?? '–';
+/** Datum des laufenden OTA-Updates; null beim mitgelieferten Bundle (z. B. im Development Build). */
+const updatedAt =
+  Updates.isEmbeddedLaunch || !Updates.createdAt
+    ? null
+    : Updates.createdAt.toLocaleDateString('de-DE');
 
 /**
- * Einstellungen: Haushalt, Kategorien, Lagerorte, Abgleich und Konto. Bearbeiten von Artikeln
+ * Einstellungen: Haushalt, Kategorien, Lagerorte, Abgleich, Konto und Info (Version, Neuigkeiten). Bearbeiten von Artikeln
  * und Import kommt mit späteren Meilensteinen dazu; der Katalog wird nur gezählt.
  */
 export default function SettingsScreen() {
@@ -33,6 +43,7 @@ export default function SettingsScreen() {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showNotes, setShowNotes] = useState(false);
 
   async function onInvite() {
     setBusy(true);
@@ -172,6 +183,24 @@ export default function SettingsScreen() {
           </Button>
         </View>
       </List.Section>
+
+      <Divider />
+
+      <List.Section>
+        <List.Subheader>{de.settings.infoSection}</List.Subheader>
+        <List.Item
+          title={de.settings.releaseNotes}
+          description={de.settings.releaseNotesHint(de.releaseNotes.entries[0]?.date ?? '')}
+          onPress={() => setShowNotes(true)}
+          left={(props) => <List.Icon {...props} icon="bullhorn-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+        />
+        <List.Item
+          title={de.settings.version(appVersion, updatedAt)}
+          left={(props) => <List.Icon {...props} icon="information-outline" />}
+        />
+      </List.Section>
+      {showNotes ? <ReleaseNotesDialog onDismiss={() => setShowNotes(false)} /> : null}
     </ScrollView>
   );
 }
