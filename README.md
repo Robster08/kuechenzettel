@@ -216,6 +216,26 @@ Wiederherstellen:
    ```
    Danach App-Umgebungsvariablen (URL, anon-Key) auf das neue Projekt umstellen und neu bauen.
 
+Probe ohne neues Projekt (zuletzt erfolgreich am 16.12.2026): Das Backup lässt sich in einen Wegwerf-Container mit demselben Postgres-Image wie die lokale Supabase einspielen. Die lokale Supabase muss laufen (`npx supabase start`). Das Image legt `auth` und `storage` nur als Grundgerüst an – in echten Projekten tun das die Auth- und Speicher-Dienste –, deshalb kommt deren Struktur (ohne Daten) aus der lokalen Instanz, und eingespielt wird als Superuser `supabase_admin`. Prüft, dass das Backup vollständig und lesbar ist; das Einspielen als `postgres` in ein echtes neues Projekt (oben) ersetzt es nicht.
+```powershell
+# Im Ordner mit roles.sql, schema.sql, data.sql (entschlüsselt, siehe oben)
+$image = docker inspect supabase_db_kuechenzettel --format "{{.Config.Image}}"
+docker run -d --name kz-restore-test -e POSTGRES_PASSWORD=wegwerf $image
+foreach ($schema in 'auth', 'storage') {
+  docker exec supabase_db_kuechenzettel pg_dump -U supabase_admin -d postgres --schema-only --schema=$schema -f "/tmp/$schema.sql"
+  docker cp "supabase_db_kuechenzettel:/tmp/$schema.sql" "$schema.sql"
+  docker cp "$schema.sql" "kz-restore-test:/tmp/$schema.sql"
+  docker exec kz-restore-test psql -U supabase_admin -d postgres -q -v ON_ERROR_STOP=1 -c "drop schema $schema cascade" -f "/tmp/$schema.sql"
+}
+foreach ($f in 'roles.sql', 'schema.sql', 'data.sql') { docker cp $f "kz-restore-test:/tmp/$f" }
+docker exec kz-restore-test psql -U supabase_admin -d postgres --single-transaction --variable ON_ERROR_STOP=1 --file /tmp/roles.sql --file /tmp/schema.sql --command 'SET session_replication_role = replica' --file /tmp/data.sql
+# Nur Zeilen zählen, keine Inhalte ansehen, z. B.:
+docker exec kz-restore-test psql -U supabase_admin -d postgres -c "select count(*) from public.item"
+# Aufräumen
+docker rm -f kz-restore-test
+```
+Ist `docker exec` beim ersten Aufruf zu früh, ein paar Sekunden warten, bis `docker exec kz-restore-test pg_isready -U postgres -h localhost` „accepting connections“ meldet.
+
 Entschlüsselte Dumps enthalten echte Haushaltsdaten: nie ins Repo, nach Gebrauch löschen.
 
 ### Backend (ab V3)

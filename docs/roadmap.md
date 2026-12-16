@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2 fertig. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2 und M3 fertig, Backup-Wiederherstellung erprobt. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -103,7 +103,7 @@ Schritte:
 - Kein Bring-Import (entschieden): Wir starten mit den Startdaten und tragen die aktuelle Liste einmal von Hand ein.
 - 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
 - Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). EAS-Projekt eingerichtet, erster Produktions-Build (APK, Kanal `production`) auf beiden Handys installiert; Google-Anmeldung und Sync zwischen beiden Geräten bestätigt (Anleitung im README, Abschnitt Deployment). Damit beginnt der Parallelbetrieb.
-- Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“. Offen: Wiederherstellen einmal ausprobieren (Artefakt entschlüsseln).
+- Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“. Wiederherstellen erprobt (16.12.2026): Backup vom 15.12. entschlüsselt und ohne Fehler in eine Wegwerf-Datenbank eingespielt; alle Tabellen mit plausiblen Zeilenzahlen, RLS auf allen Tabellen, Policies und Funktionen vorhanden. Anleitung für die Probe im README.
 - Sentry (Free Tier) für Absturzberichte einbinden.
 
 ### V3 – KI
