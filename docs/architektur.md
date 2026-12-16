@@ -1,6 +1,6 @@
 # Architektur – Küchenzettel
 
-> Stand: Phase 1 (Konzept). Leitlinie: so wenig bewegliche Teile wie möglich, Offline zuerst für Liste und Vorrat, Server als sicherer Speicher, KI nur über eigenes Backend.
+> Stand: Phase 1 (Konzept). Leitlinie: so wenig bewegliche Teile wie möglich, Offline zuerst für Liste und Vorrat, Server als sicherer Speicher, KI nur über Supabase Edge Functions (KI-Key nie in der App).
 
 ## 1. Überblick
 
@@ -23,22 +23,19 @@ flowchart LR
         PG[("Postgres + RLS")]
         RT["Realtime"]
         ST["Storage<br/>(Fotos)"]
+        API["Edge Functions<br/>(nur KI-Funktionen)"]
     end
 
-    subgraph GCP["Google Cloud Run"]
-        API["FastAPI-Backend<br/>(nur KI-Funktionen)"]
-    end
 
-    Claude["Claude API"]
+    Gemini["Google Gemini API"]
 
     Sync -- "RPC sync_push / select (HTTPS)" --> PG
     RT -- "Änderungs-Events (WebSocket)" --> Sync
     UI -- "Login" --> Auth
     UI -- "Upload" --> ST
     UI -- "KI-Anfragen + JWT" --> API
-    API -- "JWT prüfen (JWKS)" --> Auth
-    API -- "Kontext lesen (mit Nutzer-JWT)" --> PG
-    API --> Claude
+    API -- "JWT prüfen" --> Auth
+    API --> Gemini
 ```
 
 ### Komponenten
@@ -49,10 +46,10 @@ flowchart LR
 | Lokale DB | `expo-sqlite` + Drizzle ORM | Vollständige Kopie der Haushaltsdaten; UI liest *nur* lokal (reaktiv per `useLiveQuery`) |
 | Sync-Engine | eigener, kleiner TS-Code (~400 Zeilen, gut testbar) | Outbox hochladen, Änderungen abholen, Realtime-Hinweise verarbeiten |
 | Supabase | Postgres, Auth, Realtime, Storage | Quelle der Wahrheit, Zugriffsschutz per RLS |
-| Backend | Python 3.12, FastAPI, `anthropic`-SDK, `httpx`, Docker auf Cloud Run | KI: Rezeptvorschläge, Rezept-Import, Foto-Erkennung. **Nicht** im MVP-Pfad. |
-| Claude API | Sonnet (Vision, Rezepte), Haiku (Kategorie raten, Normalisierung) | Nur aus dem Backend aufgerufen |
+| KI-Funktionen | Supabase Edge Functions (Deno, TypeScript), `@google/genai`, in `supabase/functions/` | KI: Rezept-Import (ab M3b), später Rezeptvorschläge, Foto-Erkennung. **Nicht** im MVP-Pfad. |
+| Google Gemini API | Flash-Lite (Rezept-Import, Kategorie raten), größere Flash-Modelle (Vorschläge, Fotos – wenn Flash-Lite nicht reicht); über das private Google-Cloud-Projekt mit Abrechnung | Nur aus den Edge Functions aufgerufen |
 
-**Wichtig für den MVP:** Das Backend wird für die MVP-Funktionen nicht gebraucht. Die App spricht direkt mit Supabase. Cloud Run kommt erst mit den KI-Funktionen dazu – weniger Infrastruktur in der ersten Version.
+**Wichtig:** Liste, Vorrat und Rezepte brauchen keinen Server-Code; die App spricht direkt mit Supabase. Edge Functions kommen nur für KI dazu (entschieden 16.12.2026 statt eines eigenen FastAPI-Backends auf Cloud Run – keine zweite Plattform, Anmeldung und Secrets bei Supabase). Fällt die KI aus, funktioniert alles andere weiter.
 
 ### React-Native-Konzepte kurz erklärt
 
@@ -71,7 +68,7 @@ app/
     db/                # Drizzle-Schema (lokal), Migrationen, Repositories
     sync/              # Outbox, Push, Pull, Realtime, Konfliktregeln
     ui/                # wiederverwendbare Komponenten
-    lib/               # Supabase-Client, Backend-Client, Texte (de.ts)
+    lib/               # Supabase-Client, KI-Aufrufe, Texte (de.ts)
 ```
 
 **Lokale Datenbank (Stand M1, Schritt 2):**
@@ -175,7 +172,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
   - Der Haushalt (ID, Name) wird je Nutzer zwischengespeichert (`app/src/lib/household.tsx`), damit die App auch ohne Netz direkt in die Tabs startet. Kommt die lokale Datenbank (M1, Schritt 2), wandert das dorthin.
   - Navigation: drei Zustände per `Stack.Protected` – nicht angemeldet → Anmeldung; angemeldet ohne Haushalt → Onboarding; mit Haushalt → Tabs und Einstellungen.
 - Ist das Token offline abgelaufen, arbeitet die App lokal weiter; der Sync wartet auf erneuerte Anmeldung.
-- Backend: prüft das Supabase-JWT über die JWKS der Supabase-Instanz und reicht es für Datenbankabfragen weiter – das Backend liest mit den Rechten des Nutzers, RLS gilt auch dort. Kein Service-Role-Key im Backend nötig (Ausnahme: geplante Jobs).
+- Edge Functions: Supabase prüft das JWT vor dem Aufruf (`verify_jwt`), die Funktion zusätzlich über `withSupabase({ auth: 'user' })`. Braucht eine Funktion Daten, liest sie mit dem Client des Nutzers – RLS gilt auch dort. Kein Service-Role-Key nötig (Ausnahme: geplante Jobs).
 
 ## 5. Sicherheit
 
@@ -189,29 +186,31 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
   Für Kindtabellen ohne eigene Spalte (z. B. `recipe_ingredient`) wird `household_id` trotzdem mitgeführt – einfachere Regeln und einfacherer Sync.
 - **Automatischer Test**, dass jede Tabelle RLS aktiviert hat und ein Nutzer aus Haushalt B keine Daten aus Haushalt A sieht (pgTAP oder pytest gegen lokale Supabase).
 - **Storage**: Buckets `recipe-photos` und `pantry-photos` privat; Regeln erlauben Zugriff nur auf Pfade `<eigene household_id>/…`; Anzeige über signierte URLs.
-- **Keys**: In der App nur Supabase-URL und `anon`-Key (öffentlich gedacht, durch RLS geschützt). Claude-API-Key nur in Google Secret Manager → Cloud Run.
-- **Backend-Schutz**: nur authentifizierte Haushaltsmitglieder; Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); Ausgabenlimit von 5 €/Monat in der Claude Console als letzte Sicherung.
-- **KI-Ergebnisse** werden nie direkt gespeichert: Das Backend liefert Vorschläge, die App schreibt erst nach Bestätigung über den normalen Sync-Pfad.
+- **Keys**: In der App nur Supabase-URL und `anon`-Key (öffentlich gedacht, durch RLS geschützt). Gemini-API-Key nur als Supabase-Secret (`supabase secrets set`), lokal in `supabase/functions/.env` (nicht eingecheckt).
+- **Schutz der KI-Funktionen**: nur angemeldete Nutzer; Größenlimit für Eingaben (Text ≤ 20 000 Zeichen); später Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); Budget mit Warnung (5 €/Monat) im Google-Cloud-Projekt als letzte Sicherung.
+- **KI-Ergebnisse** werden nie direkt gespeichert: Die Edge Function liefert Vorschläge, die App schreibt erst nach Bestätigung über den normalen Sync-Pfad.
 - **Backups**: Free Tier bietet keine verlässlichen eigenen Backups → nächtlicher GitHub-Actions-Job (`.github/workflows/backup.yml`) mit `supabase db dump`, mit age verschlüsselt (nur der öffentliche Schlüssel liegt in GitHub), als Artefakt im – öffentlichen – Repo `kuechenzettel`, 30 Tage aufbewahrt (entschieden). Zusätzlich JSON-Export in der App.
 
-## 6. KI-Backend (ab V3)
+## 6. KI-Funktionen (Edge Functions, ab M3b)
 
-| Endpunkt | Modell | Ablauf |
+| Funktion | Modell | Ablauf |
 |---|---|---|
-| `POST /suggestions` | Sonnet | Liest Vorrat (MHD-sortiert), Profil, Rezepte, Plan; Prompt mit strukturierter Ausgabe (Tool-Use/JSON-Schema); gibt 3 Vorschläge zurück. |
-| `POST /import/url` | Haiku/Sonnet | Seite laden, schema.org/Recipe-JSON-LD auswerten; nur wenn nicht vorhanden, Text an Claude. Zutaten auf Katalogartikel mappen. |
-| `POST /import/photo` | Sonnet (Vision) | Foto → strukturiertes Rezept. |
-| `POST /pantry/photo` | Sonnet (Vision) | Foto + Lagerort + aktueller Vorrat → Liste `{item, suggested_status, confidence}`. |
-| `POST /category` | Haiku | Optional: Kategorie für neuen Artikel raten (Fallback zur Stichwortliste). |
+| `recipe-import` (M3b, umgesetzt) | Flash-Lite | Rezepttext + Artikelnamen des Katalogs → strukturierter Entwurf (Titel, Portionen, Zeit, Zutaten mit Menge und passendem Katalogartikel, Schritte, Notizen) per strukturierter Ausgabe (JSON-Schema). Die App ordnet über den Artikelnamen zu; ohne Treffer wird der Artikel beim Speichern neu angelegt. |
+| `suggestions` | Flash | Liest Vorrat (MHD-sortiert), Profil, Rezepte, Plan; Prompt mit strukturierter Ausgabe (Tool-Use/JSON-Schema); gibt 3 Vorschläge zurück. |
+| `import-url` | Flash-Lite/Flash | Seite laden, schema.org/Recipe-JSON-LD auswerten; nur wenn nicht vorhanden, Text an Gemini. Zutaten auf Katalogartikel mappen. |
+| `import-photo` | Flash (Bild) | Foto → strukturiertes Rezept. |
+| `pantry-photo` | Flash (Bild) | Foto + Lagerort + aktueller Vorrat → Liste `{item, suggested_status, confidence}`. |
+| `category` | Flash-Lite | Optional: Kategorie für neuen Artikel raten (Fallback zur Stichwortliste). |
 
-- Antworten immer gegen ein Pydantic-Schema validiert; bei ungültiger Antwort eine Wiederholung, dann Fehler.
-- Cloud Run: min. 0 Instanzen, 512 MB, Kaltstart ~2–3 s (bei KI-Antwortzeiten von 5–15 s unerheblich).
-- Kostenschätzung: ~2–5 Cent je Vorschlags-/Foto-Aufruf → bei ~100 Aufrufen/Monat wenige Euro.
+- Antworten über strukturierte Ausgabe (JSON-Schema) und in der App nochmals geprüft; bei ungültiger Antwort Fehler, die App fällt dann auf die einfache Erkennung zurück.
+- Grenzen der Edge Functions (Free Tier): 150 s Laufzeit, 2 s CPU (Warten auf die KI zählt nicht), 256 MB.
+- Kostenschätzung: Import mit Gemini 3.5 Flash-Lite (0,30 $/2,50 $ je 1 Mio. Tokens Ein-/Ausgabe) ~0,2–0,3 Cent; Vorschläge/Fotos mit größeren Modellen ~1–3 Cent → bei ~100 Aufrufen/Monat deutlich unter 5 €.
+- **Anbieter: Google Gemini** (entschieden 16.12.2026 statt Claude: läuft über das bestehende private Google-Cloud-Projekt, kein weiteres Konto). Nur mit aktiver Abrechnung – die Gemini-Bedingungen erlauben für Nutzer in der EU nur die kostenpflichtige Stufe; dort werden Ein- und Ausgaben nicht zum Training genutzt. Anfragen mit `store: false`, damit Google die Antwort nicht aufbewahrt.
 
 ## 7. Spätere Bausteine
 
 - **MHD-Benachrichtigung**: *lokal* geplante Benachrichtigungen (`expo-notifications`), neu berechnet nach jedem Sync – kein Server nötig.
-- **„Liste geändert“-Push**: Expo Push Service; Auslöser per Supabase Database Webhook → kleine Edge Function oder Backend-Endpunkt; Push-Tokens in Tabelle `device`.
+- **„Liste geändert“-Push**: Expo Push Service; Auslöser per Supabase Database Webhook → kleine Edge Function; Push-Tokens in Tabelle `device`.
 - **Widget**: `react-native-android-widget` (Expo-Config-Plugin); liest aus derselben SQLite-Datei; Abhaken im Widget schreibt in die Outbox.
 - **Barcode**: `expo-camera` Barcode-Scanner; Fallback-Lookup Open Food Facts.
 - **Share-Intent** (Rezept-Link aus Browser teilen): `expo-share-intent`.
@@ -222,4 +221,4 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 - **EAS Update** für JS-Änderungen ohne neue Installation – der Normalfall bei kleinen Fixes.
 - **Umgebungen**: lokal (Supabase CLI in Docker) und produktiv. Keine Staging-Umgebung – bei zwei Nutzern nicht wirtschaftlich; stattdessen Migrationen lokal testen.
 - **Supabase Free Tier pausiert Projekte nach 7 Tagen Inaktivität** – bei täglicher Nutzung kein Thema, sonst hält der nächtliche Backup-Job das Projekt aktiv.
-- **Monitoring**: Sentry (Free Tier) für App-Abstürze ab M4 (entschieden); Cloud-Run-Logs für das Backend.
+- **Monitoring**: Sentry (Free Tier) für App-Abstürze ab M4 (entschieden); Supabase-Logs für die Edge Functions.

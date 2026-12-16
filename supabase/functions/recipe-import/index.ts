@@ -1,0 +1,71 @@
+// Rezept-Import mit KI (M3b Schritt 2): Rezepttext + Artikelnamen des Katalogs → strukturierter
+// Entwurf. Gespeichert wird nichts – die App füllt damit nur das Formular, der Nutzer prüft.
+// Aufruf nur mit gültiger Anmeldung (verify_jwt der Plattform + withSupabase).
+// KI: Google Gemini (Interactions API) über das Google-Cloud-Projekt des Haushalts.
+import { GoogleGenAI } from '@google/genai';
+import { withSupabase } from '@supabase/server';
+
+import { buildUserMessage, MAX_CATALOG, MAX_TEXT, RECIPE_SCHEMA, SYSTEM_PROMPT } from './prompt.ts';
+
+const MODEL = Deno.env.get('RECIPE_IMPORT_MODEL') ?? 'gemini-3.5-flash-lite';
+
+/** Supabase-Secret, lokal in supabase/functions/.env. Fehlt er, antwortet die Funktion mit 503. */
+const apiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+const gemini = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+function fail(status: number, code: string): Response {
+  return Response.json({ error: code }, { status });
+}
+
+export default {
+  fetch: withSupabase({ auth: 'user' }, async (req) => {
+    if (req.method !== 'POST') return fail(405, 'method_not_allowed');
+    if (!gemini) {
+      console.error('GEMINI_API_KEY ist nicht gesetzt');
+      return fail(503, 'not_configured');
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return fail(400, 'invalid_json');
+    }
+    const { text, catalog } = (body ?? {}) as { text?: unknown; catalog?: unknown };
+    if (typeof text !== 'string' || text.trim() === '') return fail(400, 'text_missing');
+    if (text.length > MAX_TEXT) return fail(413, 'text_too_long');
+    const names = Array.isArray(catalog)
+      ? catalog.filter((n): n is string => typeof n === 'string').slice(0, MAX_CATALOG)
+      : [];
+
+    try {
+      const interaction = await gemini.interactions.create({
+        model: MODEL,
+        system_instruction: SYSTEM_PROMPT,
+        input: buildUserMessage(text, names),
+        response_format: { type: 'text', mime_type: 'application/json', schema: RECIPE_SCHEMA },
+        // Kaum Nachdenken nötig: schneller und günstiger (Denk-Tokens kosten wie Ausgabe).
+        generation_config: { thinking_level: 'minimal' },
+        // Nichts bei Google aufbewahren – die Antwort wird nur einmal gebraucht.
+        store: false,
+      });
+
+      if (interaction.status !== 'completed') {
+        console.error('Gemini-Antwort unvollständig', interaction.status);
+        return fail(422, 'incomplete');
+      }
+      const json = interaction.output_text;
+      if (!json) return fail(502, 'no_output');
+      return Response.json({ recipe: JSON.parse(json) });
+    } catch (error) {
+      const status = (error as { status?: unknown }).status;
+      if (status === 429) return fail(429, 'rate_limited');
+      if (status === 400 || status === 401 || status === 403) {
+        console.error('Gemini lehnt die Anfrage ab (Key, Abrechnung oder Modell prüfen)', error);
+        return fail(503, 'not_configured');
+      }
+      console.error('Gemini-Fehler', error);
+      return fail(502, 'upstream_error');
+    }
+  }),
+};

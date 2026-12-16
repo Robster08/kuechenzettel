@@ -4,9 +4,9 @@
 
 .DESCRIPTION
   Kann beliebig oft ausgeführt werden; bereits Erledigtes wird übersprungen.
-    1. Werkzeuge prüfen (Git, Node.js, uv, gitleaks, age per winget; Docker Desktop und Android Studio nur Hinweis)
+    1. Werkzeuge prüfen (Git, Node.js, gitleaks, age per winget; Docker Desktop und Android Studio nur Hinweis)
     2. Git-Identität prüfen: Commits nur mit anonymer GitHub-Adresse (Repo ist öffentlich)
-    3. Abhängigkeiten installieren (npm in app/, uv in backend/)
+    3. Abhängigkeiten installieren (npm in app/)
     4. app/.env.local aus app/.env.example anlegen
     5. Docker-Zugriff prüfen
     6. Optional (-StartSupabase): lokale Supabase starten, anon-Key eintragen, Datenbank-Tests ausführen
@@ -149,7 +149,6 @@ Write-Step '1/6 Werkzeuge'
 Update-SessionPath
 Install-WithWinget 'Git' 'Git.Git' 'git'
 Install-WithWinget 'Node.js (LTS)' 'OpenJS.NodeJS.LTS' 'node'
-Install-WithWinget 'uv (Python)' 'astral-sh.uv' 'uv'
 Install-WithWinget 'gitleaks' 'Gitleaks.Gitleaks' 'gitleaks'
 # age: nur zum Entschlüsseln der nächtlichen Backups (README, Abschnitt „Backup“).
 Install-WithWinget 'age' 'FiloSottile.age' 'age'
@@ -220,13 +219,6 @@ if (Test-Command 'npm') {
 } else {
     Add-Warning 'npm fehlt - App-Pakete nicht installiert.'
 }
-if (Test-Command 'uv') {
-    Push-Location (Join-Path $repoRoot 'backend')
-    try { Invoke-Native 'uv sync' { uv sync } } finally { Pop-Location }
-    Write-Ok 'Backend-Umgebung eingerichtet (backend/.venv)'
-} else {
-    Add-Warning 'uv fehlt - Backend-Umgebung nicht eingerichtet.'
-}
 
 # ---------------------------------------------------------------------------
 Write-Step '4/6 Konfiguration'
@@ -237,6 +229,14 @@ if (Test-Path $envLocal) {
 } else {
     Copy-Item $envExample $envLocal
     Write-Ok 'app/.env.local aus .env.example angelegt'
+}
+$fnExample = Join-Path $repoRoot 'supabase\functions\.env.example'
+$fnEnv = Join-Path $repoRoot 'supabase\functions\.env'
+if (Test-Path $fnEnv) {
+    Write-Ok 'supabase/functions/.env vorhanden (wird nicht überschrieben)'
+} else {
+    Copy-Item $fnExample $fnEnv
+    Add-Warning 'supabase/functions/.env angelegt - für den KI-Import lokal GEMINI_API_KEY eintragen (siehe README).'
 }
 
 # ---------------------------------------------------------------------------

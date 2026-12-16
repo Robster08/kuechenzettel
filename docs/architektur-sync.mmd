@@ -44,8 +44,8 @@ flowchart LR
     subgraph Weitere["Außerdem"]
         direction TB
         EAS["<b>Expo EAS Update</b><br/>OTA-Updates, Kanal production"]
-        API["<b>Backend – FastAPI</b> (ab V3, Gerüst)<br/>KI-Vorschläge, Claude-API-Key nur hier"]
+        API["<b>Supabase Edge Functions</b> (ab M3b)<br/>KI: Rezept-Import (Gemini), API-Key nur hier"]
     end
 
     EAS -. "JS-Bundle an beide Geräte" .-> G2
-    API -. "geplant, für beide Geräte" .-> G2
+    G2 -. "Rezepttext + JWT" .-> API

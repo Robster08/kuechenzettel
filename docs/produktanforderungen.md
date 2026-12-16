@@ -235,7 +235,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 | Performance | App-Kaltstart bis bedienbare Liste ≤ 2 s; alle lokalen Aktionen < 100 ms gefühlt. |
 | Offline | Liste, Vorrat und Rezepte vollständig offline lesbar; Liste und Vorrat offline schreibbar (Rezepte im MVP ebenfalls, KI-Funktionen nur online). |
 | Datenumfang | Ausgelegt für ~2 000 Artikel, ~500 Rezepte, Jahre an Listenhistorie – passt komplett lokal auf das Gerät. |
-| Sicherheit | Keine API-Keys in der App; RLS auf allen Tabellen; KI nur über eigenes Backend mit Auth-Prüfung. |
-| Kosten | Supabase Free Tier, Cloud Run Free Tier, EAS Free Tier; Claude-Kosten mit Ausgabenlimit (z. B. 5 €/Monat). |
+| Sicherheit | Keine API-Keys in der App; RLS auf allen Tabellen; KI nur über Supabase Edge Functions mit Auth-Prüfung. |
+| Kosten | Supabase Free Tier (inkl. Edge Functions), EAS Free Tier; Claude-Kosten mit Ausgabenlimit (z. B. 5 €/Monat). |
 | Wartbarkeit | Ein Datenmodell, wenig Infrastruktur, automatische Tests für Sync-Logik und Geschäftsregeln. |
 | Sprache | Nur Deutsch, Texte trotzdem zentral (eine Datei), um Tippfehler leicht zu korrigieren. |

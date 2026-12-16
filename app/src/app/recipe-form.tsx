@@ -26,8 +26,10 @@ import {
   type RecipeDraft,
   type RecipeProblem,
 } from '@/domain/recipes';
-import { draftFromParsed, parseRecipeText } from '@/domain/recipeText';
+import { isEmptyRecipe } from '@/domain/recipeImport';
+import { draftFromParsed, parseRecipeText, type ParsedRecipe } from '@/domain/recipeText';
 import { parseQuickInput, searchItems } from '@/domain/shopping';
+import { importRecipeWithAi } from '@/lib/ai';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { RecipeTextDialog } from '@/ui/RecipeTextDialog';
@@ -38,7 +40,8 @@ import { RecipeTextDialog } from '@/ui/RecipeTextDialog';
  * → Artikel + Menge); unbekannte Zutaten werden beim Speichern als Artikel angelegt. Schritte
  * mit Pfeilen umsortieren. Gespeichert wird erst mit „Speichern“, ungespeicherte Änderungen
  * fragen beim Verlassen nach. Ein neues, noch leeres Rezept lässt sich aus eingefügtem Text
- * vorausfüllen (M3b); Zutaten, die als neue Artikel angelegt würden, tragen „neu“.
+ * vorausfüllen (M3b): per KI, ohne Netz mit dem einfachen Parser; Zutaten, die als neue
+ * Artikel angelegt würden, tragen „neu“.
  */
 export default function RecipeFormScreen() {
   const theme = useTheme();
@@ -131,12 +134,24 @@ export default function RecipeFormScreen() {
     addIngredient(match?.id ?? null, match?.name ?? displayItemName(input.name), input.note);
   }
 
-  /** Text erkennen und ins Formular übernehmen; false, wenn darin nichts Brauchbares steht. */
-  function importText(text: string): boolean {
-    const parsed = parseRecipeText(text);
-    if (!parsed.title && parsed.ingredients.length === 0 && parsed.steps.length === 0) {
-      return false;
+  /**
+   * Text erkennen und ins Formular übernehmen; false, wenn darin nichts Brauchbares steht.
+   * Zuerst per KI (Edge Function); ohne Netz oder bei Fehlern mit dem einfachen Parser.
+   */
+  async function importText(text: string): Promise<boolean> {
+    let parsed: ParsedRecipe;
+    let fallback = false;
+    try {
+      parsed = await importRecipeWithAi(
+        text,
+        catalog.map((i) => i.name),
+      );
+    } catch (error) {
+      console.warn('KI-Import fehlgeschlagen, einfache Erkennung', error);
+      parsed = parseRecipeText(text);
+      fallback = true;
     }
+    if (isEmptyRecipe(parsed)) return false;
     const imported = draftFromParsed(parsed, catalog);
     setDraft(imported);
     setProblems([]);
@@ -145,6 +160,7 @@ export default function RecipeFormScreen() {
         imported.ingredients.length,
         imported.steps.length,
         imported.ingredients.filter((i) => i.itemId === null).map((i) => i.name),
+        fallback,
       ),
     );
     setPasting(false);

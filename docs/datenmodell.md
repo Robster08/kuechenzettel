@@ -193,7 +193,7 @@ erDiagram
 - `recipe_id` oder `free_text`. `leftovers_of_id` verweist auf den Planeintrag, an dem gekocht wird.
 
 ### Haushaltsprofil (`household_profile`, V3)
-- Eine Zeile je Haushalt; wird vom Backend in KI-Prompts eingesetzt.
+- Eine Zeile je Haushalt; wird von den KI-Funktionen (Edge Functions) in Prompts eingesetzt.
 
 ### Barcode (`barcode`, V4)
 - Lernende Zuordnung EAN → Artikel je Haushalt.

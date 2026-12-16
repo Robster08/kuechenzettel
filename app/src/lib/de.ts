@@ -327,13 +327,15 @@ export const de = {
       'Rezepttext von Instagram, ChatGPT oder Claude hier einfügen (lange tippen → Einfügen). Titel, Zutaten und Schritte werden erkannt – danach bitte prüfen.',
     fromTextLabel: 'Rezepttext',
     fromTextTip:
-      'Tipp: ChatGPT oder Claude um ein Rezept mit den Überschriften „Zutaten“ und „Zubereitung“ bitten.',
+      'Tipp: Bei Instagram erst auf die Beschreibung tippen, damit sie ganz aufklappt, dann kopieren.',
     fromTextApply: 'Übernehmen',
     fromTextNothing: 'Darin wurde kein Rezept erkannt.',
-    imported: (ingredients: number, steps: number, newItems: string[]) => {
+    fromTextBusy: 'Rezept wird erkannt … das dauert ein paar Sekunden.',
+    imported: (ingredients: number, steps: number, newItems: string[], fallback = false) => {
       const counts = `${ingredients === 1 ? '1 Zutat' : `${ingredients} Zutaten`}, ${steps === 1 ? '1 Schritt' : `${steps} Schritte`}`;
       const fresh = newItems.length > 0 ? ` Neu im Katalog: ${newItems.join(', ')}.` : '';
-      return `Erkannt: ${counts} – bitte prüfen.${fresh}`;
+      const simple = fallback ? ' KI nicht erreichbar – einfache Erkennung verwendet.' : '';
+      return `Erkannt: ${counts} – bitte prüfen.${fresh}${simple}`;
     },
     newIngredient: 'neu',
     cancel: 'Abbrechen',

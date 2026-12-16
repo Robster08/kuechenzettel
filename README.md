@@ -5,8 +5,7 @@ Private Android-App für unseren Haushalt: gemeinsame **Einkaufsliste**, **Vorra
 | Ordner | Inhalt |
 |---|---|
 | [`app/`](app) | Expo / React Native (TypeScript), Expo Router, React Native Paper, SQLite (Drizzle) |
-| [`backend/`](backend) | FastAPI (Python 3.12) für KI-Funktionen – erst ab V3 im Einsatz |
-| [`supabase/`](supabase) | Supabase-Konfiguration, SQL-Migrationen, Datenbank-Tests (pgTAP) |
+| [`supabase/`](supabase) | Supabase-Konfiguration, SQL-Migrationen, Datenbank-Tests (pgTAP), Edge Functions für KI (`functions/`) |
 | [`docs/`](docs) | Produktkonzept: Anforderungen, Datenmodell, Architektur, UX, Roadmap |
 
 Projektkonventionen für die Arbeit mit Claude Code: [`CLAUDE.md`](CLAUDE.md).
@@ -33,7 +32,6 @@ Die folgenden Abschnitte beschreiben die einzelnen Schritte zum Nachlesen oder S
 | Werkzeug | Wofür | Installation |
 |---|---|---|
 | Node.js 24 + npm | App, Supabase CLI (über `npx`) | <https://nodejs.org> (LTS) |
-| uv | Python-Umgebung des Backends (installiert Python 3.12 selbst) | `winget install astral-sh.uv` |
 | Git | Versionsverwaltung | <https://git-scm.com> |
 | **Docker Desktop** | lokale Supabase (Postgres, Auth, Realtime, Storage als Container) | siehe unten |
 | **Android Studio** | Android-SDK, `adb`, Emulator | siehe unten |
@@ -74,7 +72,6 @@ Die folgenden Abschnitte beschreiben die einzelnen Schritte zum Nachlesen oder S
 
 ```powershell
 cd app; npm install; cd ..
-cd backend; uv sync; cd ..
 ```
 
 ### 3. Lokale Supabase starten
@@ -121,21 +118,26 @@ Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert 
 
 **Haushalt (lokal):** Nach der ersten Anmeldung „Haushalt anlegen“ tippen. Dabei landen die Startdaten in der lokalen Datenbank – in den Einstellungen (Zahnrad) steht dann „156 Artikel · 12 Kategorien · 4 Lagerorte“. Zum Beitreten einer zweiten Person: Zahnrad oben rechts → „Person einladen“, Code notieren, abmelden, mit einer anderen Test-Adresse (z. B. `person2@test.local`) anmelden und den Code unter „Einem Haushalt beitreten“ eingeben. Abmelden ebenfalls in den Einstellungen. Die beigetretene Person bekommt Katalog und Liste per Abgleich (beim Start, beim Wischen nach unten in der Liste); der Stand der Übertragung steht in den Einstellungen unter „Abgleich“. Neue Migrationen einspielen: `npx supabase migration up`. Zurücksetzen der lokalen Datenbank: `npx supabase db reset` – danach auf den Testgeräten die App-Daten löschen, sonst passen Geräte und Server nicht mehr zusammen.
 
-### 5. Backend starten (erst ab V3 relevant)
+### 5. KI-Funktionen lokal (Edge Functions)
+
+Der Rezept-Import mit KI („Aus Text einfügen“) läuft über die Edge Function [`recipe-import`](supabase/functions/recipe-import). Sie nutzt Google Gemini über das private Google-Cloud-Projekt `kuechenzettel` (dasselbe wie für die Google-Anmeldung). Lokal braucht sie einen Gemini-API-Key:
+
+1. In der [Google Cloud Console](https://console.cloud.google.com) für das Projekt `kuechenzettel` die Abrechnung aktivieren (*Abrechnung* → Rechnungskonto verknüpfen). Pflicht: Apps für Nutzer in der EU dürfen laut Gemini-Bedingungen nur die kostenpflichtige Stufe nutzen; dafür werden die Texte dort nicht zum Training verwendet. Unter *Abrechnung → Budgets & Benachrichtigungen* ein Budget mit Warnung anlegen (z. B. 5 €) – Google warnt nur, es deckelt nicht hart.
+   In [Google AI Studio](https://aistudio.google.com) unter *API Keys* einen Schlüssel für das Projekt `kuechenzettel` erzeugen.
+2. `supabase/functions/.env.example` nach `supabase/functions/.env` kopieren (macht `bootstrap.ps1`) und den Schlüssel bei `GEMINI_API_KEY=` eintragen. Die Datei ist per `.gitignore` ausgeschlossen – nie einchecken.
+3. Bei laufender Supabase im Hauptordner starten:
 
 ```powershell
-cd backend
-uv run uvicorn kuechenzettel_api.main:app --reload
+npx supabase functions serve
 ```
 
-→ <http://127.0.0.1:8000/health> und <http://127.0.0.1:8000/docs>
+Die App ruft die Funktion dann automatisch auf. Ohne Schlüssel oder ohne laufende Funktion fällt „Aus Text einfügen“ auf die einfache Erkennung ohne KI zurück (Hinweis im Formular).
 
 ### 6. Prüfen (wie in der CI)
 
 ```powershell
 cd app; npm run check                                    # ESLint, Prettier, TypeScript, Jest
 cd app; npm run db:generate                              # nur nach Änderungen am lokalen DB-Schema
-cd backend; uv run ruff check .; uv run ruff format --check .; uv run pytest
 npx supabase test db                                     # aus dem Hauptordner, Supabase muss laufen
 ```
 
@@ -238,12 +240,19 @@ Ist `docker exec` beim ersten Aufruf zu früh, ein paar Sekunden warten, bis `do
 
 Entschlüsselte Dumps enthalten echte Haushaltsdaten: nie ins Repo, nach Gebrauch löschen.
 
-### Backend (ab V3)
+### KI-Funktionen (Edge Functions)
 
-Google Cloud Run, Region `europe-west3`, skaliert auf null. Anleitung folgt mit V3; das [`Dockerfile`](backend/Dockerfile) ist bereits vorbereitet.
+Einmalig den Gemini-API-Key als Secret im Supabase-Cloud-Projekt hinterlegen (eigener Schlüssel für die Produktion, im selben Google-Cloud-Projekt mit aktiver Abrechnung und Budget), danach die Funktion veröffentlichen – beides im Hauptordner, das Projekt ist bereits gelinkt:
+
+```powershell
+npx supabase secrets set GEMINI_API_KEY=<schlüssel>
+npx supabase functions deploy recipe-import
+```
+
+Den Schlüssel nicht in Skripte oder die Shell-Historie anderer Rechner übernehmen; alternativ im Dashboard unter *Edge Functions → Secrets* eintragen. Nach Änderungen an einer Funktion erneut `functions deploy` ausführen – die App selbst braucht dafür kein Update. Logs: Dashboard → *Edge Functions → recipe-import → Logs*.
 
 ---
 
 ## CI
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) prüft bei jedem Push und Pull Request: App (Lint, Format, Typecheck, Jest), Backend (Ruff, pytest) und Datenbank (Migrationen einspielen, RLS-Tests).
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) prüft bei jedem Push und Pull Request: App (Lint, Format, Typecheck, Jest), Edge Functions (Deno: Format, Lint, Typecheck) und Datenbank (Migrationen einspielen, RLS-Tests).

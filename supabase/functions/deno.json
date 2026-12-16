@@ -1,0 +1,7 @@
+{
+  "workspace": ["./recipe-import"],
+  "fmt": {
+    "singleQuote": true,
+    "lineWidth": 100
+  }
+}

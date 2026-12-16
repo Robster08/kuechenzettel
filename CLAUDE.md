@@ -9,13 +9,13 @@ Private Android-App (2 Nutzer, ein Haushalt): Einkaufsliste, Vorrat, Rezepte. Ko
 
 ## Öffentliches Repo – keine Geheimnisse, keine persönlichen Daten
 Das GitHub-Repo ist **öffentlich**. Der Code darf einsehbar sein, aber Folgendes darf **nie** eingecheckt werden – auch nicht in Tests, Kommentaren, Doku, Seed-Daten oder Commit-Nachrichten:
-- **Schlüssel und Zugangsdaten:** Supabase `service_role`-Key, JWT-Secret, Datenbank-Passwort, Claude-API-Key, Google-OAuth-Client-Secret, Expo-/EAS-Tokens, GitHub-Tokens, Signatur-Keystores (`*.jks`, `*.keystore`), `google-services.json`, Service-Account-Dateien.
+- **Schlüssel und Zugangsdaten:** Supabase `service_role`-Key, JWT-Secret, Datenbank-Passwort, Gemini-API-Key (und andere KI-Keys), Google-OAuth-Client-Secret, Expo-/EAS-Tokens, GitHub-Tokens, Signatur-Keystores (`*.jks`, `*.keystore`), `google-services.json`, Service-Account-Dateien.
   - Erlaubt sind nur öffentliche Werte: Supabase-Projekt-URL und anon-Key (durch RLS geschützt) – und auch die nur über Umgebungsvariablen (`.env.local`, EAS-Umgebungsvariablen), nicht im Code.
 - **Persönliche Daten:** echte Namen, E-Mail-Adressen, Telefonnummern, Adressen, Arbeitgeber, lokale Pfade mit Nutzernamen. In Doku und Tests neutral formulieren („Person 1“, „Person 2“, `a@test.local`).
 - **Echte Haushaltsdaten:** Datenbank-Dumps, Backups, Exporte, Screenshots mit echten Listen.
 
 Umsetzung:
-- Geheimnisse liegen lokal in `.env.local` / `backend/.env` (per `.gitignore` ausgeschlossen), in der Cloud in EAS-Umgebungsvariablen, GitHub-Actions-Secrets bzw. Google Secret Manager. Für jede neue Variable eine `.env.example` mit leerem Wert pflegen.
+- Geheimnisse liegen lokal in `.env.local` / `supabase/functions/.env` (per `.gitignore` ausgeschlossen), in der Cloud in EAS-Umgebungsvariablen, GitHub-Actions-Secrets bzw. Supabase-Secrets (Edge Functions). Für jede neue Variable eine `.env.example` mit leerem Wert pflegen.
 - Neue Dateiarten mit Geheimnissen sofort in die `.gitignore` aufnehmen.
 - **Vor jedem Commit** `git diff --cached` auf Geheimnisse und persönliche Daten durchsehen und `gitleaks git --redact .` ausführen (lokal per winget installiert). Die CI prüft zusätzlich die ganze Historie mit gitleaks (Job „Secret-Scan“).
 - Commits laufen unter dem GitHub-Namen und der anonymen GitHub-Adresse (`…@users.noreply.github.com`, in der lokalen Git-Config gesetzt) – nie Klarnamen oder private E-Mail eintragen.
@@ -30,8 +30,7 @@ Umsetzung:
 ```
 app/        Expo (TypeScript). Routen in app/src/app (Expo Router), Fachlogik in app/src/domain (reine Funktionen),
             lokale DB in app/src/db, Sync in app/src/sync, UI-Bausteine in app/src/ui, Clients/Texte in app/src/lib
-backend/    FastAPI, Paket in backend/src/kuechenzettel_api, Tests in backend/tests (nur KI-Funktionen, ab V3)
-supabase/   config.jsonc, migrations/ (SQL), tests/database/ (pgTAP)
+supabase/   config.jsonc, migrations/ (SQL), tests/database/ (pgTAP), functions/ (Edge Functions, nur KI; Deno/TypeScript)
 docs/       Konzept
 ```
 
@@ -41,7 +40,8 @@ docs/       Konzept
 - **Deterministische IDs** für `shopping_item` und `pantry_item`: `perItemId()` aus `app/src/domain/ids.ts`. Den Namensraum dort nie ändern.
 - **Nie hart löschen** in synchronisierten Tabellen: `deleted_at` setzen. `shopping_item` wird nicht gelöscht, sondern `state = 'removed'`.
 - **RLS auf jeder Tabelle**, Zugriff über `household_id in (select public.my_household_ids())`. Neue Tabellen in der Migration in die Schleifen für Trigger/RLS/Realtime aufnehmen und im pgTAP-Test abdecken.
-- **Keine Secrets in der App.** Nur `EXPO_PUBLIC_SUPABASE_URL` und der anon-Key. KI nur über das Backend; Claude-API-Key nur im Backend (Secret Manager).
+- **Keine Secrets in der App.** Nur `EXPO_PUBLIC_SUPABASE_URL` und der anon-Key. KI nur über Supabase Edge Functions (`supabase/functions/`); Gemini-API-Key nur als Supabase-Secret.
+- **KI ist optional:** Jede KI-Funktion hat einen Weg ohne KI (z. B. Rezept-Import → Parser), die App bleibt ohne Netz und ohne Key benutzbar.
 - **KI-Ergebnisse sind Vorschläge**, gespeichert wird erst nach Bestätigung durch den Nutzer.
 
 ## Befehle
@@ -52,7 +52,10 @@ App (in `app/`):
 - `npm start` / `npx expo run:android` (Development Build nötig, kein Expo Go).
 - Expo ändert APIs mit jedem SDK: vor Code an Expo-/RN-APIs die Doku zur installierten Version lesen (siehe `app/AGENTS.md`).
 
-Backend (in `backend/`): `uv sync`, `uv run pytest`, `uv run ruff check .`, `uv run ruff format .`, Pakete mit `uv add`.
+Edge Functions (in `supabase/functions/`, je Funktion ein Ordner mit `index.ts` und `deno.json`):
+- Lokal: `npx supabase functions serve` (Supabase muss laufen, Key in `supabase/functions/.env`).
+- Prüfen wie die CI (ohne lokales Deno, über Docker): `docker run --rm -v "${PWD}/supabase/functions:/w" -w /w denoland/deno:2 sh -c "deno fmt --check && deno lint && deno check */index.ts"`.
+- Veröffentlichen nur nach Rückfrage: `npx supabase functions deploy <name>`.
 
 Datenbank (im Hauptordner, Docker Desktop muss laufen):
 - `npx supabase start` / `stop` / `status`

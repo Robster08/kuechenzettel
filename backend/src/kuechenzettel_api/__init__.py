@@ -1,1 +1,0 @@
-"""KI-Backend für Küchenzettel."""
