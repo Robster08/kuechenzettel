@@ -26,16 +26,19 @@ import {
   type RecipeDraft,
   type RecipeProblem,
 } from '@/domain/recipes';
+import { draftFromParsed, parseRecipeText } from '@/domain/recipeText';
 import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { RecipeTextDialog } from '@/ui/RecipeTextDialog';
 
 /**
  * Rezept anlegen oder bearbeiten (D1, Flow 6 in docs/ux-flows.md). Ohne `id` ein neues Rezept.
  * Zutaten kommen über dieselbe Eingabe mit Vorschlägen wie in der Liste („Hackfleisch 500 g“
  * → Artikel + Menge); unbekannte Zutaten werden beim Speichern als Artikel angelegt. Schritte
  * mit Pfeilen umsortieren. Gespeichert wird erst mit „Speichern“, ungespeicherte Änderungen
- * fragen beim Verlassen nach.
+ * fragen beim Verlassen nach. Ein neues, noch leeres Rezept lässt sich aus eingefügtem Text
+ * vorausfüllen (M3b); Zutaten, die als neue Artikel angelegt würden, tragen „neu“.
  */
 export default function RecipeFormScreen() {
   const theme = useTheme();
@@ -56,6 +59,10 @@ export default function RecipeFormScreen() {
   // Gespeichert (Id des Rezepts) oder verworfen: dann darf der Screen ohne Rückfrage zu.
   const [savedId, setSavedId] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [importInfo, setImportInfo] = useState<string | null>(null);
+  const canImport =
+    !recipeId && draft.title === '' && draft.ingredients.length === 0 && draft.steps.length === 0;
 
   const dirty = savedId === null && !discarded && JSON.stringify(draft) !== JSON.stringify(initial);
 
@@ -124,6 +131,26 @@ export default function RecipeFormScreen() {
     addIngredient(match?.id ?? null, match?.name ?? displayItemName(input.name), input.note);
   }
 
+  /** Text erkennen und ins Formular übernehmen; false, wenn darin nichts Brauchbares steht. */
+  function importText(text: string): boolean {
+    const parsed = parseRecipeText(text);
+    if (!parsed.title && parsed.ingredients.length === 0 && parsed.steps.length === 0) {
+      return false;
+    }
+    const imported = draftFromParsed(parsed, catalog);
+    setDraft(imported);
+    setProblems([]);
+    setImportInfo(
+      de.recipeForm.imported(
+        imported.ingredients.length,
+        imported.steps.length,
+        imported.ingredients.filter((i) => i.itemId === null).map((i) => i.name),
+      ),
+    );
+    setPasting(false);
+    return true;
+  }
+
   function save() {
     const found = checkRecipe(draft);
     if (found.length > 0) {
@@ -154,6 +181,21 @@ export default function RecipeFormScreen() {
             {de.recipeForm.problems[p]}
           </HelperText>
         ))}
+        {canImport ? (
+          <Button
+            mode="outlined"
+            icon="clipboard-text-outline"
+            style={styles.fromText}
+            onPress={() => setPasting(true)}
+          >
+            {de.recipeForm.fromText}
+          </Button>
+        ) : null}
+        {importInfo ? (
+          <HelperText type="info" style={styles.problem}>
+            {importInfo}
+          </HelperText>
+        ) : null}
 
         <TextInput
           mode="outlined"
@@ -189,9 +231,16 @@ export default function RecipeFormScreen() {
         </List.Subheader>
         {draft.ingredients.map((i) => (
           <View key={i.key} style={styles.ingredient}>
-            <Text variant="bodyLarge" style={styles.flex} numberOfLines={2}>
-              {i.name}
-            </Text>
+            <View style={styles.flex}>
+              <Text variant="bodyLarge" numberOfLines={2}>
+                {i.name}
+              </Text>
+              {i.itemId === null ? (
+                <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
+                  {de.recipeForm.newIngredient}
+                </Text>
+              ) : null}
+            </View>
             <TextInput
               mode="outlined"
               dense
@@ -327,6 +376,9 @@ export default function RecipeFormScreen() {
           style={styles.notes}
         />
       </ScrollView>
+      {pasting ? (
+        <RecipeTextDialog onImport={importText} onDismiss={() => setPasting(false)} />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -335,6 +387,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, paddingBottom: 48, gap: 8 },
   problem: { paddingHorizontal: 0 },
+  fromText: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', gap: 12 },
   subheader: { paddingHorizontal: 0, marginTop: 8 },
   ingredient: { flexDirection: 'row', alignItems: 'center', gap: 8 },

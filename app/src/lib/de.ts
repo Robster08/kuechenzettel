@@ -321,6 +321,22 @@ export const de = {
       servingsInvalid: 'Portionen: bitte eine ganze Zahl ab 1.',
       durationInvalid: 'Zeit: bitte ganze Minuten.',
     },
+    fromText: 'Aus Text einfügen',
+    fromTextTitle: 'Rezept aus Text',
+    fromTextHint:
+      'Rezepttext von Instagram, ChatGPT oder Claude hier einfügen (lange tippen → Einfügen). Titel, Zutaten und Schritte werden erkannt – danach bitte prüfen.',
+    fromTextLabel: 'Rezepttext',
+    fromTextTip:
+      'Tipp: ChatGPT oder Claude um ein Rezept mit den Überschriften „Zutaten“ und „Zubereitung“ bitten.',
+    fromTextApply: 'Übernehmen',
+    fromTextNothing: 'Darin wurde kein Rezept erkannt.',
+    imported: (ingredients: number, steps: number, newItems: string[]) => {
+      const counts = `${ingredients === 1 ? '1 Zutat' : `${ingredients} Zutaten`}, ${steps === 1 ? '1 Schritt' : `${steps} Schritte`}`;
+      const fresh = newItems.length > 0 ? ` Neu im Katalog: ${newItems.join(', ')}.` : '';
+      return `Erkannt: ${counts} – bitte prüfen.${fresh}`;
+    },
+    newIngredient: 'neu',
+    cancel: 'Abbrechen',
     discardTitle: 'Änderungen verwerfen?',
     discardText: 'Die Änderungen sind noch nicht gespeichert.',
     discard: 'Verwerfen',
