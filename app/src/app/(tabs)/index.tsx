@@ -23,6 +23,12 @@ import {
   useTheme,
 } from 'react-native-paper';
 
+import {
+  entriesFromParsed,
+  parseListText,
+  type ListImportEntry,
+  type ParsedListItem,
+} from '@/domain/listImport';
 import { normalizeItemName } from '@/domain/names';
 import { suggestUnit } from '@/domain/quantity';
 import {
@@ -33,6 +39,7 @@ import {
   topSuggestions,
 } from '@/domain/shopping';
 import {
+  addImportedToList,
   addItemToList,
   addTextToList,
   checkOff,
@@ -52,14 +59,17 @@ import {
   type AddResult,
   type CheckOffUndo,
 } from '@/db/shopping';
+import { importListWithAi } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
 import { rememberUnit, rememberedUnit, useShowAddedBy } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
+import { ListImportDialog } from '@/ui/ListImportDialog';
 import { QuantityDialog } from '@/ui/QuantityDialog';
 import { SwipeAction } from '@/ui/SwipeAction';
+import { TextImportDialog } from '@/ui/TextImportDialog';
 import { useSync } from '@/sync/SyncProvider';
 
 /** Ziel des Mengen-Dialogs; `apply` speichert und liefert die Artikel-ID (zum Merken der Einheit). */
@@ -121,6 +131,40 @@ export default function ShoppingListScreen() {
     setShoppingMode((on) => !on);
     setInputOpen(false);
     setText('');
+  }
+
+  // Einkaufsliste aus Text: erst Eingabe-Blatt, dann Vorschau mit Haken.
+  const [pasting, setPasting] = useState(false);
+  const [preview, setPreview] = useState<{ entries: ListImportEntry[]; fallback: boolean } | null>(
+    null,
+  );
+  const openItemIds = useMemo(() => new Set(openItems.map((i) => i.itemId)), [openItems]);
+
+  /** Zuerst per KI (Edge Function), ohne Netz oder bei Fehlern mit dem einfachen Parser. */
+  async function importText(input: string): Promise<boolean> {
+    let parsed: ParsedListItem[];
+    let fallback = false;
+    try {
+      parsed = await importListWithAi(
+        input,
+        catalog.map((i) => i.name),
+      );
+    } catch (error) {
+      console.warn('KI-Import fehlgeschlagen, einfache Erkennung', error);
+      parsed = parseListText(input);
+      fallback = true;
+    }
+    const entries = entriesFromParsed(parsed, catalog);
+    if (entries.length === 0) return false;
+    setPasting(false);
+    setPreview({ entries, fallback });
+    return true;
+  }
+
+  function confirmImport(entries: ListImportEntry[]) {
+    setPreview(null);
+    const results = addImportedToList(actor, entries);
+    setNotice({ text: de.shopping.importedCount(results.length) });
   }
 
   // Farbpunkt „wer hat’s hinzugefügt“ (B9).
@@ -290,6 +334,13 @@ export default function ShoppingListScreen() {
               </Text>
             </View>
           )}
+          {!shoppingMode ? (
+            <IconButton
+              icon="clipboard-text-outline"
+              accessibilityLabel={de.shopping.fromText}
+              onPress={() => setPasting(true)}
+            />
+          ) : null}
           <IconButton
             icon={shoppingMode ? 'cart' : 'cart-outline'}
             mode={shoppingMode ? 'contained' : undefined}
@@ -491,6 +542,31 @@ export default function ShoppingListScreen() {
       >
         {notice?.text}
       </Snackbar>
+
+      {pasting ? (
+        <TextImportDialog
+          texts={{
+            title: de.shopping.fromTextTitle,
+            hint: de.shopping.fromTextHint,
+            label: de.shopping.fromTextLabel,
+            busy: de.shopping.fromTextBusy,
+            nothing: de.shopping.fromTextNothing,
+            apply: de.shopping.fromTextApply,
+            cancel: de.shopping.cancel,
+          }}
+          onImport={importText}
+          onDismiss={() => setPasting(false)}
+        />
+      ) : null}
+      {preview ? (
+        <ListImportDialog
+          entries={preview.entries}
+          openItemIds={openItemIds}
+          fallback={preview.fallback}
+          onConfirm={confirmImport}
+          onDismiss={() => setPreview(null)}
+        />
+      ) : null}
 
       {quantity ? (
         <QuantityDialog

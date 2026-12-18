@@ -32,7 +32,7 @@ import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { importRecipeWithAi } from '@/lib/ai';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
-import { RecipeTextDialog } from '@/ui/RecipeTextDialog';
+import { TextImportDialog } from '@/ui/TextImportDialog';
 
 /**
  * Rezept anlegen oder bearbeiten (D1, Flow 6 in docs/ux-flows.md). Ohne `id` ein neues Rezept.
@@ -393,7 +393,20 @@ export default function RecipeFormScreen() {
         />
       </ScrollView>
       {pasting ? (
-        <RecipeTextDialog onImport={importText} onDismiss={() => setPasting(false)} />
+        <TextImportDialog
+          texts={{
+            title: de.recipeForm.fromTextTitle,
+            hint: de.recipeForm.fromTextHint,
+            label: de.recipeForm.fromTextLabel,
+            tip: de.recipeForm.fromTextTip,
+            busy: de.recipeForm.fromTextBusy,
+            nothing: de.recipeForm.fromTextNothing,
+            apply: de.recipeForm.fromTextApply,
+            cancel: de.recipeForm.cancel,
+          }}
+          onImport={importText}
+          onDismiss={() => setPasting(false)}
+        />
       ) : null}
     </KeyboardAvoidingView>
   );

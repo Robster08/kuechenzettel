@@ -1,5 +1,6 @@
-// Rezept-Import mit KI (M3b Schritt 2): Rezepttext + Artikelnamen des Katalogs → strukturierter
-// Entwurf. Gespeichert wird nichts – die App füllt damit nur das Formular, der Nutzer prüft.
+// Import mit KI (M3b Schritt 2): Text + Artikelnamen des Katalogs → strukturierter Entwurf.
+// kind 'recipe' (Standard) → Rezept fürs Formular; kind 'list' → Artikel für die Einkaufsliste.
+// Gespeichert wird nichts – die App zeigt nur einen Vorschlag, der Nutzer prüft und bestätigt.
 // Aufruf nur mit gültiger Anmeldung (verify_jwt der Plattform + withSupabase).
 // KI: Google Gemini (Interactions API) über das Google-Cloud-Projekt des Haushalts.
 import { GoogleGenAI } from '@google/genai';
@@ -7,6 +8,9 @@ import { withSupabase } from '@supabase/server';
 
 import {
   buildUserMessage,
+  type ImportKind,
+  LIST_SCHEMA,
+  LIST_SYSTEM_PROMPT,
   MAX_BODY,
   MAX_CATALOG,
   MAX_NAME,
@@ -48,7 +52,15 @@ export default {
     } catch {
       return fail(400, 'invalid_json');
     }
-    const { text, catalog } = (body ?? {}) as { text?: unknown; catalog?: unknown };
+    const { text, catalog, kind: rawKind } = (body ?? {}) as {
+      text?: unknown;
+      catalog?: unknown;
+      kind?: unknown;
+    };
+    if (rawKind !== undefined && rawKind !== 'recipe' && rawKind !== 'list') {
+      return fail(400, 'invalid_kind');
+    }
+    const kind: ImportKind = rawKind ?? 'recipe';
     if (typeof text !== 'string' || text.trim() === '') return fail(400, 'text_missing');
     if (text.length > MAX_TEXT) return fail(413, 'text_too_long');
     const names = Array.isArray(catalog)
@@ -60,9 +72,13 @@ export default {
     try {
       const interaction = await gemini.interactions.create({
         model: MODEL,
-        system_instruction: SYSTEM_PROMPT,
-        input: buildUserMessage(text, names),
-        response_format: { type: 'text', mime_type: 'application/json', schema: RECIPE_SCHEMA },
+        system_instruction: kind === 'list' ? LIST_SYSTEM_PROMPT : SYSTEM_PROMPT,
+        input: buildUserMessage(text, names, kind),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: kind === 'list' ? LIST_SCHEMA : RECIPE_SCHEMA,
+        },
         // Kaum Nachdenken nötig: schneller und günstiger (Denk-Tokens kosten wie Ausgabe).
         generation_config: { thinking_level: 'minimal', max_output_tokens: MAX_OUTPUT_TOKENS },
         // Nichts bei Google aufbewahren – die Antwort wird nur einmal gebraucht.
@@ -75,7 +91,8 @@ export default {
       }
       const json = interaction.output_text;
       if (!json) return fail(502, 'no_output');
-      return Response.json({ recipe: JSON.parse(json) });
+      const result = JSON.parse(json);
+      return Response.json(kind === 'list' ? { list: result } : { recipe: result });
     } catch (error) {
       const status = (error as { status?: unknown }).status;
       if (status === 429) return fail(429, 'rate_limited');

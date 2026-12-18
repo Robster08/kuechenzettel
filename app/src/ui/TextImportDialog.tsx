@@ -2,20 +2,32 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
-import { de } from '@/lib/de';
+/** Texte des Blatts – je Verwendung (Rezept, Einkaufsliste) aus `de.ts`. */
+export type TextImportTexts = {
+  title: string;
+  hint: string;
+  label: string;
+  tip?: string;
+  busy: string;
+  nothing: string;
+  apply: string;
+  cancel: string;
+};
 
 type Props = {
-  /** Text übernehmen; false = darin wurde kein Rezept erkannt (Blatt bleibt offen). */
+  texts: TextImportTexts;
+  /** Text übernehmen; false = darin wurde nichts erkannt (Blatt bleibt offen). */
   onImport: (text: string) => Promise<boolean>;
   onDismiss: () => void;
 };
 
 /**
- * Blatt „Rezept aus Text“ (M3b): Text von Instagram, ChatGPT oder Claude einfügen. Erkannt wird
- * per KI (`src/lib/ai.ts`), ohne Netz mit `src/domain/recipeText.ts`; das Ergebnis landet im
- * Formular und wird dort geprüft. Während der Erkennung (einige Sekunden) ist das Blatt gesperrt.
+ * Blatt „… aus Text“ (M3b): Text von Instagram, ChatGPT, Claude oder aus einem Chat einfügen.
+ * Erkannt wird per KI (`src/lib/ai.ts`), ohne Netz mit dem Parser; das Ergebnis wird danach
+ * geprüft (Rezeptformular bzw. Vorschau der Einkaufsliste). Während der Erkennung (einige
+ * Sekunden) ist das Blatt gesperrt.
  */
-export function RecipeTextDialog({ onImport, onDismiss }: Props) {
+export function TextImportDialog({ texts, onImport, onDismiss }: Props) {
   const theme = useTheme();
   const [text, setText] = useState('');
   const [nothingFound, setNothingFound] = useState(false);
@@ -31,17 +43,17 @@ export function RecipeTextDialog({ onImport, onDismiss }: Props) {
   return (
     <Portal>
       <Dialog visible dismissable={!busy} onDismiss={onDismiss}>
-        <Dialog.Title>{de.recipeForm.fromTextTitle}</Dialog.Title>
+        <Dialog.Title>{texts.title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {de.recipeForm.fromTextHint}
+            {texts.hint}
           </Text>
           <TextInput
             mode="outlined"
             multiline
             autoFocus
             editable={!busy}
-            label={de.recipeForm.fromTextLabel}
+            label={texts.label}
             value={text}
             onChangeText={(value) => {
               setText(value);
@@ -49,17 +61,17 @@ export function RecipeTextDialog({ onImport, onDismiss }: Props) {
             }}
             style={styles.input}
           />
-          {busy ? <HelperText type="info">{de.recipeForm.fromTextBusy}</HelperText> : null}
-          {nothingFound ? (
-            <HelperText type="error">{de.recipeForm.fromTextNothing}</HelperText>
+          {busy ? <HelperText type="info">{texts.busy}</HelperText> : null}
+          {nothingFound ? <HelperText type="error">{texts.nothing}</HelperText> : null}
+          {texts.tip ? (
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {texts.tip}
+            </Text>
           ) : null}
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            {de.recipeForm.fromTextTip}
-          </Text>
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onDismiss} disabled={busy}>
-            {de.recipeForm.cancel}
+            {texts.cancel}
           </Button>
           <Button
             mode="contained"
@@ -67,7 +79,7 @@ export function RecipeTextDialog({ onImport, onDismiss }: Props) {
             disabled={busy || text.trim() === ''}
             onPress={() => void apply()}
           >
-            {de.recipeForm.fromTextApply}
+            {texts.apply}
           </Button>
         </Dialog.Actions>
       </Dialog>

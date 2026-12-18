@@ -167,6 +167,25 @@ export function addTextToList(actor: Actor, text: string, note?: string | null):
   });
 }
 
+/**
+ * Import (Einkaufsliste aus Text): setzt die ausgewählten Vorschläge in einer Transaktion auf die
+ * Liste. Ohne itemId wird der Artikel per Name gesucht oder angelegt; steht er schon offen drauf,
+ * wird die Menge nur ergänzt (wie bei der Schnell-Eingabe).
+ */
+export function addImportedToList(
+  actor: Actor,
+  entries: { itemId: string | null; name: string; quantity: string }[],
+): AddResult[] {
+  return db.transaction((tx) =>
+    entries.map((entry) => {
+      const { itemId, created } = entry.itemId
+        ? { itemId: entry.itemId, created: false }
+        : findOrCreateItem(tx, actor.householdId, entry.name);
+      return addInTx(tx, actor, itemId, entry.quantity.trim() || null, created);
+    }),
+  );
+}
+
 /** Normalisierte Namen aller Artikel des Haushalts – für `parseQuickInput`. */
 export function knownItemNames(tx: Transaction, householdId: string): string[] {
   return tx

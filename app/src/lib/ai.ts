@@ -1,3 +1,4 @@
+import { parseAiList, type ParsedListItem } from '@/domain/listImport';
 import { parseAiRecipe } from '@/domain/recipeImport';
 import type { ParsedRecipe } from '@/domain/recipeText';
 
@@ -25,4 +26,23 @@ export async function importRecipeWithAi(
   const recipe = parseAiRecipe(data?.recipe);
   if (!recipe) throw new Error('Unerwartete Antwort von recipe-import');
   return recipe;
+}
+
+/**
+ * Einkaufsliste aus Text über dieselbe Edge Function erkennen (kind 'list'). Wirft bei jedem
+ * Fehler – der Aufrufer fällt dann auf `parseListText` zurück.
+ */
+export async function importListWithAi(
+  text: string,
+  catalogNames: string[],
+): Promise<ParsedListItem[]> {
+  if (!supabase) throw new Error('Supabase ist nicht eingerichtet');
+  const { data, error } = await supabase.functions.invoke<{ list?: unknown }>('recipe-import', {
+    body: { text, catalog: catalogNames, kind: 'list' },
+    timeout: TIMEOUT_MS,
+  });
+  if (error) throw error;
+  const items = parseAiList(data?.list);
+  if (!items) throw new Error('Unerwartete Antwort von recipe-import (Liste)');
+  return items;
 }

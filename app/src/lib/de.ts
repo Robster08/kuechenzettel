@@ -42,6 +42,22 @@ export const de = {
     editHint: 'Lange drücken, um die Menge zu ändern',
     addWithQuantityHint: 'Lange drücken, um vorher die Menge zu wählen',
     syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
+    fromText: 'Liste aus Text einfügen',
+    fromTextTitle: 'Einkaufsliste aus Text',
+    fromTextHint:
+      'Eine Liste aus WhatsApp, Notizen oder ChatGPT hier einfügen (lange tippen → Einfügen). Die Artikel werden erkannt – danach wählst du aus, was auf die Liste kommt.',
+    fromTextLabel: 'Text',
+    fromTextApply: 'Erkennen',
+    fromTextNothing: 'Darin wurde nichts zum Einkaufen erkannt.',
+    fromTextBusy: 'Liste wird erkannt … das dauert ein paar Sekunden.',
+    cancel: 'Abbrechen',
+    previewTitle: 'Erkannte Artikel',
+    previewNew: 'neuer Artikel',
+    previewOnList: 'steht schon drauf',
+    previewFallback: 'KI nicht erreichbar – einfache Erkennung verwendet, bitte prüfen.',
+    previewConfirm: (n: number) => (n === 1 ? '1 Artikel hinzufügen' : `${n} Artikel hinzufügen`),
+    importedCount: (n: number) =>
+      n === 1 ? '1 Artikel auf die Liste gesetzt.' : `${n} Artikel auf die Liste gesetzt.`,
   },
   quantity: {
     title: (name: string) => `Menge für ${name}`,
@@ -217,6 +233,12 @@ export const de = {
     title: 'Neuigkeiten',
     close: 'Schließen',
     entries: [
+      {
+        date: '18.12.2026',
+        items: [
+          'Einkaufsliste aus Text: Liste aus WhatsApp, Notizen oder ChatGPT einfügen, erkannte Artikel auswählen und übernehmen (Knopf neben dem Einkaufswagen).',
+        ],
+      },
       {
         date: '16.12.2026',
         items: [

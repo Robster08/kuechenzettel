@@ -195,7 +195,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 
 | Funktion | Modell | Ablauf |
 |---|---|---|
-| `recipe-import` (M3b, umgesetzt) | Flash-Lite | Rezepttext + Artikelnamen des Katalogs → strukturierter Entwurf (Titel, Portionen, Zeit, Zutaten mit Menge und passendem Katalogartikel, Schritte, Notizen) per strukturierter Ausgabe (JSON-Schema). Die App ordnet über den Artikelnamen zu; ohne Treffer wird der Artikel beim Speichern neu angelegt. |
+| `recipe-import` (M3b, umgesetzt) | Flash-Lite | Rezepttext + Artikelnamen des Katalogs → strukturierter Entwurf (Titel, Portionen, Zeit, Zutaten mit Menge und passendem Katalogartikel, Schritte, Notizen) per strukturierter Ausgabe (JSON-Schema). Die App ordnet über den Artikelnamen zu; ohne Treffer wird der Artikel beim Speichern neu angelegt. Mit `kind: 'list'` stattdessen beliebiger Text → Artikel mit Menge für die Einkaufsliste (Vorschau mit Haken in der App). |
 | `suggestions` | Flash | Liest Vorrat (MHD-sortiert), Profil, Rezepte, Plan; Prompt mit strukturierter Ausgabe (Tool-Use/JSON-Schema); gibt 3 Vorschläge zurück. |
 | `import-url` | Flash-Lite/Flash | Seite laden, schema.org/Recipe-JSON-LD auswerten; nur wenn nicht vorhanden, Text an Gemini. Zutaten auf Katalogartikel mappen. |
 | `import-photo` | Flash (Bild) | Foto → strukturiertes Rezept. |

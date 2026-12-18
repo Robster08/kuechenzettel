@@ -85,6 +85,12 @@ function cleanLine(raw: string, afterBlank: boolean): Line {
   return { text: text.trim(), beforeEmoji, heading, bullet, numbered, afterBlank };
 }
 
+/** Eine Zeile säubern wie beim Rezept (Markdown, Emojis, Hashtags, Links, Aufzählungszeichen). */
+export function cleanImportLine(raw: string): { text: string; heading: boolean } {
+  const line = cleanLine(raw, false);
+  return { text: line.text, heading: line.heading };
+}
+
 function squash(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
