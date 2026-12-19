@@ -39,7 +39,7 @@ jobs:
             *) echo "::error::Variable BACKUP_AGE_RECIPIENT fehlt oder ist kein age-Schlüssel"; exit 1 ;;
           esac
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           # Feste Version statt „latest“: „latest“ fragt die GitHub-API ohne Anmeldung ab und
           # scheitert auf geteilten Runnern gelegentlich am Rate-Limit. Beim Aktualisieren der
@@ -48,7 +48,7 @@ jobs:
 
       # age aus Ubuntu ist zu alt für Post-Quanten-Schlüssel (age1pq1…, ab age 1.3).
       # go install prüft das Modul gegen die Go-Prüfsummendatenbank.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
           cache: false
@@ -83,7 +83,7 @@ jobs:
           rm -rf dump
           echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.BACKUP_FILE }}
           path: ${{ runner.temp }}/${{ env.BACKUP_FILE }}
