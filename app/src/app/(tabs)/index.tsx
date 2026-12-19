@@ -51,6 +51,7 @@ import {
   setShoppingNote,
   tapRecentlyBought,
   undoCheckOff,
+  undoImport,
   useCategories,
   useOpenShoppingItems,
   useRecentlyBought,
@@ -58,6 +59,7 @@ import {
   type Actor,
   type AddResult,
   type CheckOffUndo,
+  type ImportUndo,
 } from '@/db/shopping';
 import { importListWithAi } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
@@ -87,7 +89,14 @@ type QuantityTarget = {
  * Hinweis unten: nach Abhaken bzw. Entfernen mit „Rückgängig“ (`undo` bzw. `restore` =
  * ID des Eintrags), nach Hinzufügen mit „Menge“.
  */
-type Notice = { text: string; undo?: CheckOffUndo; restore?: string; quantityFor?: string };
+type Notice = {
+  text: string;
+  undo?: CheckOffUndo;
+  restore?: string;
+  quantityFor?: string;
+  /** Nach einem Import: alles wieder zurücknehmen. */
+  importUndo?: ImportUndo;
+};
 
 const KEEP_AWAKE_TAG = 'shopping-mode';
 
@@ -163,8 +172,8 @@ export default function ShoppingListScreen() {
 
   function confirmImport(entries: ListImportEntry[]) {
     setPreview(null);
-    const results = addImportedToList(actor, entries);
-    setNotice({ text: de.shopping.importedCount(results.length) });
+    const { results, undo } = addImportedToList(actor, entries);
+    setNotice({ text: de.shopping.importedCount(results.length), importUndo: undo });
   }
 
   // Farbpunkt „wer hat’s hinzugefügt“ (B9).
@@ -520,24 +529,32 @@ export default function ShoppingListScreen() {
       <Snackbar
         visible={notice !== null}
         onDismiss={() => setNotice(null)}
-        duration={5000}
+        // Nach einem Import länger: Zeit, die Liste kurz anzuschauen.
+        duration={notice?.importUndo ? 10000 : 5000}
         action={
-          notice?.undo || notice?.restore
+          notice?.importUndo
             ? {
                 label: de.shopping.undo,
                 onPress: () => {
-                  if (notice.undo) undoCheckOff(notice.undo);
-                  if (notice.restore) restoreToList(notice.restore);
+                  if (notice.importUndo) undoImport(notice.importUndo);
                 },
               }
-            : notice?.quantityFor
+            : notice?.undo || notice?.restore
               ? {
-                  label: de.shopping.quantityAction,
+                  label: de.shopping.undo,
                   onPress: () => {
-                    if (notice.quantityFor) openQuantity(notice.quantityFor);
+                    if (notice.undo) undoCheckOff(notice.undo);
+                    if (notice.restore) restoreToList(notice.restore);
                   },
                 }
-              : undefined
+              : notice?.quantityFor
+                ? {
+                    label: de.shopping.quantityAction,
+                    onPress: () => {
+                      if (notice.quantityFor) openQuantity(notice.quantityFor);
+                    },
+                  }
+                : undefined
         }
       >
         {notice?.text}

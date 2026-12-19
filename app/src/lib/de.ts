@@ -237,6 +237,7 @@ export const de = {
         date: '19.12.2026',
         items: [
           'Einkaufsliste aus Text: Sorten bleiben erhalten (z. B. Dijon-Senf, Weißer Balsamico), kopierte Tabellen und „je 1 Packung“ werden richtig aufgeteilt.',
+          'Import rückgängig machen: Nach dem Übernehmen einer Liste nimmt „Rückgängig“ im Hinweis alles wieder zurück.',
         ],
       },
       {

@@ -10,6 +10,7 @@ import {
   decideAdd,
   editDistance,
   groupByCategory,
+  importUndoChange,
   pantryEffectOfCheckOff,
   parseQuickInput,
   searchItems,
@@ -276,5 +277,44 @@ describe('topSuggestions', () => {
 
   it('begrenzt die Anzahl', () => {
     expect(topSuggestions(catalog, [], 1).map((i) => i.id)).toEqual(['brot']);
+  });
+});
+
+describe('importUndoChange', () => {
+  const after = { state: 'open' as const, note: '500 g' };
+  const before = {
+    state: 'done' as const,
+    note: '1 kg',
+    source: 'recipe' as const,
+    recipeId: 'r1',
+    addedBy: 'u1',
+    doneAt: '2026-12-18T10:00:00.000Z',
+    doneBy: 'u2',
+    deletedAt: null,
+  };
+
+  it('entfernt Einträge, die erst durch den Import entstanden sind', () => {
+    expect(importUndoChange(null, after, after)).toEqual({ state: 'removed' });
+  });
+
+  it('stellt wieder geöffnete Einträge vollständig wieder her', () => {
+    expect(importUndoChange(before, after, after)).toEqual(before);
+  });
+
+  it('nimmt bei schon offenen Einträgen nur die ergänzte Menge zurück', () => {
+    const open = { ...before, state: 'open' as const, note: 'Bio', doneAt: null, doneBy: null };
+    expect(
+      importUndoChange(
+        open,
+        { state: 'open', note: 'Bio; 500 g' },
+        { state: 'open', note: 'Bio; 500 g' },
+      ),
+    ).toEqual(open);
+  });
+
+  it('lässt Einträge in Ruhe, die seit dem Import geändert wurden', () => {
+    expect(importUndoChange(null, after, { state: 'done', note: '500 g' })).toBeNull();
+    expect(importUndoChange(null, after, { state: 'open', note: '1 kg' })).toBeNull();
+    expect(importUndoChange(null, after, null)).toBeNull();
   });
 });

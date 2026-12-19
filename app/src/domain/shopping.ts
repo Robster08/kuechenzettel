@@ -298,3 +298,35 @@ export function topSuggestions<T extends { id: string; name: string; purchaseCou
     .sort((a, b) => b.purchaseCount - a.purchaseCount || a.name.localeCompare(b.name, 'de'))
     .slice(0, limit);
 }
+
+// ---------------------------------------------------------------------------
+// Import rückgängig machen
+// ---------------------------------------------------------------------------
+
+/** Was Rückgängig an einem Listeneintrag wiederherstellt (Stand vor dem Import). */
+export type ShoppingSnapshot = {
+  state: ShoppingState;
+  note: string | null;
+  source: ShoppingSource;
+  recipeId: string | null;
+  addedBy: string | null;
+  doneAt: string | null;
+  doneBy: string | null;
+  deletedAt: string | null;
+};
+
+/**
+ * Rückgängig für einen Eintrag des Imports: `before` = Stand vor dem Import (null = gab es nicht),
+ * `after` = was der Import hinterlassen hat, `current` = jetziger Stand. Neue Einträge werden
+ * entfernt (nie hart gelöscht), alle anderen bekommen ihren alten Stand zurück. Hat sich der
+ * Eintrag seit dem Import geändert (abgehakt, Menge bearbeitet), bleibt er, wie er ist (null).
+ */
+export function importUndoChange(
+  before: ShoppingSnapshot | null,
+  after: { state: ShoppingState; note: string | null },
+  current: { state: ShoppingState; note: string | null } | null,
+): Partial<ShoppingSnapshot> | null {
+  if (!current || current.state !== after.state || current.note !== after.note) return null;
+  if (!before) return { state: 'removed' };
+  return { ...before };
+}

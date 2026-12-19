@@ -12,9 +12,12 @@ import {
   decideAdd,
   pantryEffectOfCheckOff,
   parseQuickInput,
+  importUndoChange,
   recentTapAction,
   type AddDecision,
   type PantryEffect,
+  type ShoppingSnapshot,
+  type ShoppingState,
 } from '@/domain/shopping';
 
 import { db, type Transaction } from './client';
@@ -167,23 +170,88 @@ export function addTextToList(actor: Actor, text: string, note?: string | null):
   });
 }
 
+/** Alles, was Rückgängig für einen Import braucht: je Listeneintrag Stand vorher und nachher. */
+export type ImportUndo = {
+  entries: {
+    shoppingItemId: string;
+    before: ShoppingSnapshot | null;
+    after: { state: ShoppingState; note: string | null };
+  }[];
+};
+
+const snapshotColumns = {
+  state: shoppingItem.state,
+  note: shoppingItem.note,
+  source: shoppingItem.source,
+  recipeId: shoppingItem.recipeId,
+  addedBy: shoppingItem.addedBy,
+  doneAt: shoppingItem.doneAt,
+  doneBy: shoppingItem.doneBy,
+  deletedAt: shoppingItem.deletedAt,
+};
+
 /**
  * Import (Einkaufsliste aus Text): setzt die ausgewählten Vorschläge in einer Transaktion auf die
  * Liste. Ohne itemId wird der Artikel per Name gesucht oder angelegt; steht er schon offen drauf,
- * wird die Menge nur ergänzt (wie bei der Schnell-Eingabe).
+ * wird die Menge nur ergänzt (wie bei der Schnell-Eingabe). Gibt zurück, was Rückgängig braucht.
  */
 export function addImportedToList(
   actor: Actor,
   entries: { itemId: string | null; name: string; quantity: string }[],
-): AddResult[] {
-  return db.transaction((tx) =>
-    entries.map((entry) => {
+): { results: AddResult[]; undo: ImportUndo } {
+  return db.transaction((tx) => {
+    const before = new Map<string, ShoppingSnapshot | null>();
+    const results = entries.map((entry) => {
       const { itemId, created } = entry.itemId
         ? { itemId: entry.itemId, created: false }
         : findOrCreateItem(tx, actor.householdId, entry.name);
+      const id = perItemId('shopping_item', actor.householdId, itemId);
+      if (!before.has(id)) {
+        const [row] = tx
+          .select(snapshotColumns)
+          .from(shoppingItem)
+          .where(eq(shoppingItem.id, id))
+          .all();
+        before.set(id, row ?? null);
+      }
       return addInTx(tx, actor, itemId, entry.quantity.trim() || null, created);
-    }),
-  );
+    });
+    const undo: ImportUndo = {
+      entries: [...before].map(([shoppingItemId, snapshot]) => {
+        const [after] = tx
+          .select({ state: shoppingItem.state, note: shoppingItem.note })
+          .from(shoppingItem)
+          .where(eq(shoppingItem.id, shoppingItemId))
+          .all();
+        return { shoppingItemId, before: snapshot, after: after ?? { state: 'open', note: null } };
+      }),
+    };
+    return { results, undo };
+  });
+}
+
+/**
+ * Nimmt einen Import zurück (domain `importUndoChange`): neue Einträge → entfernt, alle anderen →
+ * Stand von vorher. Einträge, die seit dem Import geändert wurden, bleiben. Neu angelegte
+ * Katalogartikel bleiben im Katalog. Gibt die Zahl der zurückgenommenen Einträge zurück.
+ */
+export function undoImport(undo: ImportUndo): number {
+  return db.transaction((tx) => {
+    const now = new Date().toISOString();
+    let count = 0;
+    for (const entry of undo.entries) {
+      const [current] = tx
+        .select({ state: shoppingItem.state, note: shoppingItem.note })
+        .from(shoppingItem)
+        .where(eq(shoppingItem.id, entry.shoppingItemId))
+        .all();
+      const change = importUndoChange(entry.before, entry.after, current ?? null);
+      if (!change) continue;
+      updateWithOutbox(tx, shoppingItem, entry.shoppingItemId, change, now);
+      count++;
+    }
+    return count;
+  });
 }
 
 /** Normalisierte Namen aller Artikel des Haushalts – für `parseQuickInput`. */
