@@ -35,6 +35,15 @@ describe('parseListText', () => {
     expect(parseListText(text)).toEqual([{ name: 'Möhren', quantity: '500 g' }]);
   });
 
+  it('zerlegt auch lange Komma-Listen, aber keine Sätze mit Kommas', () => {
+    const long =
+      'Butter,Joghurt,Feta,Sahne,Reis,Nudeln,Zahnpasta,Tomaten,Zitronen,Feldsalat,Kaffee,Brot';
+    expect(parseListText(long).map((i) => i.name)).toHaveLength(12);
+    expect(
+      parseListText('Wenn du magst, kannst du das morgen holen, dann ist es für Samstag da'),
+    ).toEqual([]);
+  });
+
   it('zerlegt Komma-Listen, auch kleingeschrieben', () => {
     expect(parseListText('milch, eier, brot').map((i) => i.name)).toEqual([
       'Milch',

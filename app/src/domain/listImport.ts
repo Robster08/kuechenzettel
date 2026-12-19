@@ -51,15 +51,20 @@ export function parseListText(input: string): ParsedListItem[] {
     let text = cleaned.replace(/[!?]+$/, '').trim();
     if (!text || heading || text.endsWith(':')) continue;
     if (CHATTY.test(text) || TITLE.test(text)) continue;
+    // Mehrere Kommas ohne Zahlen, jedes Stück kurz: eine Komma-Liste („milch, eier, brot“) –
+    // die darf auch lang sein. Ein Satz mit Kommas hat längere Stücke.
+    const pieces = text.split(',').filter((p) => p.trim());
+    const commaList =
+      !/\d/.test(text) &&
+      pieces.length >= 3 &&
+      pieces.every((p) => p.trim().length <= MAX_NAME && p.trim().split(/\s+/).length <= 4);
     // Lange Sätze sind keine Listeneinträge („Lass mich wissen, ob …“).
-    if (text.length > 80 || text.split(/\s+/).length > 8) continue;
+    if (!commaList && (text.length > 80 || text.split(/\s+/).length > 8)) continue;
 
     // „Milch 2x“, „Milch x2“ → „Milch 2“
     text = text.replace(/\s+(?:(\d+)\s*x|x\s*(\d+))$/i, (_, a: string, b: string) => ` ${a ?? b}`);
 
-    // Mehrere Kommas ohne Zahlen: eine Komma-Liste („milch, eier, brot“).
-    const parts =
-      !/\d/.test(text) && (text.match(/,/g) ?? []).length >= 2 ? text.split(',') : [text];
+    const parts = commaList ? pieces : [text];
     for (const part of parts) {
       for (const p of parseIngredientLine(part)) {
         items.push({ name: p.name, quantity: p.quantity });

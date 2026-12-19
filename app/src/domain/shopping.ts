@@ -330,3 +330,11 @@ export function importUndoChange(
   if (!before) return { state: 'removed' };
   return { ...before };
 }
+
+/** Teilt Einträge in Zeilen zu je `size` (Kachel-Ansicht); `size` 1 = eine Zeile je Eintrag. */
+export function chunkRows<T>(entries: T[], size: number): T[][] {
+  const step = Math.max(1, Math.floor(size));
+  const rows: T[][] = [];
+  for (let i = 0; i < entries.length; i += step) rows.push(entries.slice(i, i + step));
+  return rows;
+}

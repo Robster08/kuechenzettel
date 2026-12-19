@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  chunkRows,
   moveCategory,
   recentCutoff,
   recentTapAction,
@@ -316,5 +317,19 @@ describe('importUndoChange', () => {
     expect(importUndoChange(null, after, { state: 'done', note: '500 g' })).toBeNull();
     expect(importUndoChange(null, after, { state: 'open', note: '1 kg' })).toBeNull();
     expect(importUndoChange(null, after, null)).toBeNull();
+  });
+});
+
+describe('chunkRows', () => {
+  it('teilt in Zeilen zu je drei, die letzte darf kürzer sein', () => {
+    expect(chunkRows([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
+  });
+
+  it('macht bei Größe 1 eine Zeile je Eintrag', () => {
+    expect(chunkRows(['a', 'b'], 1)).toEqual([['a'], ['b']]);
+  });
+
+  it('gibt bei leerer Liste keine Zeilen zurück', () => {
+    expect(chunkRows([], 3)).toEqual([]);
   });
 });

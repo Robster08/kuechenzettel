@@ -32,6 +32,7 @@ import {
 import { normalizeItemName } from '@/domain/names';
 import { suggestUnit } from '@/domain/quantity';
 import {
+  chunkRows,
   groupByCategory,
   parseQuickInput,
   recentCutoff,
@@ -66,10 +67,11 @@ import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
-import { rememberUnit, rememberedUnit, useShowAddedBy } from '@/lib/preferences';
+import { rememberUnit, rememberedUnit, useShoppingView, useShowAddedBy } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { ListImportDialog } from '@/ui/ListImportDialog';
 import { QuantityDialog } from '@/ui/QuantityDialog';
+import { ShoppingTile } from '@/ui/ShoppingTile';
 import { SwipeAction } from '@/ui/SwipeAction';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 import { useSync } from '@/sync/SyncProvider';
@@ -209,10 +211,35 @@ export default function ShoppingListScreen() {
       ),
     [catalog, openItems],
   );
+  // Kacheln: je Bereich Zeilen mit 3 (Einkaufsmodus: 2) Kacheln; Liste: eine Zeile je Eintrag.
+  const [view] = useShoppingView();
+  const tiles = view === 'tiles';
+  const columns = tiles ? (shoppingMode ? 2 : 3) : 1;
   const sections = useMemo(
-    () => groupByCategory(openItems, categories, de.shopping.other),
-    [openItems, categories],
+    () =>
+      groupByCategory(openItems, categories, de.shopping.other).map((section) => ({
+        ...section,
+        data: chunkRows(section.data, columns),
+      })),
+    [openItems, categories, columns],
   );
+
+  /** Hinweise an einem Eintrag: „da“ (laut Vorrat zuhause, C1), Herkunft, Farbpunkt der Person. */
+  function marksOf(entry: (typeof openItems)[number]) {
+    const dotColor = showAddedBy && entry.addedBy ? memberColors[entry.addedBy] : undefined;
+    return {
+      inPantry: entry.pantryStatus === 'available',
+      sourceIcon:
+        entry.source === 'pantry'
+          ? 'home-outline'
+          : entry.source === 'recipe'
+            ? 'book-open-variant'
+            : null,
+      sourceLabel: entry.source === 'pantry' ? de.shopping.fromPantry : de.shopping.fromRecipe,
+      dotColor,
+      dotLabel: entry.addedBy === actor.userId ? de.shopping.addedByMe : de.shopping.addedByOther,
+    };
+  }
 
   function report(result: AddResult | null, quantityChosen = false) {
     setText('');
@@ -410,10 +437,8 @@ export default function ShoppingListScreen() {
 
       <SectionList
         sections={sections}
-        keyExtractor={(entry) => entry.id}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
         ListFooterComponent={
           recent.length > 0 ? (
             <List.Accordion
@@ -448,16 +473,38 @@ export default function ShoppingListScreen() {
             {section.title.toUpperCase()}
           </List.Subheader>
         )}
-        renderItem={({ item: entry }) => {
-          const dotColor = showAddedBy && entry.addedBy ? memberColors[entry.addedBy] : undefined;
-          const sourceIcon =
-            entry.source === 'pantry'
-              ? 'home-outline'
-              : entry.source === 'recipe'
-                ? 'book-open-variant'
-                : null;
-          // Hinweis „da“: steht auf der Liste, ist laut Vorrat aber schon zuhause (C1).
-          const inPantry = entry.pantryStatus === 'available';
+        renderItem={({ item: row }) => {
+          if (tiles) {
+            return (
+              <View style={styles.tileRow}>
+                {row.map((entry) => {
+                  const marks = marksOf(entry);
+                  return (
+                    <ShoppingTile
+                      key={entry.id}
+                      name={entry.itemName}
+                      note={entry.note}
+                      inPantry={marks.inPantry}
+                      sourceIcon={marks.sourceIcon}
+                      sourceLabel={marks.sourceLabel}
+                      dotColor={marks.dotColor}
+                      dotLabel={marks.dotLabel}
+                      big={shoppingMode}
+                      onPress={() => onCheckOff(entry.id, entry.itemName)}
+                      onLongPress={() => openQuantity(entry.id)}
+                      accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}`}
+                    />
+                  );
+                })}
+                {/* Leere Plätze, damit die letzte Zeile dieselbe Kachelbreite hat. */}
+                {Array.from({ length: columns - row.length }, (_, i) => (
+                  <View key={`gap-${i}`} style={styles.flex} />
+                ))}
+              </View>
+            );
+          }
+          const entry = row[0];
+          const { inPantry, sourceIcon, sourceLabel, dotColor, dotLabel } = marksOf(entry);
           const inPantryColors = pantryStatusColors('available', theme.dark);
           return (
             <SwipeAction
@@ -465,12 +512,24 @@ export default function ShoppingListScreen() {
               onSwipe={() => onRemove(entry.id, entry.itemName)}
             >
               <List.Item
-                title={entry.itemName}
-                description={entry.note ?? undefined}
+                // Kompakt: Menge in derselben Zeile; im Einkaufsmodus groß und zweizeilig.
+                title={
+                  shoppingMode || !entry.note ? (
+                    entry.itemName
+                  ) : (
+                    <Text variant="bodyLarge">
+                      {entry.itemName}
+                      <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {`  ${entry.note}`}
+                      </Text>
+                    </Text>
+                  )
+                }
+                description={shoppingMode ? (entry.note ?? undefined) : undefined}
                 // Deckend, damit die rote Wisch-Fläche erst beim Wischen sichtbar wird.
                 style={[
                   { backgroundColor: theme.colors.background },
-                  shoppingMode && styles.bigRow,
+                  shoppingMode ? styles.bigRow : styles.compactRow,
                 ]}
                 titleStyle={shoppingMode ? styles.bigTitle : undefined}
                 descriptionStyle={shoppingMode ? styles.bigDescription : undefined}
@@ -494,25 +553,14 @@ export default function ShoppingListScreen() {
                         </Text>
                       ) : null}
                       {sourceIcon ? (
-                        <View
-                          accessible
-                          accessibilityLabel={
-                            entry.source === 'pantry'
-                              ? de.shopping.fromPantry
-                              : de.shopping.fromRecipe
-                          }
-                        >
+                        <View accessible accessibilityLabel={sourceLabel}>
                           <List.Icon icon={sourceIcon} color={theme.colors.onSurfaceVariant} />
                         </View>
                       ) : null}
                       {dotColor ? (
                         <View
                           style={[styles.dot, { backgroundColor: dotColor }]}
-                          accessibilityLabel={
-                            entry.addedBy === actor.userId
-                              ? de.shopping.addedByMe
-                              : de.shopping.addedByOther
-                          }
+                          accessibilityLabel={dotLabel}
                         />
                       ) : null}
                     </View>
@@ -522,7 +570,11 @@ export default function ShoppingListScreen() {
             </SwipeAction>
           );
         }}
-        ItemSeparatorComponent={Divider}
+        keyExtractor={(row) => row[0].id}
+        ItemSeparatorComponent={tiles ? () => <View style={styles.tileGap} /> : Divider}
+        contentContainerStyle={
+          sections.length === 0 ? styles.emptyContainer : tiles ? styles.tileList : undefined
+        }
         stickySectionHeadersEnabled
       />
 
@@ -640,6 +692,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   bigRow: { paddingVertical: 14 },
+  compactRow: { paddingVertical: 0 },
+  tileList: { paddingHorizontal: 8, paddingBottom: 8 },
+  tileRow: { flexDirection: 'row', gap: 6 },
+  tileGap: { height: 6 },
   bigTitle: { fontSize: 22 },
   bigDescription: { fontSize: 16 },
   done: { textDecorationLine: 'line-through' },

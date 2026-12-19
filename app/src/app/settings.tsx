@@ -18,7 +18,13 @@ import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
-import { EXPIRY_DAY_OPTIONS, useExpiryDays, useShowAddedBy } from '@/lib/preferences';
+import {
+  EXPIRY_DAY_OPTIONS,
+  useExpiryDays,
+  useShoppingView,
+  useShowAddedBy,
+  type ShoppingView,
+} from '@/lib/preferences';
 import { ReleaseNotesDialog } from '@/ui/ReleaseNotesDialog';
 
 const appVersion = Constants.expoConfig?.version ?? '–';
@@ -39,6 +45,7 @@ export default function SettingsScreen() {
   const catalog = useCatalogCounts(household?.id ?? '');
   const outboxCounts = useOutboxCounts();
   const [showAddedBy, setShowAddedBy] = useShowAddedBy();
+  const [shoppingView, setShoppingView] = useShoppingView();
   const [expiryDays, setExpiryDays] = useExpiryDays();
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,6 +100,21 @@ export default function SettingsScreen() {
           onPress={() => router.push('/locations')}
           left={(props) => <List.Icon {...props} icon="fridge-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
+        />
+        <List.Item
+          title={de.settings.shoppingView}
+          description={de.settings.shoppingViewHint}
+          left={(props) => <List.Icon {...props} icon="view-grid-outline" />}
+        />
+        <SegmentedButtons
+          style={styles.segments}
+          density="small"
+          value={shoppingView}
+          onValueChange={(value) => setShoppingView(value as ShoppingView)}
+          buttons={[
+            { value: 'tiles', label: de.settings.shoppingViewTiles, icon: 'view-grid-outline' },
+            { value: 'list', label: de.settings.shoppingViewList, icon: 'format-list-bulleted' },
+          ]}
         />
         <List.Item
           title={de.settings.showAddedBy}

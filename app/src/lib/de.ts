@@ -212,6 +212,11 @@ export const de = {
     categoriesHint: 'Reihenfolge wie euer Weg durch den Laden',
     showAddedBy: 'Wer hat’s hinzugefügt',
     showAddedByHint: 'Farbpunkt je Person an den Listeneinträgen',
+    shoppingView: 'Ansicht der Einkaufsliste',
+    shoppingViewHint:
+      'Kacheln zeigen mehr auf einen Blick, die Liste erlaubt Wischen zum Entfernen',
+    shoppingViewTiles: 'Kacheln',
+    shoppingViewList: 'Liste',
     locations: 'Lagerorte',
     locationsHint: 'Anlegen, umbenennen, sortieren',
     expiryDays: 'Läuft bald ab',
@@ -233,6 +238,13 @@ export const de = {
     title: 'Neuigkeiten',
     close: 'Schließen',
     entries: [
+      {
+        date: '20.12.2026',
+        items: [
+          'Einkaufsliste als Kacheln: deutlich mehr Einträge auf einen Blick. Antippen hakt ab, lange drücken ändert Menge oder nimmt von der Liste. Umschalten auf die kompakte Liste in den Einstellungen.',
+          'Lange Komma-Listen („Butter, Joghurt, Feta, …“) werden auch ohne KI erkannt.',
+        ],
+      },
       {
         date: '19.12.2026',
         items: [

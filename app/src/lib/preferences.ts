@@ -84,3 +84,20 @@ export function usePantryGrouping(): [PantryGrouping, (value: PantryGrouping) =>
   };
   return [value, set];
 }
+
+const KEY_SHOPPING_VIEW = 'kuechenzettel.pref.shoppingView';
+export type ShoppingView = 'tiles' | 'list';
+
+function readShoppingView(): ShoppingView {
+  return localStorage.getItem(KEY_SHOPPING_VIEW) === 'list' ? 'list' : 'tiles';
+}
+
+/** Einkaufsliste als Kacheln oder kompakte Liste – Standard: Kacheln. */
+export function useShoppingView(): [ShoppingView, (value: ShoppingView) => void] {
+  const value = useSyncExternalStore(subscribe, readShoppingView);
+  const set = (next: ShoppingView) => {
+    localStorage.setItem(KEY_SHOPPING_VIEW, next);
+    listeners.forEach((l) => l());
+  };
+  return [value, set];
+}
