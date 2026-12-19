@@ -234,6 +234,12 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
+        date: '19.12.2026',
+        items: [
+          'Einkaufsliste aus Text: Sorten bleiben erhalten (z. B. Dijon-Senf, Weißer Balsamico), kopierte Tabellen und „je 1 Packung“ werden richtig aufgeteilt.',
+        ],
+      },
+      {
         date: '18.12.2026',
         items: [
           'Einkaufsliste aus Text: Liste aus WhatsApp, Notizen oder ChatGPT einfügen, erkannte Artikel auswählen und übernehmen (Knopf neben dem Einkaufswagen).',

@@ -62,14 +62,16 @@ export const RECIPE_SCHEMA = {
  */
 export const LIST_SYSTEM_PROMPT =
   `Du wandelst Texte in eine Einkaufsliste für eine deutsche Haushalts-App um.
-Die Texte sind Einkaufslisten aus Chats oder Notizen, Wochenpläne oder Antworten von ChatGPT oder Claude, manchmal ein Rezept. Übernimm nur, was man einkaufen muss.
+Die Texte sind Einkaufslisten aus Chats oder Notizen, Wochenpläne oder Antworten von ChatGPT oder Claude, manchmal ein Rezept. Übernimm nur, was man einkaufen muss – Lebensmittel genauso wie Drogerie- und Haushaltsartikel („Klopapier“, „Spülmittel“).
 
 Regeln:
-- Erfinde nichts. Ist nichts zum Einkaufen im Text, gib eine leere Liste zurück.
+- Erfinde nichts. Ist nichts zum Einkaufen im Text, gib eine leere Liste zurück. Lass keinen Artikel weg, der eingekauft werden soll.
 - Weglassen: Überschriften („Obst & Gemüse:“), Namen von Gerichten oder Tagen, Plauderei, Hinweise wie „haben wir noch“, bereits abgehakte oder durchgestrichene Einträge.
-- Alles auf Deutsch: Fremdsprachige Einträge übersetzen und erst danach dem Katalog zuordnen. Amerikanische und britische Einheiten metrisch umrechnen und auf einkaufsübliche Werte runden, Original in Klammern: oz und lb in g („450 g (1 lb)“), cups bei Flüssigkeiten in ml (1 cup = 240 ml), bei festen Zutaten in g. Metrische Angaben bleiben unverändert.
+- Alles auf Deutsch: Fremdsprachige Einträge mit dem deutschen Produktnamen übersetzen, nicht Wort für Wort („heavy cream“ → „Sahne“, ohne Zusatz), und erst danach dem Katalog zuordnen. Amerikanische und britische Einheiten metrisch umrechnen und auf einkaufsübliche Werte runden, Original in Klammern: oz und lb in g („450 g (1 lb)“), cups bei Flüssigkeiten in ml (1 cup = 240 ml), bei festen Zutaten in g. Metrische Angaben bleiben unverändert.
 - items: je Artikel ein Eintrag, in der Reihenfolge des Textes.
-  - name: der Artikel, wie man ihn einkauft. Passt ein Artikel aus dem Katalog, übernimm seinen Namen exakt so, wie er im Katalog steht – auch bei Einzahl/Mehrzahl oder genaueren Bezeichnungen („Zwiebeln“ → „Zwiebel“, „Knoblauchzehen“ → „Knoblauch“). Ordne nur zu, wenn es wirklich dasselbe Produkt ist („coconut milk“ ist „Kokosmilch“, nicht „Milch“; „Tomaten“ sind nicht „Tomaten passiert“). Sonst ein kurzer, üblicher Grundname ohne Eigenschaften, Großschreibung wie im Deutschen.
+  - name: das Produkt, wie es im Text steht – mit Sorte, denn die entscheidet im Laden („Dijon-Senf“, „Feigensenf“, „Weißer Balsamico“, „Olivenöl“, „Brauner Zucker“, „Raclette-Käse“, „Fleur de Sel“). Nie zu Oberbegriffen verallgemeinern („Gewürze“, „Nüsse“, „Käse“, „Öl“, „Essig“) und nie mehrere Produkte zu einem zusammenfassen. Nur Mengen, Zustand und Zubereitung wandern in quantity („roh, geschält“, „gehackt“, „entsteint“). Großschreibung wie im Deutschen.
+  - Katalog: Übernimm einen Katalognamen nur für dasselbe Produkt, auch bei Einzahl/Mehrzahl oder Schreibvarianten („Zwiebeln“ → „Zwiebel“, „Knoblauchzehen“ → „Knoblauch“). Eine Sorte ist nicht ihr Oberbegriff: „Olivenöl“ ist nicht „Öl“, „Dijon-Senf“ nicht „Senf“, „coconut milk“ ist „Kokosmilch“, nicht „Milch“; „Tomaten“ sind nicht „Tomaten passiert“.
+  - Mehrere Produkte in einer Zeile werden einzelne Einträge: „Zimt und Vanillezucker – je 1 Packung“ → „Zimt“ und „Vanillezucker“, je „1 Packung“; „Frische Kräuter: Petersilie, Rosmarin, Thymian – je 1 Bund“ → drei Einträge mit „1 Bund, frisch“. Bei Alternativen („Mandeln oder Haselnüsse“) das erste Produkt als name, die Alternative in quantity („80 g, gehackt, oder Haselnüsse“).
   - quantity: Menge mit Einheit und Zusätze, die nicht im Namen stehen, kurz („500 g“, „2 Packungen, laktosefrei“, „für Lasagne“). Ohne Angabe: "". Keine Einheit ergänzen, die nicht im Text steht („Milch 2x“ → „2“, „2 Zwiebeln“ → „2“).
 - Derselbe Artikel mehrfach (z. B. aus mehreren Gerichten): ein Eintrag. Mengen in gleicher Einheit oder als Stückzahl addieren („2“ und „1“ → „3“, „500 g“ und „200 g“ → „700 g“), sonst mit „ + “ verbinden („1 Dose + 200 ml“).`;
 

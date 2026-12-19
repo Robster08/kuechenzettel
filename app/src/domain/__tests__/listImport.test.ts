@@ -73,6 +73,45 @@ describe('parseListText', () => {
     expect(milk?.quantity.length).toBeLessThanOrEqual(120);
   });
 
+  it('liest kopierte Tabellen (Tabulator): Name und Menge getrennt, Zusätze hinter die Menge', () => {
+    const text = [
+      'Feldsalat\t500 g (4–5 Beutel)',
+      'Garnelen, roh, geschält\t500 g',
+      'Rote Bete, Scheiben\t1 Glas',
+      'Weißer Balsamico\t1 Flasche',
+      'Birnen (Conference)\t5 Stück',
+    ].join('\n');
+    expect(parseListText(text)).toEqual([
+      { name: 'Feldsalat', quantity: '500 g (4–5 Beutel)' },
+      { name: 'Garnelen', quantity: '500 g, roh, geschält' },
+      { name: 'Rote Bete', quantity: '1 Glas, Scheiben' },
+      { name: 'Weißer Balsamico', quantity: '1 Flasche' },
+      { name: 'Birnen', quantity: '5 Stück, Conference' },
+    ]);
+  });
+
+  it('teilt „je“-Zeilen und Oberbegriffe mit Doppelpunkt in einzelne Artikel', () => {
+    const text = [
+      'Frische Kräuter: Petersilie, Rosmarin, Thymian\tje 1 Bund',
+      'Zimt und Vanillezucker\tje 1 Packung',
+    ].join('\n');
+    expect(parseListText(text)).toEqual([
+      { name: 'Petersilie', quantity: '1 Bund' },
+      { name: 'Rosmarin', quantity: '1 Bund' },
+      { name: 'Thymian', quantity: '1 Bund' },
+      { name: 'Zimt', quantity: '1 Packung' },
+      { name: 'Vanillezucker', quantity: '1 Packung' },
+    ]);
+  });
+
+  it('liest Markdown-Tabellen ohne Kopf- und Trennzeile', () => {
+    const text = '| Artikel | Menge |\n|---|---|\n| **Butter** | 250 g |\n| Dijon-Senf | 1 Glas |';
+    expect(parseListText(text)).toEqual([
+      { name: 'Butter', quantity: '250 g' },
+      { name: 'Dijon-Senf', quantity: '1 Glas' },
+    ]);
+  });
+
   it('gibt bei leerem Text nichts zurück', () => {
     expect(parseListText('  \n\nEinkaufsliste:\n')).toEqual([]);
   });

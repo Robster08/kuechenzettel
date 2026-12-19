@@ -41,6 +41,12 @@ const CHECKBOX = /^\s*(?:[-*]\s*)?\[[ xX]?\]\s*|^\s*[☐☑✓✔]\s*/u;
 export function parseListText(input: string): ParsedListItem[] {
   const items: ParsedListItem[] = [];
   for (const raw of input.split(/\r?\n/)) {
+    // Tabelle (aus ChatGPT kopiert oder Markdown): Spalte 1 = Artikel, Spalte 2 = Menge.
+    const columns = tableColumns(raw);
+    if (columns) {
+      items.push(...fromColumns(columns.name, columns.quantity));
+      continue;
+    }
     const { text: cleaned, heading } = cleanImportLine(raw.replace(CHECKBOX, ''));
     let text = cleaned.replace(/[!?]+$/, '').trim();
     if (!text || heading || text.endsWith(':')) continue;
@@ -61,6 +67,73 @@ export function parseListText(input: string): ParsedListItem[] {
     }
   }
   return mergeParsed(items).slice(0, MAX_ITEMS);
+}
+
+/** Kopfzeilen von Tabellen („Artikel | Menge“) – keine Artikel. */
+const TABLE_HEADER = /^(?:artikel|zutat(?:en)?|produkt|lebensmittel|was|item|ingredient)$/i;
+
+/**
+ * Zeile einer Tabelle in Name und Menge zerlegen: Tabulator („Butter⇥250 g“) oder Markdown
+ * („| Butter | 250 g |“). Trennzeilen („|---|---|“) und Kopfzeilen ergeben null wie normale Zeilen
+ * – die Kopfzeile wird über `TABLE_HEADER` erkannt und als leere Spalte übersprungen.
+ */
+function tableColumns(line: string): { name: string; quantity: string } | null {
+  // Echte Tabellenzeilen sind kurz; begrenzt auch die Zahl der Artikel aus einer Zeile.
+  const raw = line.slice(0, 300);
+  let cells: string[];
+  if (raw.includes('\t')) {
+    cells = raw.split('\t');
+  } else if (/^\s*\|.*\|\s*$/.test(raw)) {
+    cells = raw.trim().slice(1, -1).split('|');
+  } else {
+    return null;
+  }
+  cells = cells.map((c) => c.trim()).filter(Boolean);
+  const [first = '', second = ''] = cells;
+  // Trennzeile oder Kopfzeile: als Tabelle erkannt, aber ohne Artikel.
+  if (!first || /^[-:\s]+$/.test(first) || TABLE_HEADER.test(first)) {
+    return { name: '', quantity: '' };
+  }
+  return { name: first, quantity: second };
+}
+
+/**
+ * Artikel aus einer Tabellenzeile. „Frische Kräuter: Petersilie, Rosmarin, Thymian⇥je 1 Bund“ →
+ * drei Artikel mit „1 Bund“; „Zimt und Vanillezucker⇥je 1 Packung“ → zwei. Zusätze im Namen
+ * („Garnelen, roh, geschält“, „Birnen (Conference)“) wandern hinter die Menge.
+ */
+function fromColumns(nameColumn: string, quantityColumn: string): ParsedListItem[] {
+  const name = cleanImportLine(nameColumn).text;
+  if (!name) return [];
+  let quantity = cleanImportLine(quantityColumn).text;
+  const each = /^je\s+/i.test(quantity);
+  if (each) quantity = quantity.replace(/^je\s+/i, '');
+
+  // „Frische Kräuter: A, B, C“ → A, B, C (Oberbegriff vor dem Doppelpunkt fällt weg).
+  const colon = name.indexOf(':');
+  if (colon > 0 && name.slice(colon + 1).trim()) {
+    return name
+      .slice(colon + 1)
+      .split(/\s*(?:,|\bund\b|&)\s*/)
+      .filter((p) => p.trim())
+      .map((p) => ({ name: displayItemName(p), quantity }));
+  }
+  // „je“: mehrere Artikel mit derselben Menge („Zimt und Vanillezucker“).
+  const parts = each ? name.split(/\s*(?:,|\bund\b|&)\s*/).filter((p) => p.trim()) : [name];
+  return parts.flatMap((part) => {
+    // In der Namensspalte ist alles nach dem ersten Komma ein Zusatz („Rote Bete, Scheiben“).
+    const comma = part.indexOf(',');
+    const base = comma > 0 ? part.slice(0, comma) : part;
+    const extra = comma > 0 ? part.slice(comma + 1).trim() : '';
+    const [parsed] = parseIngredientLine(base);
+    if (!parsed) return [];
+    return [
+      {
+        name: parsed.name,
+        quantity: [quantity, parsed.quantity, extra].filter(Boolean).join(', '),
+      },
+    ];
+  });
 }
 
 function mergeParsed(items: ParsedListItem[]): ParsedListItem[] {
