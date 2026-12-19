@@ -51,6 +51,10 @@ export function parseListText(input: string): ParsedListItem[] {
     let text = cleaned.replace(/[!?]+$/, '').trim();
     if (!text || heading || text.endsWith(':')) continue;
     if (CHATTY.test(text) || TITLE.test(text)) continue;
+    // Einleitung vor einer Komma-Liste weg („Bring bitte noch mit: Eier, Quark“, „Kühlregal:
+    // Milch, Butter“). Ohne Komma dahinter bleibt es eine Menge („Mehl: 200 g“).
+    const lead = text.match(/^[^:,]+:\s*(.*,.*)$/);
+    if (lead) text = lead[1].trim();
     // Mehrere Kommas ohne Zahlen, jedes Stück kurz: eine Komma-Liste („milch, eier, brot“) –
     // die darf auch lang sein. Ein Satz mit Kommas hat längere Stücke.
     const pieces = text.split(',').filter((p) => p.trim());

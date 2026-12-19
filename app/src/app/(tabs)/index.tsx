@@ -67,6 +67,7 @@ import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
+import { clearPendingShare, usePendingShare } from '@/lib/pendingShare';
 import { rememberUnit, rememberedUnit, useShoppingView, useShowAddedBy } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { ListImportDialog } from '@/ui/ListImportDialog';
@@ -147,6 +148,8 @@ export default function ShoppingListScreen() {
 
   // Einkaufsliste aus Text: erst Eingabe-Blatt, dann Vorschau mit Haken.
   const [pasting, setPasting] = useState(false);
+  // Aus einer anderen App geteilt (ShareDialog): Import-Blatt mit dem Text öffnen, sofort erkennen.
+  const sharedForList = usePendingShare('list');
   const [preview, setPreview] = useState<{ entries: ListImportEntry[]; fallback: boolean } | null>(
     null,
   );
@@ -169,6 +172,7 @@ export default function ShoppingListScreen() {
     const entries = entriesFromParsed(parsed, catalog);
     if (entries.length === 0) return false;
     setPasting(false);
+    clearPendingShare();
     setPreview({ entries, fallback });
     return true;
   }
@@ -626,8 +630,10 @@ export default function ShoppingListScreen() {
         {notice?.text}
       </Snackbar>
 
-      {pasting ? (
+      {pasting || sharedForList ? (
         <TextImportDialog
+          key={sharedForList ? 'shared' : 'manual'}
+          initialText={sharedForList?.text}
           texts={{
             title: de.shopping.fromTextTitle,
             hint: de.shopping.fromTextHint,
@@ -638,7 +644,10 @@ export default function ShoppingListScreen() {
             cancel: de.shopping.cancel,
           }}
           onImport={importText}
-          onDismiss={() => setPasting(false)}
+          onDismiss={() => {
+            setPasting(false);
+            clearPendingShare();
+          }}
         />
       ) : null}
       {preview ? (

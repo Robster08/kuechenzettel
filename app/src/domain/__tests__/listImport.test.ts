@@ -44,6 +44,13 @@ describe('parseListText', () => {
     ).toEqual([]);
   });
 
+  it('lässt die Einleitung einer geteilten Nachricht weg', () => {
+    expect(
+      parseListText('Bring bitte noch mit: Eier, Quark, Gurke, Paprika').map((i) => i.name),
+    ).toEqual(['Eier', 'Quark', 'Gurke', 'Paprika']);
+    expect(parseListText('Mehl: 200 g')).toEqual([{ name: 'Mehl', quantity: '200 g' }]);
+  });
+
   it('zerlegt Komma-Listen, auch kleingeschrieben', () => {
     expect(parseListText('milch, eier, brot').map((i) => i.name)).toEqual([
       'Milch',

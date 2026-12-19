@@ -1,4 +1,5 @@
 import { SplashScreen, Stack } from 'expo-router';
+import { ShareIntentProvider } from 'expo-share-intent';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,6 +10,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
 import { SyncProvider } from '@/sync/SyncProvider';
+import { ShareDialog } from '@/ui/ShareDialog';
 import { darkTheme, lightTheme } from '@/ui/theme';
 
 // Startbildschirm stehen lassen, bis feststeht, ob eine Sitzung gespeichert ist – sonst blitzt kurz
@@ -24,22 +26,26 @@ export default function RootLayout() {
   const theme = scheme === 'dark' ? darkTheme : lightTheme;
 
   return (
-    // Wurzel für Gesten (Wischen im Vorrat); muss außen um alles liegen.
-    <GestureHandlerRootView style={styles.root}>
-      <PaperProvider theme={theme}>
-        <StatusBar style="auto" />
-        <DatabaseGate>
-          <AuthProvider>
-            <HouseholdProvider>
-              <SyncProvider>
-                <SplashScreenController />
-                <RootNavigator />
-              </SyncProvider>
-            </HouseholdProvider>
-          </AuthProvider>
-        </DatabaseGate>
-      </PaperProvider>
-    </GestureHandlerRootView>
+    // Teilen aus anderen Apps (M3b): Der Provider muss außen liegen, damit ein geteilter Inhalt
+    // auch beim Kaltstart ankommt; angezeigt wird er erst in `RootNavigator` (ShareDialog).
+    <ShareIntentProvider>
+      {/* Wurzel für Gesten (Wischen im Vorrat); muss außen um alles liegen. */}
+      <GestureHandlerRootView style={styles.root}>
+        <PaperProvider theme={theme}>
+          <StatusBar style="auto" />
+          <DatabaseGate>
+            <AuthProvider>
+              <HouseholdProvider>
+                <SyncProvider>
+                  <SplashScreenController />
+                  <RootNavigator />
+                </SyncProvider>
+              </HouseholdProvider>
+            </AuthProvider>
+          </DatabaseGate>
+        </PaperProvider>
+      </GestureHandlerRootView>
+    </ShareIntentProvider>
   );
 }
 
@@ -66,61 +72,65 @@ function RootNavigator() {
   const { household } = useHousehold();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session && !!household}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="settings"
-          options={{
-            headerShown: true,
-            title: de.settings.title,
-            headerStyle: { backgroundColor: theme.colors.surface },
-            headerTintColor: theme.colors.onSurface,
-          }}
-        />
-        <Stack.Screen
-          name="locations"
-          options={{
-            headerShown: true,
-            title: de.locations.title,
-            headerStyle: { backgroundColor: theme.colors.surface },
-            headerTintColor: theme.colors.onSurface,
-          }}
-        />
-        <Stack.Screen
-          name="categories"
-          options={{
-            headerShown: true,
-            title: de.categories.title,
-            headerStyle: { backgroundColor: theme.colors.surface },
-            headerTintColor: theme.colors.onSurface,
-          }}
-        />
-        {/* Titel und Knöpfe setzen die Rezept-Screens selbst (Stack.Screen im Screen). */}
-        <Stack.Screen
-          name="recipe/[id]"
-          options={{
-            headerShown: true,
-            headerStyle: { backgroundColor: theme.colors.surface },
-            headerTintColor: theme.colors.onSurface,
-          }}
-        />
-        <Stack.Screen
-          name="recipe-form"
-          options={{
-            headerShown: true,
-            headerStyle: { backgroundColor: theme.colors.surface },
-            headerTintColor: theme.colors.onSurface,
-          }}
-        />
-      </Stack.Protected>
-      <Stack.Protected guard={!!session && !household}>
-        <Stack.Screen name="onboarding" />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" />
-        <Stack.Screen name="auth/callback" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!!session && !!household}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="settings"
+            options={{
+              headerShown: true,
+              title: de.settings.title,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+            }}
+          />
+          <Stack.Screen
+            name="locations"
+            options={{
+              headerShown: true,
+              title: de.locations.title,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+            }}
+          />
+          <Stack.Screen
+            name="categories"
+            options={{
+              headerShown: true,
+              title: de.categories.title,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+            }}
+          />
+          {/* Titel und Knöpfe setzen die Rezept-Screens selbst (Stack.Screen im Screen). */}
+          <Stack.Screen
+            name="recipe/[id]"
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+            }}
+          />
+          <Stack.Screen
+            name="recipe-form"
+            options={{
+              headerShown: true,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session && !household}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="auth/callback" />
+        </Stack.Protected>
+      </Stack>
+      {/* Geteilte Inhalte erst zeigen, wenn Rezept und Liste erreichbar sind. */}
+      {session && household ? <ShareDialog /> : null}
+    </>
   );
 }

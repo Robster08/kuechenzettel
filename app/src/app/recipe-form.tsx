@@ -28,10 +28,12 @@ import {
 } from '@/domain/recipes';
 import { isEmptyRecipe } from '@/domain/recipeImport';
 import { draftFromParsed, parseRecipeText, type ParsedRecipe } from '@/domain/recipeText';
+import { withSource } from '@/domain/sharedText';
 import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { importRecipeWithAi } from '@/lib/ai';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { takePendingShare } from '@/lib/pendingShare';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 
 /**
@@ -55,14 +57,21 @@ export default function RecipeFormScreen() {
   const [initial] = useState<RecipeDraft>(
     () => (recipeId ? loadRecipeDraft(recipeId) : null) ?? emptyDraft(),
   );
-  const [draft, setDraft] = useState<RecipeDraft>(initial);
+  // Geteilt (ShareDialog öffnet das Formular dafür neu): Link als Quelle in die Notizen,
+  // Text gleich erkennen; bei nur einem Link bleibt das Blatt zum Einfügen leer.
+  const [sharedContent] = useState(() => (recipeId ? null : takePendingShare('recipe')));
+  const sharedUrl = sharedContent?.url ?? null;
+  const sharedText = sharedContent && !sharedContent.linkOnly ? sharedContent.text : undefined;
+  const [draft, setDraft] = useState<RecipeDraft>(() =>
+    sharedContent ? { ...initial, notes: withSource(initial.notes, sharedUrl) } : initial,
+  );
   const [problems, setProblems] = useState<RecipeProblem[]>([]);
   const [entry, setEntry] = useState('');
   const [entryHint, setEntryHint] = useState<string | null>(null);
   // Gespeichert (Id des Rezepts) oder verworfen: dann darf der Screen ohne Rückfrage zu.
   const [savedId, setSavedId] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
-  const [pasting, setPasting] = useState(false);
+  const [pasting, setPasting] = useState(sharedContent !== null);
   const [importInfo, setImportInfo] = useState<string | null>(null);
   const canImport =
     !recipeId && draft.title === '' && draft.ingredients.length === 0 && draft.steps.length === 0;
@@ -152,7 +161,8 @@ export default function RecipeFormScreen() {
       fallback = true;
     }
     if (isEmptyRecipe(parsed)) return false;
-    const imported = draftFromParsed(parsed, catalog);
+    const recognized = draftFromParsed(parsed, catalog);
+    const imported = { ...recognized, notes: withSource(recognized.notes, sharedUrl) };
     setDraft(imported);
     setProblems([]);
     setImportInfo(
@@ -406,6 +416,7 @@ export default function RecipeFormScreen() {
           }}
           onImport={importText}
           onDismiss={() => setPasting(false)}
+          initialText={sharedText}
         />
       ) : null}
     </KeyboardAvoidingView>

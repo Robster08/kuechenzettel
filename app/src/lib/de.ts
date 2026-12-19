@@ -239,16 +239,12 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
-        date: '20.12.2026',
+        date: '19.12.2026',
         items: [
+          'Teilen: Rezepte und Einkaufslisten aus Instagram, ChatGPT, Claude oder WhatsApp über „Teilen“ → Küchenzettel direkt importieren. Geteilte Links werden als Quelle im Rezept gespeichert.',
           'Einkaufsliste als Kacheln: deutlich mehr Einträge auf einen Blick. Antippen hakt ab, lange drücken ändert Menge oder nimmt von der Liste. Umschalten auf die kompakte Liste in den Einstellungen.',
           'Lange Komma-Listen („Butter, Joghurt, Feta, …“) werden auch ohne KI erkannt.',
           'Neues Design: ruhiges Grau statt Lila, und jeder Ladenbereich hat auf der Einkaufsliste seine eigene Farbe.',
-        ],
-      },
-      {
-        date: '19.12.2026',
-        items: [
           'Einkaufsliste aus Text: Sorten bleiben erhalten (z. B. Dijon-Senf, Weißer Balsamico), kopierte Tabellen und „je 1 Packung“ werden richtig aufgeteilt.',
           'Import rückgängig machen: Nach dem Übernehmen einer Liste nimmt „Rückgängig“ im Hinweis alles wieder zurück.',
         ],
@@ -376,6 +372,16 @@ export const de = {
     cancel: 'Abbrechen',
     deleteTitle: (title: string) => `„${title}“ löschen?`,
     deleteText: 'Zutaten und Schritte werden mit gelöscht. Die Artikel bleiben im Katalog.',
+  },
+  /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
+  share: {
+    title: 'An Küchenzettel geteilt',
+    question: 'Was soll damit passieren?',
+    linkOnly:
+      'Nur ein Link: Was dahinter steht, kann die App noch nicht lesen. Als Rezept wird der Link als Quelle gespeichert – den Rezepttext fügst du danach ein (bei Instagram: Beschreibung kopieren).',
+    asRecipe: 'Als Rezept',
+    toList: 'Auf die Liste',
+    cancel: 'Abbrechen',
   },
   recipeForm: {
     newTitle: 'Neues Rezept',

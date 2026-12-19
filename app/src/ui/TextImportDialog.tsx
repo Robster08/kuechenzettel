@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
@@ -19,6 +19,8 @@ type Props = {
   /** Text übernehmen; false = darin wurde nichts erkannt (Blatt bleibt offen). */
   onImport: (text: string) => Promise<boolean>;
   onDismiss: () => void;
+  /** Vorausgefüllter Text (geteilt aus einer anderen App); wird sofort erkannt. */
+  initialText?: string;
 };
 
 /**
@@ -27,18 +29,25 @@ type Props = {
  * geprüft (Rezeptformular bzw. Vorschau der Einkaufsliste). Während der Erkennung (einige
  * Sekunden) ist das Blatt gesperrt.
  */
-export function TextImportDialog({ texts, onImport, onDismiss }: Props) {
+export function TextImportDialog({ texts, onImport, onDismiss, initialText }: Props) {
   const theme = useTheme();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText ?? '');
   const [nothingFound, setNothingFound] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function apply() {
+  async function apply(input = text) {
     setBusy(true);
-    const found = await onImport(text);
+    const found = await onImport(input);
     setBusy(false);
     setNothingFound(!found);
   }
+
+  // Geteilter Text: einmal beim Öffnen erkennen, ohne dass erst „Erkennen“ getippt werden muss.
+  // Das Blatt wird je Import neu eingeblendet, daher genügt die Fassung vom ersten Rendern.
+  const applyOnOpen = useRef(apply);
+  useEffect(() => {
+    if (initialText?.trim()) void applyOnOpen.current(initialText);
+  }, [initialText]);
 
   return (
     <Portal>
@@ -51,7 +60,7 @@ export function TextImportDialog({ texts, onImport, onDismiss }: Props) {
           <TextInput
             mode="outlined"
             multiline
-            autoFocus
+            autoFocus={!initialText}
             editable={!busy}
             label={texts.label}
             value={text}
