@@ -69,9 +69,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v3
         with:
-          # Feste Version statt „latest“: „latest“ fragt die GitHub-API ohne Anmeldung ab und
-          # scheitert auf geteilten Runnern gelegentlich am Rate-Limit. Beim Aktualisieren der
-          # lokalen CLI (`npx supabase --version`) hier mitziehen.
+          # Feste Version statt „latest“: dieselbe CLI wie lokal und kein ungeprüftes neues
+          # Release (v1 scheiterte mit „latest“ zudem am GitHub-API-Rate-Limit). Beim
+          # Aktualisieren der lokalen CLI (`npx supabase --version`) hier mitziehen.
           version: 3.7.0
       - run: supabase db start
       - run: supabase test db
