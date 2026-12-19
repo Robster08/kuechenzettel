@@ -2,25 +2,26 @@ import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { MD3DarkTheme, MD3LightTheme, PaperProvider, useTheme } from 'react-native-paper';
+import { PaperProvider, useTheme } from 'react-native-paper';
 
 import { DatabaseGate } from '@/db/DatabaseGate';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
 import { SyncProvider } from '@/sync/SyncProvider';
+import { darkTheme, lightTheme } from '@/ui/theme';
 
 // Startbildschirm stehen lassen, bis feststeht, ob eine Sitzung gespeichert ist – sonst blitzt kurz
 // die Anmeldung auf, obwohl man angemeldet ist.
 SplashScreen.preventAutoHideAsync();
 
 /**
- * Wurzel-Layout: stellt das Material-3-Theme (hell/dunkel nach System) und die Sitzung bereit.
+ * Wurzel-Layout: stellt das eigene Material-3-Theme (`ui/theme.ts`, hell/dunkel nach System) und die Sitzung bereit.
  * Expo Router: Jede Datei unter src/app ist ein Screen, _layout.tsx legt die Navigation fest.
  */
 export default function RootLayout() {
   const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? MD3DarkTheme : MD3LightTheme;
+  const theme = scheme === 'dark' ? darkTheme : lightTheme;
 
   return (
     // Wurzel für Gesten (Wischen im Vorrat); muss außen um alles liegen.

@@ -72,6 +72,7 @@ import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { ListImportDialog } from '@/ui/ListImportDialog';
 import { QuantityDialog } from '@/ui/QuantityDialog';
 import { ShoppingTile } from '@/ui/ShoppingTile';
+import { categoryTint } from '@/ui/categoryPalette';
 import { SwipeAction } from '@/ui/SwipeAction';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 import { useSync } from '@/sync/SyncProvider';
@@ -215,13 +216,20 @@ export default function ShoppingListScreen() {
   const [view] = useShoppingView();
   const tiles = view === 'tiles';
   const columns = tiles ? (shoppingMode ? 2 : 3) : 1;
+  // Bunt nach Bereich: Farbe nach Position der Kategorie im Laden (stabil, auch wenn leer).
+  const categoryRank = useMemo(
+    () =>
+      new Map([...categories].sort((a, b) => a.sortOrder - b.sortOrder).map((c, i) => [c.id, i])),
+    [categories],
+  );
   const sections = useMemo(
     () =>
       groupByCategory(openItems, categories, de.shopping.other).map((section) => ({
         ...section,
         data: chunkRows(section.data, columns),
+        tint: categoryTint(categoryRank.get(section.key) ?? null, theme.dark),
       })),
-    [openItems, categories, columns],
+    [openItems, categories, columns, categoryRank, theme.dark],
   );
 
   /** Hinweise an einem Eintrag: „da“ (laut Vorrat zuhause, C1), Herkunft, Farbpunkt der Person. */
@@ -469,11 +477,16 @@ export default function ShoppingListScreen() {
           </Text>
         }
         renderSectionHeader={({ section }) => (
-          <List.Subheader style={{ backgroundColor: theme.colors.background }}>
+          <List.Subheader
+            style={{
+              backgroundColor: theme.colors.background,
+              color: section.tint?.fg ?? theme.colors.onSurfaceVariant,
+            }}
+          >
             {section.title.toUpperCase()}
           </List.Subheader>
         )}
-        renderItem={({ item: row }) => {
+        renderItem={({ item: row, section }) => {
           if (tiles) {
             return (
               <View style={styles.tileRow}>
@@ -490,6 +503,7 @@ export default function ShoppingListScreen() {
                       dotColor={marks.dotColor}
                       dotLabel={marks.dotLabel}
                       big={shoppingMode}
+                      tint={section.tint}
                       onPress={() => onCheckOff(entry.id, entry.itemName)}
                       onLongPress={() => openQuantity(entry.id)}
                       accessibilityHint={`${de.shopping.checkOffHint}. ${de.shopping.editHint}`}

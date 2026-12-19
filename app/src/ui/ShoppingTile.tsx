@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { de } from '@/lib/de';
+import type { CategoryTint } from '@/ui/categoryPalette';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 
 /**
@@ -17,6 +18,7 @@ export function ShoppingTile({
   dotColor,
   dotLabel,
   big,
+  tint,
   onPress,
   onLongPress,
   accessibilityHint,
@@ -29,6 +31,8 @@ export function ShoppingTile({
   dotColor?: string;
   dotLabel?: string;
   big: boolean;
+  /** Farbe des Ladenbereichs; ohne Bereich neutral. */
+  tint: CategoryTint | null;
   onPress: () => void;
   onLongPress: () => void;
   accessibilityHint: string;
@@ -55,7 +59,7 @@ export function ShoppingTile({
       style={[
         styles.tile,
         big && styles.bigTile,
-        { backgroundColor: theme.colors.elevation.level2 },
+        { backgroundColor: tint?.bg ?? theme.colors.elevation.level2 },
       ]}
     >
       <View style={styles.content}>
@@ -88,7 +92,7 @@ export function ShoppingTile({
           <Text
             variant={big ? 'bodyMedium' : 'bodySmall'}
             numberOfLines={1}
-            style={[styles.name, { color: theme.colors.onSurfaceVariant }]}
+            style={[styles.name, { color: tint?.fg ?? theme.colors.onSurfaceVariant }]}
           >
             {note}
           </Text>

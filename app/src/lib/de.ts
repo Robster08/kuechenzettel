@@ -243,6 +243,7 @@ export const de = {
         items: [
           'Einkaufsliste als Kacheln: deutlich mehr Einträge auf einen Blick. Antippen hakt ab, lange drücken ändert Menge oder nimmt von der Liste. Umschalten auf die kompakte Liste in den Einstellungen.',
           'Lange Komma-Listen („Butter, Joghurt, Feta, …“) werden auch ohne KI erkannt.',
+          'Neues Design: ruhiges Grau statt Lila, und jeder Ladenbereich hat auf der Einkaufsliste seine eigene Farbe.',
         ],
       },
       {
