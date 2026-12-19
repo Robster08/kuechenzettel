@@ -41,7 +41,10 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Feste Version statt „latest“: „latest“ fragt die GitHub-API ohne Anmeldung ab und
+          # scheitert auf geteilten Runnern gelegentlich am Rate-Limit. Beim Aktualisieren der
+          # lokalen CLI (`npx supabase --version`) hier mitziehen.
+          version: 3.7.0
 
       # age aus Ubuntu ist zu alt für Post-Quanten-Schlüssel (age1pq1…, ab age 1.3).
       # go install prüft das Modul gegen die Go-Prüfsummendatenbank.
