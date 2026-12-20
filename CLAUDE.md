@@ -65,7 +65,7 @@ Datenbank (im Hauptordner, Docker Desktop muss laufen):
 - `npx supabase db reset` (alles neu einspielen), `npx supabase test db` (pgTAP-Tests).
 
 ## Umgebung
-- Windows, PowerShell. Repo liegt bewusst **außerhalb von OneDrive** (`C:\dev\kuechenzettel`).
+- Windows, PowerShell. Repo liegt bewusst **außerhalb von OneDrive** (`%USERPROFILE%\code\kuechenzettel`).
 - Einrichtung eines Rechners: `scripts/bootstrap.ps1` (siehe README). Kommen neue Werkzeuge, Abhängigkeiten oder Umgebungsvariablen dazu, das Skript mitpflegen. Es muss mit Windows PowerShell 5.1 laufen (kein `&&`, kein ternärer Operator) und als UTF-8 mit BOM gespeichert bleiben.
 - Kein Staging: lokal (Supabase in Docker) und Produktion (Supabase Cloud, Frankfurt).
 - Commit-Nachrichten deutsch, kurz, im Imperativ („Füge Vorratsstatus hinzu“).
