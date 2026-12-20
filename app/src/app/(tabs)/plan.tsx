@@ -1,0 +1,311 @@
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Button,
+  Dialog,
+  IconButton,
+  Portal,
+  Snackbar,
+  Text,
+  TouchableRipple,
+  useTheme,
+} from 'react-native-paper';
+
+import {
+  addPlanEntry,
+  movePlanEntry,
+  removePlanEntry,
+  restorePlanEntry,
+  usePlanEntries,
+  type PlanEntry,
+} from '@/db/mealPlan';
+import { useRecipes } from '@/db/recipes';
+import { groupPlan, MEALS, planDays, shortDate, type Meal } from '@/domain/mealPlan';
+import { toIsoDate } from '@/domain/pantry';
+import { useAuth } from '@/lib/auth';
+import { de } from '@/lib/de';
+import { useHousehold } from '@/lib/household';
+import { pantryStatusColors } from '@/ui/PantryStatusChip';
+import { PlanAddDialog } from '@/ui/PlanAddDialog';
+import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
+import { dayLabel, shortDayLabel } from '@/ui/planFormat';
+
+type Sheet =
+  | { kind: 'add'; date: string; meal: Meal }
+  | { kind: 'actions'; entry: PlanEntry }
+  | { kind: 'move'; entry: PlanEntry };
+
+function entryTitle(entry: PlanEntry): string {
+  return entry.recipeTitle ?? entry.freeText ?? '';
+}
+
+/**
+ * Wochenplan (V2, P1): 7 Tage ab heute (wochenweise blättern), je Tag Mittag und Abend.
+ * „+“ trägt ein Rezept oder Freitext ein; Antippen öffnet das Rezept, langes Drücken bietet
+ * Verschieben und Entfernen (mit Rückgängig). Liest nur lokal.
+ */
+export default function PlanScreen() {
+  const theme = useTheme();
+  const { session } = useAuth();
+  const { household } = useHousehold();
+  const householdId = household?.id ?? '';
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [notice, setNotice] = useState<{
+    text: string;
+    action?: { label: string; onPress: () => void };
+  } | null>(null);
+
+  const today = new Date();
+  const todayIso = toIsoDate(today);
+  // Tage hängen nur vom Kalendertag ab, nicht von der Uhrzeit.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const days = useMemo(() => planDays(new Date(), weekOffset), [todayIso, weekOffset]);
+  const entries = usePlanEntries(householdId, days[0], days[days.length - 1]);
+  const plan = useMemo(() => groupPlan(entries, days), [entries, days]);
+  const recipes = useRecipes(householdId);
+  const missingByRecipe = useMemo(
+    () => new Map(recipes.map((r) => [r.id, r.ingredientCount === 0 ? null : r.missing])),
+    [recipes],
+  );
+
+  const actor = household && session ? { householdId, userId: session.user.id } : null;
+
+  function add(date: string, meal: Meal, content: { recipeId: string } | { freeText: string }) {
+    setSheet(null);
+    if (!actor) return;
+    addPlanEntry(actor, date, meal, content);
+  }
+
+  function remove(entry: PlanEntry) {
+    setSheet(null);
+    removePlanEntry(entry.id);
+    setNotice({
+      text: de.plan.removed(entryTitle(entry)),
+      action: { label: de.plan.undo, onPress: () => restorePlanEntry(entry.id) },
+    });
+  }
+
+  function move(entry: PlanEntry, date: string, meal: Meal) {
+    setSheet(null);
+    if (date === entry.date && meal === entry.meal) return;
+    movePlanEntry(entry.id, date, meal);
+    setNotice({ text: de.plan.moved(shortDayLabel(date, today, meal)) });
+  }
+
+  function open(entry: PlanEntry) {
+    if (entry.recipeId && !entry.recipeDeleted) {
+      router.push({ pathname: '/recipe/[id]', params: { id: entry.recipeId } });
+    } else {
+      setSheet({ kind: 'actions', entry });
+    }
+  }
+
+  // Verschieben: die nächsten zwei Wochen, dazu der bisherige Tag, falls er davor liegt.
+  const moveDays = useMemo(() => {
+    const upcoming = [...planDays(new Date(), 0), ...planDays(new Date(), 1)];
+    if (sheet?.kind !== 'move' || upcoming.includes(sheet.entry.date)) return upcoming;
+    return [sheet.entry.date, ...upcoming];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayIso, sheet]);
+
+  const muted = { color: theme.colors.onSurfaceVariant };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+      <View style={styles.weekBar}>
+        <IconButton
+          icon="chevron-left"
+          accessibilityLabel={de.plan.previousWeek}
+          onPress={() => setWeekOffset((w) => w - 1)}
+        />
+        <View style={styles.weekCenter}>
+          <Text variant="titleMedium">
+            {de.plan.range(shortDate(days[0]), shortDate(days[days.length - 1]))}
+          </Text>
+          {weekOffset !== 0 ? (
+            <Button compact onPress={() => setWeekOffset(0)}>
+              {de.plan.thisWeek}
+            </Button>
+          ) : null}
+        </View>
+        <IconButton
+          icon="chevron-right"
+          accessibilityLabel={de.plan.nextWeek}
+          onPress={() => setWeekOffset((w) => w + 1)}
+        />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {plan.map((day) => {
+          const isToday = day.date === todayIso;
+          const isPast = day.date < todayIso;
+          return (
+            <View
+              key={day.date}
+              style={[
+                styles.day,
+                { backgroundColor: theme.colors.elevation.level2, opacity: isPast ? 0.6 : 1 },
+              ]}
+            >
+              <Text
+                variant="titleSmall"
+                style={[styles.dayTitle, isToday ? { color: theme.colors.tertiary } : null]}
+              >
+                {dayLabel(day.date, today)}
+              </Text>
+              {MEALS.map((meal) => (
+                <View key={meal} style={styles.meal}>
+                  <Text variant="labelLarge" style={[styles.mealLabel, muted]}>
+                    {de.plan.meals[meal]}
+                  </Text>
+                  <View style={styles.entries}>
+                    {day[meal].map((entry) => {
+                      const missing = entry.recipeId
+                        ? missingByRecipe.get(entry.recipeId)
+                        : undefined;
+                      const colors = pantryStatusColors(
+                        missing === 0 ? 'available' : 'low',
+                        theme.dark,
+                      );
+                      return (
+                        <TouchableRipple
+                          key={entry.id}
+                          style={styles.entry}
+                          onPress={() => open(entry)}
+                          onLongPress={() => setSheet({ kind: 'actions', entry })}
+                        >
+                          <View style={styles.entryRow}>
+                            <Text
+                              variant="bodyLarge"
+                              style={[
+                                styles.entryText,
+                                entry.recipeDeleted ? styles.deleted : null,
+                                entry.recipeId ? null : muted,
+                              ]}
+                              numberOfLines={2}
+                            >
+                              {entryTitle(entry)}
+                            </Text>
+                            {missing !== undefined && missing !== null && !entry.recipeDeleted ? (
+                              <Text
+                                variant="labelSmall"
+                                style={[
+                                  styles.badge,
+                                  { backgroundColor: colors.bg, color: colors.fg },
+                                ]}
+                              >
+                                {missing === 0
+                                  ? de.recipes.allThere
+                                  : de.recipes.missingCount(missing)}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </TouchableRipple>
+                      );
+                    })}
+                  </View>
+                  <IconButton
+                    icon="plus"
+                    size={20}
+                    accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
+                    onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
+                  />
+                </View>
+              ))}
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      {sheet?.kind === 'add' ? (
+        <PlanAddDialog
+          title={shortDayLabel(sheet.date, today, sheet.meal)}
+          recipes={recipes}
+          onRecipe={(recipeId) => add(sheet.date, sheet.meal, { recipeId })}
+          onFreeText={(freeText) => add(sheet.date, sheet.meal, { freeText })}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet?.kind === 'actions' ? (
+        <Portal>
+          <Dialog visible onDismiss={() => setSheet(null)}>
+            <Dialog.Title numberOfLines={2}>{entryTitle(sheet.entry)}</Dialog.Title>
+            <Dialog.Content>
+              <Text style={muted}>
+                {sheet.entry.recipeDeleted
+                  ? de.plan.deletedRecipe
+                  : shortDayLabel(sheet.entry.date, today, sheet.entry.meal)}
+              </Text>
+            </Dialog.Content>
+            <Dialog.Actions style={styles.actions}>
+              {sheet.entry.recipeId && !sheet.entry.recipeDeleted ? (
+                <Button
+                  icon="book-open-variant"
+                  onPress={() => {
+                    const recipeId = sheet.entry.recipeId!;
+                    setSheet(null);
+                    router.push({ pathname: '/recipe/[id]', params: { id: recipeId } });
+                  }}
+                >
+                  {de.plan.openRecipe}
+                </Button>
+              ) : null}
+              <Button
+                icon="calendar-arrow-right"
+                onPress={() => setSheet({ kind: 'move', entry: sheet.entry })}
+              >
+                {de.plan.move}
+              </Button>
+              <Button icon="delete-outline" onPress={() => remove(sheet.entry)}>
+                {de.plan.remove}
+              </Button>
+            </Dialog.Actions>
+          </Dialog>
+        </Portal>
+      ) : null}
+
+      {sheet?.kind === 'move' ? (
+        <PlanSlotDialog
+          title={de.plan.moveTitle(entryTitle(sheet.entry))}
+          confirmLabel={de.plan.moveConfirm}
+          days={moveDays}
+          today={today}
+          initialDate={sheet.entry.date}
+          initialMeal={sheet.entry.meal}
+          onConfirm={(date, meal) => move(sheet.entry, date, meal)}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      <Snackbar
+        visible={notice !== null}
+        onDismiss={() => setNotice(null)}
+        duration={5000}
+        action={notice?.action}
+      >
+        {notice?.text ?? ''}
+      </Snackbar>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  weekBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  weekCenter: { alignItems: 'center' },
+  content: { paddingHorizontal: 12, paddingBottom: 24, gap: 8 },
+  day: { borderRadius: 12, paddingTop: 8, paddingBottom: 4 },
+  dayTitle: { paddingHorizontal: 16, paddingBottom: 2 },
+  meal: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
+  mealLabel: { width: 56 },
+  entries: { flex: 1, gap: 2 },
+  entry: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 4 },
+  entryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  entryText: { flex: 1 },
+  deleted: { textDecorationLine: 'line-through' },
+  badge: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
+  actions: { flexDirection: 'column', alignItems: 'flex-end' },
+});

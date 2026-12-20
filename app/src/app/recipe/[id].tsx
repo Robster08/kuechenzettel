@@ -11,6 +11,7 @@ import {
   type MD3Theme,
 } from 'react-native-paper';
 
+import { addPlanEntry } from '@/db/mealPlan';
 import { changePantryStatuses, undoPantryChanges } from '@/db/pantry';
 import { addIngredientsToList, deleteRecipe, useRecipe } from '@/db/recipes';
 import {
@@ -20,12 +21,16 @@ import {
   isMissing,
   type IngredientAvailability,
 } from '@/domain/recipes';
+import { planDays, type Meal } from '@/domain/mealPlan';
+import { toIsoDate } from '@/domain/pantry';
 import type { PantryStatus } from '@/domain/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { CookedDialog } from '@/ui/CookedDialog';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
+import { shortDayLabel } from '@/ui/planFormat';
+import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
 import { RecipeToListDialog } from '@/ui/RecipeToListDialog';
 
 /** Symbol und Farbe je Vorratsstatus einer Zutat (Ampel wie im Vorrat). */
@@ -57,7 +62,7 @@ export default function RecipeScreen() {
   const { recipe, loaded, ingredients, steps } = useRecipe(id);
   const { session } = useAuth();
   const { household } = useHousehold();
-  const [sheet, setSheet] = useState<'toList' | 'cooked' | null>(null);
+  const [sheet, setSheet] = useState<'toList' | 'cooked' | 'schedule' | null>(null);
   // Hinweis unten mit einer Aktion („Anzeigen“ bzw. „Rückgängig“).
   const [notice, setNotice] = useState<{
     text: string;
@@ -99,6 +104,16 @@ export default function RecipeScreen() {
     });
   }
 
+  function schedule(date: string, meal: Meal) {
+    setSheet(null);
+    if (!actor) return;
+    addPlanEntry(actor, date, meal, { recipeId: id });
+    setNotice({
+      text: de.plan.scheduled(shortDayLabel(date, new Date(), meal)),
+      action: { label: de.plan.showPlan, onPress: () => router.navigate('/plan') },
+    });
+  }
+
   const muted = { color: theme.colors.onSurfaceVariant };
   const meta = recipe ? de.recipes.meta(recipe.servings, recipe.durationMinutes) : '';
   const rows = ingredients.map((i) => ({
@@ -120,6 +135,11 @@ export default function RecipeScreen() {
             title: recipe?.title ?? '',
             headerRight: () => (
               <View style={styles.headerButtons}>
+                <IconButton
+                  icon="calendar-plus"
+                  accessibilityLabel={de.plan.schedule}
+                  onPress={() => setSheet('schedule')}
+                />
                 <IconButton
                   icon="pencil-outline"
                   accessibilityLabel={de.recipes.edit}
@@ -236,6 +256,19 @@ export default function RecipeScreen() {
             availability: i.availability,
           }))}
           onConfirm={saveCooked}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === 'schedule' && recipe ? (
+        <PlanSlotDialog
+          title={de.plan.scheduleTitle(recipe.title)}
+          confirmLabel={de.plan.schedule}
+          days={[...planDays(new Date(), 0), ...planDays(new Date(), 1)]}
+          today={new Date()}
+          initialDate={toIsoDate(new Date())}
+          initialMeal="dinner"
+          onConfirm={schedule}
           onDismiss={() => setSheet(null)}
         />
       ) : null}

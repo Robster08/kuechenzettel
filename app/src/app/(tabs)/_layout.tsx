@@ -52,6 +52,10 @@ export default function TabsLayout() {
         name="recipes"
         options={{ title: de.tabs.recipes, tabBarIcon: tabIcon('book-open-variant') }}
       />
+      <Tabs.Screen
+        name="plan"
+        options={{ title: de.tabs.plan, tabBarIcon: tabIcon('calendar-week') }}
+      />
     </Tabs>
   );
 }

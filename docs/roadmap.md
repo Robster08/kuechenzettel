@@ -28,7 +28,7 @@ gantt
 | **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | ✅ erledigt |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | ✅ erledigt |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
-| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | 🔶 begonnen (Schritt 1 von 4) |
+| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | 🔶 begonnen (Schritt 2 von 4) |
 | **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | später |
 
@@ -132,6 +132,7 @@ Schritte:
 1. Tabelle `meal_plan_entry` in Supabase und lokal, Sync, Tests.
    - Stand: erledigt (20.12.2026). Migration `…_meal_plan_entry.sql` (RLS, Realtime, Sync-Trigger, Prüfregeln: Inhalt nötig, nur `lunch`/`dinner`, keine Reste von sich selbst; `sync_push` kennt die Tabelle), pgTAP-Test `meal_plan.test.sql` (prüft auch, dass jede Tabelle mit `household_id` in Realtime ist). Lokal Drizzle-Tabelle, in `syncedTables` und `PULL_ORDER`. Für Nutzer noch nichts sichtbar. ⚠ Die Cloud-Migration muss vor dem OTA eingespielt sein, sonst scheitert der Pull der neuen Tabelle.
 2. Plan-Tab: Woche anzeigen, Rezept/Freitext eintragen, entfernen, verschieben; „Einplanen“ in der Rezeptansicht.
+   - Stand: erledigt (20.12.2026), Cloud-Migration eingespielt. Tab „Plan“ (Tageskarten, heute orange, ‹ › blättert wochenweise), „+“ je Mahlzeit sucht Rezepte (mit „N fehlen“) oder trägt Freitext ein, antippen öffnet das Rezept, lange drücken bietet Verschieben/Entfernen (mit Rückgängig). Rezeptansicht: Kalender-Symbol oben plant für einen der nächsten 14 Tage ein. Datumslogik in `domain/mealPlan.ts` mit Tests.
 3. Reste einplanen.
 4. „Fehlendes für die Woche“.
 

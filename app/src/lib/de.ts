@@ -8,6 +8,7 @@ export const de = {
     shoppingList: 'Liste',
     pantry: 'Vorrat',
     recipes: 'Rezepte',
+    plan: 'Plan',
   },
   shopping: {
     inputPlaceholder: 'Artikel hinzufügen …',
@@ -245,6 +246,7 @@ export const de = {
       {
         date: '20.12.2026',
         items: [
+          'Essensplan: Neuer Tab „Plan“ für die nächsten 7 Tage, mittags und abends. Rezept oder freien Text eintragen, antippen öffnet das Rezept, lange drücken verschiebt oder entfernt. Im Rezept plant „Einplanen“ (Kalender oben) es direkt ein.',
           'Screenshots teilen: Einen Screenshot (z. B. einer Instagram-Beschreibung) oder ein Foto über „Teilen“ → Küchenzettel schicken – die KI liest Rezept oder Einkaufsliste direkt aus dem Bild.',
         ],
       },
@@ -382,6 +384,38 @@ export const de = {
     cancel: 'Abbrechen',
     deleteTitle: (title: string) => `„${title}“ löschen?`,
     deleteText: 'Zutaten und Schritte werden mit gelöscht. Die Artikel bleiben im Katalog.',
+  },
+  /** Essensplanung (V2): Plan-Tab, Eintragen, Verschieben, Einplanen aus dem Rezept. */
+  plan: {
+    meals: { lunch: 'Mittag', dinner: 'Abend' },
+    weekdays: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
+    relative: { today: 'Heute', tomorrow: 'Morgen', yesterday: 'Gestern' },
+    /** „Heute · So 20.12.“ bzw. „Mo 21.12.“ */
+    dayTitle: (relative: string | null, weekday: string, date: string) =>
+      relative ? `${relative} · ${weekday} ${date}` : `${weekday} ${date}`,
+    range: (from: string, to: string) => `${from} – ${to}`,
+    previousWeek: 'Woche zurück',
+    nextWeek: 'Woche vor',
+    thisWeek: 'Ab heute',
+    add: 'Eintragen',
+    searchPlaceholder: 'Rezept suchen oder Text eingeben …',
+    addFreeText: (text: string) => `„${text}“ eintragen`,
+    noRecipes: 'Noch keine Rezepte – Text eingeben, z. B. „Pizza bestellen“.',
+    noMatches: 'Kein Rezept passt – als Text eintragen?',
+    deletedRecipe: 'Rezept gelöscht',
+    openRecipe: 'Rezept öffnen',
+    move: 'Verschieben',
+    remove: 'Entfernen',
+    removed: (title: string) => `„${title}“ entfernt`,
+    undo: 'Rückgängig',
+    cancel: 'Abbrechen',
+    moveTitle: (title: string) => `„${title}“ verschieben`,
+    moveConfirm: 'Verschieben',
+    moved: (day: string) => `Verschoben auf ${day}`,
+    schedule: 'Einplanen',
+    scheduleTitle: (title: string) => `„${title}“ einplanen`,
+    scheduled: (day: string) => `Eingeplant für ${day}`,
+    showPlan: 'Anzeigen',
   },
   /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
   share: {
