@@ -23,6 +23,7 @@ import {
 } from '@/domain/recipes';
 import { planDays, type Meal } from '@/domain/mealPlan';
 import { toIsoDate } from '@/domain/pantry';
+import { clampServings, scaleQuantity, servingsFactor } from '@/domain/servings';
 import type { PantryStatus } from '@/domain/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
@@ -32,6 +33,7 @@ import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { shortDayLabel } from '@/ui/planFormat';
 import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
 import { RecipeToListDialog } from '@/ui/RecipeToListDialog';
+import { ServingsStepper } from '@/ui/ServingsStepper';
 
 /** Symbol und Farbe je Vorratsstatus einer Zutat (Ampel wie im Vorrat). */
 function availabilityLook(a: IngredientAvailability, theme: MD3Theme) {
@@ -55,14 +57,22 @@ function availabilityLook(a: IngredientAvailability, theme: MD3Theme) {
  * und Löschen. Wird das Rezept (auch auf dem anderen Gerät) gelöscht, geht es zurück zur Übersicht.
  * Unter den Zutaten „Fehlende auf die Liste“ (D3): Auswahlblatt, danach Hinweis mit „Anzeigen“.
  * Am Ende „Gekocht“ (D4): fragt, was jetzt knapp/leer ist; mit Rückgängig.
+ * Hat das Rezept Portionen, rechnet ein Regler die Mengen um (P1) – nur für diese Ansicht, die
+ * Liste und das Einplanen; das Rezept selbst bleibt unverändert. Aus dem Plan kommt die dort
+ * geplante Portionszahl mit (`servings`).
  */
 export default function RecipeScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; servings?: string }>();
+  const id = params.id;
   const { recipe, loaded, ingredients, steps } = useRecipe(id);
   const { session } = useAuth();
   const { household } = useHousehold();
   const [sheet, setSheet] = useState<'toList' | 'cooked' | 'schedule' | null>(null);
+  // Gewählte Portionen; null = wie im Rezept.
+  const [servings, setServings] = useState<number | null>(() =>
+    params.servings && Number(params.servings) > 0 ? clampServings(Number(params.servings)) : null,
+  );
   // Hinweis unten mit einer Aktion („Anzeigen“ bzw. „Rückgängig“).
   const [notice, setNotice] = useState<{
     text: string;
@@ -87,7 +97,7 @@ export default function RecipeScreen() {
   function addToList(ingredientIds: string[]) {
     setSheet(null);
     if (!actor) return;
-    const count = addIngredientsToList(actor, id, ingredientIds);
+    const count = addIngredientsToList(actor, id, ingredientIds, factor);
     setNotice({
       text: de.recipes.addedToList(count),
       action: { label: de.recipes.showList, onPress: () => router.navigate('/') },
@@ -107,7 +117,7 @@ export default function RecipeScreen() {
   function schedule(date: string, meal: Meal) {
     setSheet(null);
     if (!actor) return;
-    addPlanEntry(actor, date, meal, { recipeId: id });
+    addPlanEntry(actor, date, meal, { recipeId: id }, null, scaled ? wanted : null);
     setNotice({
       text: de.plan.scheduled(shortDayLabel(date, new Date(), meal)),
       action: { label: de.plan.showPlan, onPress: () => router.navigate('/plan') },
@@ -115,9 +125,15 @@ export default function RecipeScreen() {
   }
 
   const muted = { color: theme.colors.onSurfaceVariant };
-  const meta = recipe ? de.recipes.meta(recipe.servings, recipe.durationMinutes) : '';
+  const recipeServings = recipe?.servings ?? null;
+  const wanted = servings ?? recipeServings;
+  const scaled = recipeServings !== null && wanted !== recipeServings;
+  const factor = servingsFactor(recipeServings, wanted);
+  // Mit Regler zeigt die Kopfzeile nur noch die Zeit, die Portionen stehen im Regler.
+  const meta = recipe ? de.recipes.meta(null, recipe.durationMinutes) : '';
   const rows = ingredients.map((i) => ({
     ...i,
+    quantity: scaleQuantity(i.quantity, factor),
     availability: ingredientAvailability(i.trackInPantry, i.pantryStatus),
   }));
   const counts = countAvailability(rows);
@@ -154,9 +170,28 @@ export default function RecipeScreen() {
             ),
           }}
         />
+        {wanted !== null ? (
+          <View style={styles.servings}>
+            <ServingsStepper
+              value={wanted}
+              onChange={setServings}
+              color={scaled ? theme.colors.tertiary : undefined}
+            />
+            {scaled && recipeServings !== null ? (
+              <Button compact onPress={() => setServings(null)}>
+                {de.recipes.servingsReset}
+              </Button>
+            ) : null}
+          </View>
+        ) : null}
         {meta ? (
           <Text variant="bodyLarge" style={[styles.meta, muted]}>
             {meta}
+          </Text>
+        ) : null}
+        {scaled && recipeServings !== null ? (
+          <Text variant="bodySmall" style={[styles.scaledHint, { color: theme.colors.tertiary }]}>
+            {de.recipes.servingsScaled(recipeServings)}
           </Text>
         ) : null}
         {counts.available + counts.missing > 0 ? (
@@ -188,7 +223,10 @@ export default function RecipeScreen() {
                 left={(props) => <List.Icon {...props} icon={look.icon} color={look.color} />}
                 right={() =>
                   i.quantity ? (
-                    <Text variant="bodyLarge" style={styles.quantity}>
+                    <Text
+                      variant="bodyLarge"
+                      style={[styles.quantity, scaled ? { color: theme.colors.tertiary } : null]}
+                    >
                       {i.quantity}
                     </Text>
                   ) : null
@@ -306,6 +344,8 @@ const styles = StyleSheet.create({
   toList: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 8 },
   cooked: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 24 },
   meta: { paddingHorizontal: 16, paddingTop: 12 },
+  servings: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 8 },
+  scaledHint: { paddingHorizontal: 16, paddingTop: 4 },
   availability: { paddingHorizontal: 16, paddingTop: 4 },
   none: { paddingHorizontal: 16, paddingBottom: 8 },
   ingredient: { paddingVertical: 2 },

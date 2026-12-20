@@ -22,6 +22,10 @@ export type PlanEntry = {
   recipeId: string | null;
   freeText: string | null;
   leftoversOfId: string | null;
+  /** Geplante Portionen; null = wie im Rezept. */
+  servings: number | null;
+  /** Portionen laut Rezept; null = keine Angabe (dann lässt sich nichts umrechnen). */
+  recipeServings: number | null;
   /** Titel des Rezepts (auch eines gelöschten); null bei Freitext. */
   recipeTitle: string | null;
   recipeDeleted: boolean;
@@ -42,6 +46,8 @@ export function usePlanEntries(householdId: string, from: string, to: string): P
         recipeId: mealPlanEntry.recipeId,
         freeText: mealPlanEntry.freeText,
         leftoversOfId: mealPlanEntry.leftoversOfId,
+        servings: mealPlanEntry.servings,
+        recipeServings: recipe.servings,
         recipeTitle: recipe.title,
         recipeDeletedAt: recipe.deletedAt,
       })
@@ -73,6 +79,7 @@ export type PlanContent = { recipeId: string } | { freeText: string };
 /**
  * Trägt ein Rezept oder einen (schon bereinigten) Freitext für Tag und Mahlzeit ein. Mit
  * `leftoversOfId` ist es ein Reste-Eintrag zu diesem Eintrag (P2): gleicher Inhalt, keine Einkäufe.
+ * `servings` null = Portionen wie im Rezept.
  */
 export function addPlanEntry(
   actor: Actor,
@@ -80,6 +87,7 @@ export function addPlanEntry(
   meal: Meal,
   content: PlanContent,
   leftoversOfId: string | null = null,
+  servings: number | null = null,
 ): string {
   const id = newId();
   db.transaction((tx) => {
@@ -96,6 +104,7 @@ export function addPlanEntry(
           recipeId: 'recipeId' in content ? content.recipeId : null,
           freeText: 'freeText' in content ? content.freeText : null,
           leftoversOfId,
+          servings,
           createdAt: now,
           updatedAt: now,
           updatedBy: actor.userId,
@@ -112,6 +121,14 @@ export function movePlanEntry(id: string, date: string, meal: Meal): void {
   db.transaction((tx) => {
     const now = new Date().toISOString();
     updateWithOutbox(tx, mealPlanEntry, id, { date, meal }, now);
+  });
+}
+
+/** Setzt die geplanten Portionen eines Eintrags (null = wie im Rezept). */
+export function setPlanServings(id: string, servings: number | null): void {
+  db.transaction((tx) => {
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, mealPlanEntry, id, { servings }, now);
   });
 }
 

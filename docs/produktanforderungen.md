@@ -186,7 +186,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 **P1 Wochenplan**
 *Als Paar möchten wir für die nächsten Tage planen, was es gibt.*
 - [x] Kalenderansicht der nächsten 7 Tage, je Tag Mittag- und Abendessen (bestätigt; Frühstück wird nicht geplant). (Als Liste oder Wochenraster umschaltbar.)
-- [x] Rezept oder Freitext („Pizza bestellen“) pro Mahlzeit. (Portionen anpassen noch offen – die Spalte `servings` gibt es, die Oberfläche nicht.)
+- [x] Rezept oder Freitext („Pizza bestellen“) pro Mahlzeit, Portionen anpassbar. (Portionen je Planeintrag; Mengen werden im Rezept, bei „Fehlende auf die Liste“ und bei „Fehlendes für die Woche“ umgerechnet – nur die Zahl am Anfang, „eine Prise“ bleibt.)
 - [x] „Fehlende Zutaten für den Plan auf die Liste“ fasst alle geplanten Rezepte zusammen (ohne Mengenaddition; Spezifikationen werden aneinandergehängt). (Einkaufswagen oben im Plan: geplante Rezepte der angezeigten Woche ab heute, eine Zeile je Artikel.)
 
 **P2 Resteverwertung**

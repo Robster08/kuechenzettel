@@ -24,5 +24,10 @@ export function shortDayLabel(date: string, today: Date, meal?: Meal): string {
 /** Anzeigename eines Planeintrags: Rezepttitel oder Freitext, bei Resten „Reste: …“. */
 export function planEntryTitle(entry: PlanEntry): string {
   const title = entry.recipeTitle ?? entry.freeText ?? '';
-  return entry.leftoversOfId ? de.plan.leftoversLabel(title) : title;
+  if (entry.leftoversOfId) return de.plan.leftoversLabel(title);
+  // Abweichende Portionen gleich am Eintrag zeigen: „Lasagne · 6 P.“
+  if (entry.servings !== null && entry.servings !== entry.recipeServings) {
+    return de.plan.servingsShort(title, entry.servings);
+  }
+  return title;
 }

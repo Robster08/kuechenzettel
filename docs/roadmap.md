@@ -137,6 +137,7 @@ Schritte:
    - Stand: erledigt (20.12.2026). Aktionsmenü eines Eintrags → „Reste einplanen“: Vorschlag Folgetag zur selben Mahlzeit, nur Zeitpunkte nach dem Kochen; Anzeige „Reste: …“ ohne Fehlt-Hinweis. Entfernen des Kochtermins nimmt seine Reste mit (Rückgängig holt beide zurück). Regeln in `domain/mealPlan.ts` mit Tests. Keine Migration nötig (`leftovers_of_id` gibt es seit Schritt 1).
 4. „Fehlendes für die Woche“.
    - Stand: erledigt (20.12.2026). Einkaufswagen oben im Plan: Zutaten der geplanten Rezepte der angezeigten Woche ab heute (ohne Reste, Freitext, gelöschte Rezepte; mehrfach geplante Rezepte einmal) im bekannten Auswahlblatt, eine Zeile je Artikel mit den Spezifikationen aller Rezepte. Auf der Liste hängen sie sich wie bei „Rezept → Liste“ an („2 · Nudelauflauf; 1 · Linsencurry“). Regeln in `domain/mealPlan.ts` mit Tests.
+   - Nachtrag (20.12.2026): Portionen anpassen. Regler im Rezept rechnet die Mengen um (nur die Zahl am Anfang, Brüche bleiben Brüche, gerundet wie beim Abmessen; das Rezept selbst bleibt unverändert); „Fehlende auf die Liste“ übernimmt die umgerechneten Mengen. Im Plan „Portionen“ je Eintrag („Lasagne · 6 P.“), „Fehlendes für die Woche“ rechnet damit um. Regeln in `domain/servings.ts` mit Tests.
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.

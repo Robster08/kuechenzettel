@@ -2,15 +2,15 @@ import { useMemo } from 'react';
 
 import { addPlanIngredientsToList, useWeekIngredients } from '@/db/recipes';
 import type { Actor } from '@/db/shopping';
-import { ingredientsByRecipe, mergeWeekIngredients } from '@/domain/mealPlan';
+import { ingredientBatches, mergeWeekIngredients, type RecipeToShop } from '@/domain/mealPlan';
 import { de } from '@/lib/de';
 
 import { RecipeToListDialog } from './RecipeToListDialog';
 
 type Props = {
   actor: Actor;
-  /** Geplante Rezepte in Planreihenfolge (domain `recipesToShop`). */
-  recipeIds: string[];
+  /** Geplante Rezepte mit Portionen in Planreihenfolge (domain `recipesToShop`). */
+  toShop: RecipeToShop[];
   onDone: (count: number) => void;
   onDismiss: () => void;
 };
@@ -18,11 +18,13 @@ type Props = {
 /**
  * „Fehlendes für die Woche“ (P1): dasselbe Auswahlblatt wie beim Rezept, eine Zeile je Artikel.
  * Braucht ihn mehr als ein Rezept, stehen alle Spezifikationen da („2 · Lasagne, 1 · Curry“) und
- * landen so auch auf der Liste – Mengen werden nicht addiert.
+ * landen so auch auf der Liste – Mengen werden auf die geplanten Portionen umgerechnet, aber
+ * nicht addiert.
  */
-export function WeekToListDialog({ actor, recipeIds, onDone, onDismiss }: Props) {
+export function WeekToListDialog({ actor, toShop, onDone, onDismiss }: Props) {
+  const recipeIds = useMemo(() => [...new Set(toShop.map((r) => r.recipeId))], [toShop]);
   const rows = useWeekIngredients(actor.householdId, recipeIds);
-  const items = useMemo(() => mergeWeekIngredients(rows, recipeIds), [rows, recipeIds]);
+  const items = useMemo(() => mergeWeekIngredients(rows, toShop), [rows, toShop]);
 
   return (
     <RecipeToListDialog
@@ -36,7 +38,7 @@ export function WeekToListDialog({ actor, recipeIds, onDone, onDismiss }: Props)
         onList: i.onList,
       }))}
       onConfirm={(itemIds) =>
-        onDone(addPlanIngredientsToList(actor, ingredientsByRecipe(items, itemIds)))
+        onDone(addPlanIngredientsToList(actor, ingredientBatches(items, itemIds)))
       }
       onDismiss={onDismiss}
     />

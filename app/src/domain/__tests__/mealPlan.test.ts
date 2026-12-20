@@ -5,7 +5,7 @@ import {
   cleanFreeText,
   FREE_TEXT_MAX,
   groupPlan,
-  ingredientsByRecipe,
+  ingredientBatches,
   isAfterSlot,
   leftoversDays,
   leftoversDefaultSlot,
@@ -147,7 +147,7 @@ describe('Fehlendes für die Woche', () => {
     date: string,
     meal: Meal,
     recipeId: string | null,
-    extra: Partial<{ leftoversOfId: string; recipeDeleted: boolean }> = {},
+    extra: Partial<{ leftoversOfId: string; recipeDeleted: boolean; servings: number }> = {},
   ) => ({
     id,
     date,
@@ -156,7 +156,9 @@ describe('Fehlendes für die Woche', () => {
     recipeId,
     leftoversOfId: extra.leftoversOfId ?? null,
     recipeDeleted: extra.recipeDeleted ?? false,
+    servings: extra.servings ?? null,
   });
+  const ids = (list: { recipeId: string }[]) => list.map((r) => r.recipeId);
 
   it('nimmt geplante Rezepte ab heute in Planreihenfolge, jedes einmal', () => {
     const entries = [
@@ -166,7 +168,19 @@ describe('Fehlendes für die Woche', () => {
       entry('4', '2026-12-23', 'lunch', 'lasagne'),
       entry('5', '2026-12-19', 'dinner', 'alt'),
     ];
-    expect(recipesToShop(entries, '2026-12-20')).toEqual(['suppe', 'lasagne', 'curry']);
+    expect(ids(recipesToShop(entries, '2026-12-20'))).toEqual(['suppe', 'lasagne', 'curry']);
+  });
+
+  it('nimmt ein Rezept mit anderen Portionen ein weiteres Mal', () => {
+    const entries = [
+      entry('1', '2026-12-21', 'dinner', 'lasagne'),
+      entry('2', '2026-12-23', 'dinner', 'lasagne', { servings: 8 }),
+      entry('3', '2026-12-24', 'dinner', 'lasagne', { servings: 8 }),
+    ];
+    expect(recipesToShop(entries, '2026-12-20')).toEqual([
+      { recipeId: 'lasagne', servings: null },
+      { recipeId: 'lasagne', servings: 8 },
+    ]);
   });
 
   it('lässt Reste, Freitext und gelöschte Rezepte weg', () => {
@@ -178,7 +192,7 @@ describe('Fehlendes für die Woche', () => {
       entry('5', '2026-12-24', 'dinner', 'curry'),
       entry('6', '2026-12-25', 'lunch', 'curry', { leftoversOfId: '5' }),
     ];
-    expect(recipesToShop(entries, '2026-12-20')).toEqual(['lasagne', 'curry']);
+    expect(ids(recipesToShop(entries, '2026-12-20'))).toEqual(['lasagne', 'curry']);
   });
 
   const row = (
@@ -191,6 +205,7 @@ describe('Fehlendes für die Woche', () => {
     ingredientId: `${recipeId}-${itemId}`,
     recipeId,
     recipeTitle,
+    recipeServings: 4,
     itemId,
     name: itemId,
     quantity,
@@ -198,6 +213,7 @@ describe('Fehlendes für die Woche', () => {
     availability: 'empty' as const,
     onList: false,
   });
+  const shop = (recipeId: string, servings: number | null = null) => ({ recipeId, servings });
 
   it('fasst einen Artikel aus mehreren Rezepten zusammen, ohne Mengen zu addieren', () => {
     const items = mergeWeekIngredients(
@@ -207,34 +223,42 @@ describe('Fehlendes für die Woche', () => {
         row('lasagne', 'Lasagne', 'Zwiebel', '2'),
         row('curry', 'Curry', 'Linsen', null),
       ],
-      ['lasagne', 'curry'],
+      [shop('lasagne'), shop('curry')],
     );
     expect(items.map((i) => i.itemId)).toEqual(['Hack', 'Zwiebel', 'Linsen']);
     expect(items[1].notes).toEqual(['2 · Lasagne', '1 · Curry']);
     expect(items[1].uses).toHaveLength(2);
   });
 
+  it('rechnet Mengen auf die geplanten Portionen um', () => {
+    const items = mergeWeekIngredients(
+      [row('lasagne', 'Lasagne', 'Hack', '500 g')],
+      [shop('lasagne'), shop('lasagne', 6)],
+    );
+    expect(items[0].notes).toEqual(['500 g · Lasagne', '750 g · Lasagne']);
+    expect(items[0].uses.map((u) => u.factor)).toEqual([1, 1.5]);
+  });
+
   it('ist nur optional, wenn der Artikel überall optional ist', () => {
     const items = mergeWeekIngredients(
       [row('a', 'A', 'Petersilie', null, true), row('b', 'B', 'Petersilie', null, false)],
-      ['a', 'b'],
+      [shop('a'), shop('b')],
     );
     expect(items[0].optional).toBe(false);
   });
 
-  it('ordnet gewählte Artikel wieder den Rezepten zu', () => {
+  it('ordnet gewählte Artikel wieder Rezept und Faktor zu', () => {
     const items = mergeWeekIngredients(
       [
         row('lasagne', 'Lasagne', 'Hack', '500 g'),
         row('lasagne', 'Lasagne', 'Zwiebel', '2'),
         row('curry', 'Curry', 'Zwiebel', '1'),
       ],
-      ['lasagne', 'curry'],
+      [shop('lasagne', 2), shop('curry')],
     );
-    const byRecipe = ingredientsByRecipe(items, ['Zwiebel']);
-    expect([...byRecipe.entries()]).toEqual([
-      ['lasagne', ['lasagne-Zwiebel']],
-      ['curry', ['curry-Zwiebel']],
+    expect(ingredientBatches(items, ['Zwiebel'])).toEqual([
+      { recipeId: 'lasagne', factor: 0.5, ingredientIds: ['lasagne-Zwiebel'] },
+      { recipeId: 'curry', factor: 1, ingredientIds: ['curry-Zwiebel'] },
     ]);
   });
 });

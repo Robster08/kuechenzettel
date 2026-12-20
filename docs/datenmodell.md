@@ -191,7 +191,7 @@ erDiagram
 
 ### Planeintrag (`meal_plan_entry`, V2)
 - `recipe_id` oder `free_text` (mindestens eins, Freitext ≤ 200 Zeichen). `leftovers_of_id` verweist auf den Planeintrag, an dem gekocht wird; Reste-Einträge tragen dasselbe `recipe_id` (zur Anzeige) und erzeugen keine Einkäufe.
-- `meal` ist `lunch` oder `dinner` (kein Frühstück, siehe P1). `servings` nur zur Anzeige – Mengen werden nicht umgerechnet.
+- `meal` ist `lunch` oder `dinner` (kein Frühstück, siehe P1). `servings` = geplante Portionen (null = wie im Rezept); danach rechnet „Fehlendes für die Woche“ die Mengen um (Regel: `domain/servings.ts` – nur die Zahl am Anfang der Menge, Rest bleibt; ohne Zahl oder ohne Portionen im Rezept unverändert).
 - Mehrere Einträge je Tag und Mahlzeit sind erlaubt (Hauptgericht + Salat; zwei Geräte planen gleichzeitig), daher zufällige IDs statt deterministischer.
 
 ### Haushaltsprofil (`household_profile`, V3)

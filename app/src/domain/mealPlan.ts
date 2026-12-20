@@ -4,6 +4,7 @@
  */
 import { toIsoDate } from './pantry';
 import { recipeNote, type IngredientAvailability } from './recipes';
+import { scaleQuantity, servingsFactor } from './servings';
 
 export type Meal = 'lunch' | 'dinner';
 export const MEALS: Meal[] = ['lunch', 'dinner'];
@@ -108,14 +109,20 @@ type ShoppableEntry = PlanEntryBase & {
   recipeId: string | null;
   leftoversOfId: string | null;
   recipeDeleted: boolean;
+  /** Geplante Portionen; null = wie im Rezept. */
+  servings: number | null;
 };
+
+/** Ein Rezept mit den Portionen, für die eingekauft wird (null = wie im Rezept). */
+export type RecipeToShop = { recipeId: string; servings: number | null };
 
 /**
  * Rezepte, deren Zutaten „Fehlendes für die Woche“ anbietet: geplante Rezepte ab `fromDate`, in
- * der Reihenfolge des Plans und jedes nur einmal. Reste (P2), Freitext und gelöschte Rezepte
- * erzeugen keine Einkäufe; vergangene Tage auch nicht.
+ * der Reihenfolge des Plans. Dasselbe Rezept mit denselben Portionen zählt einmal, mit anderen
+ * Portionen ein weiteres Mal. Reste (P2), Freitext und gelöschte Rezepte erzeugen keine
+ * Einkäufe; vergangene Tage auch nicht.
  */
-export function recipesToShop(entries: ShoppableEntry[], fromDate: string): string[] {
+export function recipesToShop(entries: ShoppableEntry[], fromDate: string): RecipeToShop[] {
   const sorted = entries
     .filter((e) => e.recipeId && !e.leftoversOfId && !e.recipeDeleted && e.date >= fromDate)
     .sort(
@@ -124,7 +131,15 @@ export function recipesToShop(entries: ShoppableEntry[], fromDate: string): stri
         MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal) ||
         a.createdAt.localeCompare(b.createdAt),
     );
-  return [...new Set(sorted.map((e) => e.recipeId!))];
+  const seen = new Set<string>();
+  const result: RecipeToShop[] = [];
+  for (const e of sorted) {
+    const key = `${e.recipeId}:${e.servings ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ recipeId: e.recipeId!, servings: e.servings });
+  }
+  return result;
 }
 
 /** Eine Zutat eines geplanten Rezepts, wie die Datenbank sie liefert. */
@@ -132,6 +147,7 @@ export type WeekIngredientRow = {
   ingredientId: string;
   recipeId: string;
   recipeTitle: string;
+  recipeServings: number | null;
   itemId: string;
   name: string;
   quantity: string | null;
@@ -140,70 +156,84 @@ export type WeekIngredientRow = {
   onList: boolean;
 };
 
+/** Welche Zutat eines Rezepts mit welchem Faktor auf die Liste kommt. */
+export type IngredientUse = { recipeId: string; ingredientId: string; factor: number };
+
 /** Ein Artikel im Auswahlblatt – zusammengefasst über alle Rezepte, die ihn brauchen. */
 export type WeekShoppingItem = {
   itemId: string;
   name: string;
-  /** Spezifikationen je Rezept („500 g · Lasagne“), ohne Mengen zu addieren. */
+  /** Spezifikationen je Rezept („750 g · Lasagne“), umgerechnet, ohne Mengen zu addieren. */
   notes: string[];
   /** Nur optional, wenn er in allen Rezepten optional ist. */
   optional: boolean;
   availability: IngredientAvailability;
   onList: boolean;
-  uses: { recipeId: string; ingredientId: string }[];
+  uses: IngredientUse[];
 };
 
 /**
  * Fasst die Zutaten der Woche je Artikel zusammen: Reihenfolge wie die Rezepte im Plan
- * (`recipeOrder`), innerhalb eines Rezepts wie dort.
+ * (`toShop`), innerhalb eines Rezepts wie dort. Mengen werden auf die geplanten Portionen
+ * umgerechnet.
  */
 export function mergeWeekIngredients(
   rows: WeekIngredientRow[],
-  recipeOrder: string[],
+  toShop: RecipeToShop[],
 ): WeekShoppingItem[] {
-  const rank = new Map(recipeOrder.map((id, i) => [id, i]));
-  const ordered = rows
-    .filter((r) => rank.has(r.recipeId))
-    .map((r, i) => ({ r, i }))
-    .sort((a, b) => rank.get(a.r.recipeId)! - rank.get(b.r.recipeId)! || a.i - b.i)
-    .map(({ r }) => r);
+  const byRecipe = new Map<string, WeekIngredientRow[]>();
+  for (const r of rows) {
+    const list = byRecipe.get(r.recipeId);
+    if (list) list.push(r);
+    else byRecipe.set(r.recipeId, [r]);
+  }
   const byItem = new Map<string, WeekShoppingItem>();
-  for (const r of ordered) {
-    const note = recipeNote(r.quantity, r.recipeTitle);
-    const existing = byItem.get(r.itemId);
-    if (existing) {
-      if (!existing.notes.includes(note)) existing.notes.push(note);
-      existing.optional = existing.optional && r.optional;
-      existing.uses.push({ recipeId: r.recipeId, ingredientId: r.ingredientId });
-    } else {
-      byItem.set(r.itemId, {
-        itemId: r.itemId,
-        name: r.name,
-        notes: [note],
-        optional: r.optional,
-        availability: r.availability,
-        onList: r.onList,
-        uses: [{ recipeId: r.recipeId, ingredientId: r.ingredientId }],
-      });
+  for (const shop of toShop) {
+    for (const r of byRecipe.get(shop.recipeId) ?? []) {
+      const factor = servingsFactor(r.recipeServings, shop.servings);
+      const note = recipeNote(scaleQuantity(r.quantity, factor), r.recipeTitle);
+      const use = { recipeId: r.recipeId, ingredientId: r.ingredientId, factor };
+      const existing = byItem.get(r.itemId);
+      if (existing) {
+        if (!existing.notes.includes(note)) existing.notes.push(note);
+        existing.optional = existing.optional && r.optional;
+        existing.uses.push(use);
+      } else {
+        byItem.set(r.itemId, {
+          itemId: r.itemId,
+          name: r.name,
+          notes: [note],
+          optional: r.optional,
+          availability: r.availability,
+          onList: r.onList,
+          uses: [use],
+        });
+      }
     }
   }
   return [...byItem.values()];
 }
 
-/** Gewählte Artikel → Zutaten je Rezept (so landen sie mit Spezifikation auf der Liste). */
-export function ingredientsByRecipe(
-  items: WeekShoppingItem[],
-  itemIds: string[],
-): Map<string, string[]> {
+/** Ein Rezept mit Faktor und den gewählten Zutaten – so kommt es auf die Liste. */
+export type RecipeListBatch = { recipeId: string; factor: number; ingredientIds: string[] };
+
+/** Gewählte Artikel → Zutaten je Rezept und Faktor (in der Reihenfolge des Plans). */
+export function ingredientBatches(items: WeekShoppingItem[], itemIds: string[]): RecipeListBatch[] {
   const wanted = new Set(itemIds);
-  const result = new Map<string, string[]>();
+  const batches = new Map<string, RecipeListBatch>();
   for (const it of items) {
     if (!wanted.has(it.itemId)) continue;
     for (const use of it.uses) {
-      const list = result.get(use.recipeId);
-      if (list) list.push(use.ingredientId);
-      else result.set(use.recipeId, [use.ingredientId]);
+      const key = `${use.recipeId}:${use.factor}`;
+      const batch = batches.get(key);
+      if (batch) batch.ingredientIds.push(use.ingredientId);
+      else
+        batches.set(key, {
+          recipeId: use.recipeId,
+          factor: use.factor,
+          ingredientIds: [use.ingredientId],
+        });
     }
   }
-  return result;
+  return [...batches.values()];
 }

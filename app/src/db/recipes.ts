@@ -7,7 +7,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
 import { newId, perItemId } from '@/domain/ids';
-import type { WeekIngredientRow } from '@/domain/mealPlan';
+import type { RecipeListBatch, WeekIngredientRow } from '@/domain/mealPlan';
 import {
   changedFields,
   diffRows,
@@ -20,6 +20,7 @@ import {
   summarizeRecipes,
   type RecipeDraft,
 } from '@/domain/recipes';
+import { scaleQuantity } from '@/domain/servings';
 
 import { db, type Transaction } from './client';
 import { useLiveRows } from './live';
@@ -160,6 +161,7 @@ export function useWeekIngredients(householdId: string, recipeIds: string[]): We
         ingredientId: recipeIngredient.id,
         recipeId: recipeIngredient.recipeId,
         recipeTitle: recipe.title,
+        recipeServings: recipe.servings,
         itemId: recipeIngredient.itemId,
         name: item.name,
         quantity: recipeIngredient.quantity,
@@ -366,7 +368,8 @@ function saveSteps(
 
 /**
  * Setzt ausgewählte Zutaten eines Rezepts auf die Einkaufsliste (D3) – in einer Transaktion:
- * je Zutat Quelle „Rezept“ und Spezifikation „500 g · Lasagne“; steht der Artikel schon offen
+ * je Zutat Quelle „Rezept“ und Spezifikation „500 g · Lasagne“ (Menge mit `factor` auf die
+ * gewählten Portionen umgerechnet); steht der Artikel schon offen
  * drauf, wird die Spezifikation angehängt (domain `recipeListChange`). Gibt die Zahl der
  * Artikel zurück, die jetzt (auch) wegen des Rezepts auf der Liste stehen.
  */
@@ -374,9 +377,12 @@ export function addIngredientsToList(
   actor: Actor,
   recipeId: string,
   ingredientIds: string[],
+  factor = 1,
 ): number {
   if (ingredientIds.length === 0) return 0;
-  return db.transaction((tx) => addIngredientsInTx(tx, actor, recipeId, ingredientIds).size);
+  return db.transaction(
+    (tx) => addIngredientsInTx(tx, actor, { recipeId, factor, ingredientIds }).size,
+  );
 }
 
 /**
@@ -384,12 +390,11 @@ export function addIngredientsToList(
  * je Rezept mit eigener Spezifikation (ein Artikel aus zwei Rezepten bekommt beide angehängt).
  * Gibt die Zahl der betroffenen Artikel zurück.
  */
-export function addPlanIngredientsToList(actor: Actor, byRecipe: Map<string, string[]>): number {
+export function addPlanIngredientsToList(actor: Actor, batches: RecipeListBatch[]): number {
   return db.transaction((tx) => {
     const items = new Set<string>();
-    for (const [recipeId, ingredientIds] of byRecipe) {
-      for (const itemId of addIngredientsInTx(tx, actor, recipeId, ingredientIds))
-        items.add(itemId);
+    for (const batch of batches) {
+      for (const itemId of addIngredientsInTx(tx, actor, batch)) items.add(itemId);
     }
     return items.size;
   });
@@ -398,8 +403,7 @@ export function addPlanIngredientsToList(actor: Actor, byRecipe: Map<string, str
 function addIngredientsInTx(
   tx: Transaction,
   actor: Actor,
-  recipeId: string,
-  ingredientIds: string[],
+  { recipeId, factor, ingredientIds }: RecipeListBatch,
 ): Set<string> {
   const [head] = tx
     .select({ title: recipe.title })
@@ -429,7 +433,10 @@ function addIngredientsInTx(
       .from(shoppingItem)
       .where(eq(shoppingItem.id, id))
       .all();
-    const change = recipeListChange(existing ?? null, recipeNote(row.quantity, head.title));
+    const change = recipeListChange(
+      existing ?? null,
+      recipeNote(scaleQuantity(row.quantity, factor), head.title),
+    );
     if (change.kind === 'create') {
       insertWithOutbox(
         tx,

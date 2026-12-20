@@ -246,6 +246,7 @@ export const de = {
       {
         date: '20.12.2026',
         items: [
+          'Portionen anpassen: Im Rezept rechnet ein Regler die Mengen um, im Plan lassen sich Portionen je Mahlzeit festlegen – „Fehlende auf die Liste“ und „Fehlendes für die Woche“ übernehmen die umgerechneten Mengen.',
           'Fehlendes für die Woche: Der Einkaufswagen oben im Plan sammelt die Zutaten aller geplanten Rezepte (ab heute, ohne Reste) und setzt die fehlenden auf einmal auf die Liste – mit dem Rezept als Hinweis.',
           'Reste einplanen: Einen Eintrag im Plan gedrückt halten → „Reste einplanen“ trägt „Reste: …“ für einen späteren Tag ein (Vorschlag: morgen, gleiche Mahlzeit). Wird das Gericht entfernt, verschwinden die Reste mit.',
           'Essensplan als Kalender: Das Symbol oben rechts im Plan schaltet auf ein Wochenraster um (je Tag eine Zeile, Mittag und Abend nebeneinander). Leere Zelle antippen trägt ein; die Wahl merkt sich das Handy.',
@@ -332,6 +333,11 @@ export const de = {
   recipes: {
     searchPlaceholder: 'Rezept oder Zutat suchen …',
     allThere: 'Alles da',
+    servingsCount: (n: number) => (n === 1 ? '1 Portion' : `${n} Portionen`),
+    servingsLess: 'Weniger Portionen',
+    servingsMore: 'Mehr Portionen',
+    servingsReset: 'Wie im Rezept',
+    servingsScaled: (n: number) => `Mengen umgerechnet (Rezept: ${n})`,
     missingCount: (n: number) => (n === 1 ? '1 fehlt' : `${n} fehlen`),
     /** Zeile unter den Eckdaten: „Alles da“ bzw. „3 fehlen · 5 da“. */
     availability: (available: number, missing: number) => {
@@ -420,6 +426,11 @@ export const de = {
     scheduled: (day: string) => `Eingeplant für ${day}`,
     showPlan: 'Anzeigen',
     weekToList: 'Fehlendes für die Woche',
+    servings: 'Portionen',
+    servingsTitle: (title: string) => `Portionen: ${title}`,
+    servingsInRecipe: (n: number) => `Im Rezept: ${n === 1 ? '1 Portion' : `${n} Portionen`}`,
+    servingsSave: 'Übernehmen',
+    servingsShort: (title: string, n: number) => `${title} · ${n} P.`,
     weekToListNothing: 'Keine Rezepte ab heute geplant – Freitext und Reste kaufen nichts ein.',
     leftovers: 'Reste einplanen',
     leftoversTitle: (title: string) => `Reste von „${title}“ einplanen`,

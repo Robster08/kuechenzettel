@@ -17,6 +17,7 @@ import {
   movePlanEntry,
   removePlanEntry,
   restorePlanEntries,
+  setPlanServings,
   usePlanEntries,
   type PlanEntry,
 } from '@/db/mealPlan';
@@ -31,6 +32,7 @@ import {
   recipesToShop,
   shortDate,
   type Meal,
+  type RecipeToShop,
 } from '@/domain/mealPlan';
 import { toIsoDate } from '@/domain/pantry';
 import { useAuth } from '@/lib/auth';
@@ -40,6 +42,7 @@ import { usePlanView } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { PlanAddDialog } from '@/ui/PlanAddDialog';
 import { PlanCalendar } from '@/ui/PlanCalendar';
+import { PlanServingsDialog } from '@/ui/PlanServingsDialog';
 import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
 import { WeekToListDialog } from '@/ui/WeekToListDialog';
 import { dayLabel, planEntryTitle as entryTitle, shortDayLabel } from '@/ui/planFormat';
@@ -49,12 +52,13 @@ type Sheet =
   | { kind: 'actions'; entry: PlanEntry }
   | { kind: 'move'; entry: PlanEntry }
   | { kind: 'leftovers'; entry: PlanEntry }
-  | { kind: 'weekToList'; recipeIds: string[] };
+  | { kind: 'weekToList'; toShop: RecipeToShop[] }
+  | { kind: 'servings'; entry: PlanEntry };
 
 /**
  * Wochenplan (V2, P1): 7 Tage ab heute (wochenweise blättern), je Tag Mittag und Abend.
  * „+“ trägt ein Rezept oder Freitext ein; Antippen öffnet das Rezept, langes Drücken bietet
- * Verschieben, Reste einplanen (P2) und Entfernen (mit Rückgängig). Oben „Fehlendes für die
+ * Portionen, Verschieben, Reste einplanen (P2) und Entfernen (mit Rückgängig). Oben „Fehlendes für die
  * Woche“: Zutaten der geplanten Rezepte ab heute auf die Einkaufsliste. Alternativ als Kalender (Wochenraster), umschaltbar
  * oben rechts, pro Gerät gemerkt. Liest nur lokal.
  */
@@ -104,9 +108,9 @@ export default function PlanScreen() {
   function openWeekToList() {
     // Nur Rezepte mit Zutaten – sonst gäbe es nichts auszuwählen.
     const withIngredients = new Set(recipes.filter((r) => r.ingredientCount > 0).map((r) => r.id));
-    const recipeIds = recipesToShop(entries, todayIso).filter((id) => withIngredients.has(id));
-    if (recipeIds.length === 0) setNotice({ text: de.plan.weekToListNothing });
-    else setSheet({ kind: 'weekToList', recipeIds });
+    const toShop = recipesToShop(entries, todayIso).filter((r) => withIngredients.has(r.recipeId));
+    if (toShop.length === 0) setNotice({ text: de.plan.weekToListNothing });
+    else setSheet({ kind: 'weekToList', toShop });
   }
 
   function planLeftovers(cooked: PlanEntry, date: string, meal: Meal) {
@@ -129,9 +133,16 @@ export default function PlanScreen() {
     setNotice({ text: de.plan.moved(shortDayLabel(date, today, meal)) });
   }
 
+  /** Rezept mit den geplanten Portionen öffnen (Mengen dort gleich umgerechnet). */
+  function recipeParams(entry: PlanEntry) {
+    return entry.servings === null
+      ? { id: entry.recipeId! }
+      : { id: entry.recipeId!, servings: String(entry.servings) };
+  }
+
   function open(entry: PlanEntry) {
     if (entry.recipeId && !entry.recipeDeleted) {
-      router.push({ pathname: '/recipe/[id]', params: { id: entry.recipeId } });
+      router.push({ pathname: '/recipe/[id]', params: recipeParams(entry) });
     } else {
       setSheet({ kind: 'actions', entry });
     }
@@ -304,12 +315,23 @@ export default function PlanScreen() {
                 <Button
                   icon="book-open-variant"
                   onPress={() => {
-                    const recipeId = sheet.entry.recipeId!;
+                    const params = recipeParams(sheet.entry);
                     setSheet(null);
-                    router.push({ pathname: '/recipe/[id]', params: { id: recipeId } });
+                    router.push({ pathname: '/recipe/[id]', params });
                   }}
                 >
                   {de.plan.openRecipe}
+                </Button>
+              ) : null}
+              {sheet.entry.recipeId &&
+              sheet.entry.recipeServings &&
+              !sheet.entry.leftoversOfId &&
+              !sheet.entry.recipeDeleted ? (
+                <Button
+                  icon="account-multiple-outline"
+                  onPress={() => setSheet({ kind: 'servings', entry: sheet.entry })}
+                >
+                  {de.plan.servings}
                 </Button>
               ) : null}
               {sheet.entry.leftoversOfId ? null : (
@@ -363,10 +385,23 @@ export default function PlanScreen() {
         />
       ) : null}
 
+      {sheet?.kind === 'servings' && sheet.entry.recipeServings ? (
+        <PlanServingsDialog
+          title={sheet.entry.recipeTitle ?? ''}
+          recipeServings={sheet.entry.recipeServings}
+          servings={sheet.entry.servings}
+          onConfirm={(servings) => {
+            setPlanServings(sheet.entry.id, servings);
+            setSheet(null);
+          }}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
       {sheet?.kind === 'weekToList' && actor ? (
         <WeekToListDialog
           actor={actor}
-          recipeIds={sheet.recipeIds}
+          toShop={sheet.toShop}
           onDone={(count) => {
             setSheet(null);
             setNotice({
