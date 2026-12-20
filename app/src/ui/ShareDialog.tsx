@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 
 import { sharedContent } from '@/domain/sharedText';
@@ -11,7 +11,8 @@ import { setPendingShare } from '@/lib/pendingShare';
 /**
  * Teilen aus anderen Apps (M3b Schritt 3): fragt, ob der geteilte Text ein Rezept ist oder auf
  * die Einkaufsliste soll, und übergibt ihn an den jeweiligen Import (KI, ohne Netz Parser).
- * Nur ein Link (typisch für Instagram) → neues Rezept mit dem Link als Quelle.
+ * Nur ein Link (typisch für Instagram) → neues Rezept mit dem Link als Quelle. Ein Bild
+ * (Screenshot, Foto) liest die KI im jeweiligen Import.
  * Wird erst angezeigt, wenn angemeldet und ein Haushalt da ist; bis dahin wartet der Inhalt.
  */
 export function ShareDialog() {
@@ -24,6 +25,7 @@ export function ShareDialog() {
             text: shareIntent.text,
             webUrl: shareIntent.webUrl,
             title: shareIntent.meta?.title,
+            files: shareIntent.files,
           })
         : null,
     [hasShareIntent, shareIntent],
@@ -44,15 +46,28 @@ export function ShareDialog() {
       <Dialog visible onDismiss={() => resetShareIntent()}>
         <Dialog.Title>{de.share.title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
-          <Text
-            variant="bodyMedium"
-            numberOfLines={4}
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {content.text}
-          </Text>
+          {content.image ? (
+            <Image
+              source={{ uri: content.image.uri }}
+              style={styles.image}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <Text
+              variant="bodyMedium"
+              numberOfLines={4}
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {content.text}
+            </Text>
+          )}
           <Text variant="bodyMedium">
-            {content.linkOnly ? de.share.linkOnly : de.share.question}
+            {content.image
+              ? de.share.imageQuestion
+              : content.linkOnly
+                ? de.share.linkOnly
+                : de.share.question}
           </Text>
         </Dialog.Content>
         <Dialog.Actions>
@@ -71,4 +86,5 @@ export function ShareDialog() {
 
 const styles = StyleSheet.create({
   content: { gap: 12 },
+  image: { width: '100%', height: 200 },
 });

@@ -29,7 +29,10 @@
       "expo-secure-store",
       "expo-font",
       "expo-web-browser",
-      ["expo-share-intent", { "androidIntentFilters": ["text/plain"], "disableIOS": true }]
+      [
+        "expo-share-intent",
+        { "androidIntentFilters": ["text/plain", "image/*"], "disableIOS": true }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -11,28 +11,44 @@ export type SharedContent = {
   url: string | null;
   /** Nur ein Link ohne weiteren Text (typisch für Instagram): Inhalt muss eingefügt werden. */
   linkOnly: boolean;
+  /** Geteiltes Bild (Screenshot, Foto): wird statt des Texts von der KI gelesen. */
+  image: SharedImage | null;
 };
+
+export type SharedImage = { uri: string; mimeType: string };
+
+/** Bildformate, die der KI-Import liest (wie `IMAGE_TYPES` der Edge Function). */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif'];
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
 const URL_PATTERN_ALL = /https?:\/\/[^\s<>"']+/gi;
 
 /**
  * Bereinigt, was eine andere App geteilt hat; null, wenn nichts Brauchbares dabei ist.
- * `title` ist der Betreff (Android `EXTRA_SUBJECT`), den manche Apps mitschicken.
+ * `title` ist der Betreff (Android `EXTRA_SUBJECT`), den manche Apps mitschicken. Von geteilten
+ * Dateien zählt nur das erste Bild in einem lesbaren Format.
  */
 export function sharedContent(input: {
   text?: string | null;
   webUrl?: string | null;
   title?: string | null;
+  files?: { path: string; mimeType: string }[] | null;
 }): SharedContent | null {
+  const file = input.files?.find((f) => IMAGE_TYPES.includes(f.mimeType.toLowerCase()));
+  const image = file ? { uri: file.path, mimeType: file.mimeType.toLowerCase() } : null;
   const body = (input.text ?? '').trim();
   const title = (input.title ?? '').trim();
   const text =
     title && !body.toLowerCase().includes(title.toLowerCase()) ? `${title}\n${body}` : body;
   const url = input.webUrl?.trim() || body.match(URL_PATTERN)?.[0] || null;
-  if (!text.trim() && !url) return null;
+  if (!text.trim() && !url && !image) return null;
   const withoutLinks = text.replace(URL_PATTERN_ALL, '').replace(/[\s\p{P}]/gu, '');
-  return { text: text.trim() || (url ?? ''), url, linkOnly: withoutLinks === '' };
+  return {
+    text: text.trim() || (url ?? ''),
+    url,
+    linkOnly: !image && withoutLinks === '',
+    image,
+  };
 }
 
 /** Hängt „Quelle: …“ an die Notizen an, wenn der Link dort noch nicht steht. */

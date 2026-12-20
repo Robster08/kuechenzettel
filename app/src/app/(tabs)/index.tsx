@@ -56,7 +56,7 @@ import {
   useCategories,
   useOpenShoppingItems,
   useRecentlyBought,
-  useSearchableItems,
+  useSearchableItemsLoaded,
   type Actor,
   type AddResult,
   type CheckOffUndo,
@@ -68,6 +68,7 @@ import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useMemberColors } from '@/lib/members';
 import { clearPendingShare, usePendingShare } from '@/lib/pendingShare';
+import { readImage } from '@/lib/sharedImage';
 import { rememberUnit, rememberedUnit, useShoppingView, useShowAddedBy } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { ListImportDialog } from '@/ui/ListImportDialog';
@@ -117,7 +118,7 @@ export default function ShoppingListScreen() {
 
   const openItems = useOpenShoppingItems(householdId);
   const categories = useCategories(householdId);
-  const catalog = useSearchableItems(householdId);
+  const { catalog, loaded: catalogLoaded } = useSearchableItemsLoaded(householdId);
   // Beim Öffnen des Screens festgelegt; ändert sich höchstens einmal am Tag.
   const [cutoff] = useState(() => recentCutoff(new Date()));
   const recent = useRecentlyBought(householdId, cutoff);
@@ -161,7 +162,7 @@ export default function ShoppingListScreen() {
     let fallback = false;
     try {
       parsed = await importListWithAi(
-        input,
+        { text: input },
         catalog.map((i) => i.name),
       );
     } catch (error) {
@@ -169,6 +170,27 @@ export default function ShoppingListScreen() {
       parsed = parseListText(input);
       fallback = true;
     }
+    return showPreview(parsed, fallback);
+  }
+
+  /** Geteiltes Bild per KI lesen; false, wenn das nicht geht (ohne KI gibt es keinen Rückfall). */
+  async function importImage(): Promise<boolean> {
+    const image = sharedForList?.image;
+    if (!image) return false;
+    try {
+      const parsed = await importListWithAi(
+        { image: await readImage(image) },
+        catalog.map((i) => i.name),
+      );
+      return showPreview(parsed, false);
+    } catch (error) {
+      console.warn('Bild-Import fehlgeschlagen', error);
+      return false;
+    }
+  }
+
+  /** Vorschau mit Haken öffnen; false, wenn nichts zum Einkaufen erkannt wurde. */
+  function showPreview(parsed: ParsedListItem[], fallback: boolean): boolean {
     const entries = entriesFromParsed(parsed, catalog);
     if (entries.length === 0) return false;
     setPasting(false);
@@ -633,12 +655,18 @@ export default function ShoppingListScreen() {
       {pasting || sharedForList ? (
         <TextImportDialog
           key={sharedForList ? 'shared' : 'manual'}
-          initialText={sharedForList?.text}
+          initialText={sharedForList?.image ? undefined : sharedForList?.text}
+          image={sharedForList?.image ?? undefined}
+          onImportImage={importImage}
+          ready={catalogLoaded}
           texts={{
             title: de.shopping.fromTextTitle,
+            imageTitle: de.shopping.fromImageTitle,
             hint: de.shopping.fromTextHint,
             label: de.shopping.fromTextLabel,
             busy: de.shopping.fromTextBusy,
+            imageBusy: de.shopping.fromImageBusy,
+            imageFailed: de.shopping.fromImageFailed,
             nothing: de.shopping.fromTextNothing,
             apply: de.shopping.fromTextApply,
             cancel: de.shopping.cancel,

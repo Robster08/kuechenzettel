@@ -115,7 +115,20 @@ export function useCategories(householdId: string) {
 
 /** Katalog für die Vorschläge, mit Kaufhäufigkeit aus dem Kauf-Log. */
 export function useSearchableItems(householdId: string) {
-  const { data } = useLiveQuery(
+  return useSearchableItemsQuery(householdId).data;
+}
+
+/**
+ * Wie `useSearchableItems`, dazu `loaded`: false, solange die erste Abfrage läuft (die Liste ist
+ * dann noch leer). Für Abläufe, die gleich beim Öffnen den Katalog brauchen (geteilter Import).
+ */
+export function useSearchableItemsLoaded(householdId: string) {
+  const { data, updatedAt } = useSearchableItemsQuery(householdId);
+  return { catalog: data, loaded: updatedAt !== undefined };
+}
+
+function useSearchableItemsQuery(householdId: string) {
+  return useLiveQuery(
     db
       .select({
         id: item.id,
@@ -129,7 +142,6 @@ export function useSearchableItems(householdId: string) {
       .groupBy(item.id),
     [householdId],
   );
-  return data;
 }
 
 // ---------------------------------------------------------------------------

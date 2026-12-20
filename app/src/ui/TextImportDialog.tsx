@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
 /** Texte des Blatts – je Verwendung (Rezept, Einkaufsliste) aus `de.ts`. */
 export type TextImportTexts = {
   title: string;
+  /** Titel, solange ein geteiltes Bild gezeigt wird. */
+  imageTitle: string;
   hint: string;
   label: string;
   tip?: string;
   busy: string;
+  /** Während ein geteiltes Bild gelesen wird. */
+  imageBusy: string;
+  /** Bild nicht lesbar (keine KI, nichts erkannt) – dann Text einfügen. */
+  imageFailed: string;
   nothing: string;
   apply: string;
   cancel: string;
@@ -21,6 +27,12 @@ type Props = {
   onDismiss: () => void;
   /** Vorausgefüllter Text (geteilt aus einer anderen App); wird sofort erkannt. */
   initialText?: string;
+  /** Geteiltes Bild: wird gezeigt und sofort per KI gelesen (`onImportImage`). */
+  image?: { uri: string };
+  /** Bild lesen; false = nicht geklappt, dann wechselt das Blatt zur Texteingabe. */
+  onImportImage?: () => Promise<boolean>;
+  /** Geteilten Inhalt erst erkennen, wenn das true ist (Katalog geladen). Standard: true. */
+  ready?: boolean;
 };
 
 /**
@@ -29,11 +41,21 @@ type Props = {
  * geprüft (Rezeptformular bzw. Vorschau der Einkaufsliste). Während der Erkennung (einige
  * Sekunden) ist das Blatt gesperrt.
  */
-export function TextImportDialog({ texts, onImport, onDismiss, initialText }: Props) {
+export function TextImportDialog({
+  texts,
+  onImport,
+  onDismiss,
+  initialText,
+  image,
+  onImportImage,
+  ready = true,
+}: Props) {
   const theme = useTheme();
   const [text, setText] = useState(initialText ?? '');
   const [nothingFound, setNothingFound] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showImage, setShowImage] = useState(!!image && !!onImportImage);
+  const [imageFailed, setImageFailed] = useState(false);
 
   async function apply(input = text) {
     setBusy(true);
@@ -42,37 +64,71 @@ export function TextImportDialog({ texts, onImport, onDismiss, initialText }: Pr
     setNothingFound(!found);
   }
 
-  // Geteilter Text: einmal beim Öffnen erkennen, ohne dass erst „Erkennen“ getippt werden muss.
-  // Das Blatt wird je Import neu eingeblendet, daher genügt die Fassung vom ersten Rendern.
-  const applyOnOpen = useRef(apply);
+  async function applyImage(read: () => Promise<boolean>) {
+    setBusy(true);
+    const found = await read();
+    setBusy(false);
+    if (!found) {
+      setShowImage(false);
+      setImageFailed(true);
+    }
+  }
+
+  // Geteilter Inhalt: einmal erkennen, sobald `ready` (Katalog geladen), ohne dass erst
+  // „Erkennen“ getippt werden muss – mit den Funktionen des aktuellen Renderns, damit sie den
+  // geladenen Katalog sehen und nicht den leeren vom Öffnen.
+  const startShared = useRef<() => void>(() => {});
   useEffect(() => {
-    if (initialText?.trim()) void applyOnOpen.current(initialText);
-  }, [initialText]);
+    startShared.current = () => {
+      if (image && onImportImage) void applyImage(onImportImage);
+      else if (initialText?.trim()) void apply(initialText);
+    };
+  });
+  const started = useRef(false);
+  useEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true;
+    startShared.current();
+  }, [ready]);
 
   return (
     <Portal>
       <Dialog visible dismissable={!busy} onDismiss={onDismiss}>
-        <Dialog.Title>{texts.title}</Dialog.Title>
+        <Dialog.Title>{showImage ? texts.imageTitle : texts.title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
-          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {texts.hint}
-          </Text>
-          <TextInput
-            mode="outlined"
-            multiline
-            autoFocus={!initialText}
-            editable={!busy}
-            label={texts.label}
-            value={text}
-            onChangeText={(value) => {
-              setText(value);
-              setNothingFound(false);
-            }}
-            style={styles.input}
-          />
-          {busy ? <HelperText type="info">{texts.busy}</HelperText> : null}
+          {showImage && image ? (
+            <Image
+              source={{ uri: image.uri }}
+              style={styles.image}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <>
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {texts.hint}
+              </Text>
+              {imageFailed ? <HelperText type="error">{texts.imageFailed}</HelperText> : null}
+              <TextInput
+                mode="outlined"
+                multiline
+                autoFocus={!initialText && !image}
+                editable={!busy}
+                label={texts.label}
+                value={text}
+                onChangeText={(value) => {
+                  setText(value);
+                  setNothingFound(false);
+                }}
+                style={styles.input}
+              />
+            </>
+          )}
+          {busy ? (
+            <HelperText type="info">{showImage ? texts.imageBusy : texts.busy}</HelperText>
+          ) : null}
           {nothingFound ? <HelperText type="error">{texts.nothing}</HelperText> : null}
-          {texts.tip ? (
+          {texts.tip && !showImage ? (
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
               {texts.tip}
             </Text>
@@ -99,4 +155,5 @@ export function TextImportDialog({ texts, onImport, onDismiss, initialText }: Pr
 const styles = StyleSheet.create({
   content: { gap: 12 },
   input: { maxHeight: 220 },
+  image: { width: '100%', height: 260 },
 });

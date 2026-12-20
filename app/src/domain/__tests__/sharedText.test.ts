@@ -16,6 +16,7 @@ describe('sharedContent', () => {
       text: 'Nudelauflauf\n200 g Nudeln\nhttps://example.com/rezept mehr dazu',
       url: 'https://example.com/rezept',
       linkOnly: false,
+      image: null,
     });
   });
 
@@ -24,6 +25,7 @@ describe('sharedContent', () => {
       text: 'https://www.instagram.com/p/abc123/',
       url: 'https://www.instagram.com/p/abc123/',
       linkOnly: true,
+      image: null,
     });
   });
 
@@ -44,6 +46,38 @@ describe('sharedContent', () => {
 
   it('wertet Betreff plus Link nicht als reinen Link', () => {
     expect(sharedContent({ text: 'https://a.test/x', title: 'Linsencurry' })?.linkOnly).toBe(false);
+  });
+});
+
+describe('sharedContent mit Bild', () => {
+  it('übernimmt das erste lesbare Bild', () => {
+    const result = sharedContent({
+      files: [
+        { path: 'file:///cache/a.gif', mimeType: 'image/gif' },
+        { path: 'file:///cache/b.png', mimeType: 'image/PNG' },
+      ],
+    });
+    expect(result).toEqual({
+      text: '',
+      url: null,
+      linkOnly: false,
+      image: { uri: 'file:///cache/b.png', mimeType: 'image/png' },
+    });
+  });
+
+  it('ein Bild mit Link ist kein reiner Link', () => {
+    const result = sharedContent({
+      text: 'https://a.test/x',
+      files: [{ path: 'file:///cache/b.jpg', mimeType: 'image/jpeg' }],
+    });
+    expect(result?.linkOnly).toBe(false);
+    expect(result?.url).toBe('https://a.test/x');
+  });
+
+  it('ignoriert andere Dateien', () => {
+    expect(
+      sharedContent({ files: [{ path: 'file:///x.pdf', mimeType: 'application/pdf' }] }),
+    ).toBeNull();
   });
 });
 

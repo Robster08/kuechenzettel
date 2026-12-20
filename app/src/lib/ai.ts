@@ -7,6 +7,15 @@ import { supabase } from './supabase';
 /** Wie lange die App auf die KI wartet, bevor sie auf die einfache Erkennung zurückfällt. */
 const TIMEOUT_MS = 60_000;
 
+/** Eingabe für den KI-Import: Text oder ein Bild (Screenshot) als Base64 – siehe `readImage`. */
+export type AiSource = { text: string } | { image: { data: string; mimeType: string } };
+
+function sourceBody(source: AiSource) {
+  return 'text' in source
+    ? { text: source.text }
+    : { image: { data: source.image.data, mime_type: source.image.mimeType } };
+}
+
 /**
  * Rezepttext über die Edge Function `recipe-import` erkennen lassen (M3b Schritt 2). Mitgeschickt
  * werden nur die Artikelnamen des Katalogs, damit die KI Zutaten vorhandenen Artikeln zuordnen
@@ -14,12 +23,12 @@ const TIMEOUT_MS = 60_000;
  * Antwort) – der Aufrufer fällt dann auf den Parser zurück.
  */
 export async function importRecipeWithAi(
-  text: string,
+  source: AiSource,
   catalogNames: string[],
 ): Promise<ParsedRecipe> {
   if (!supabase) throw new Error('Supabase ist nicht eingerichtet');
   const { data, error } = await supabase.functions.invoke<{ recipe?: unknown }>('recipe-import', {
-    body: { text, catalog: catalogNames },
+    body: { ...sourceBody(source), catalog: catalogNames },
     timeout: TIMEOUT_MS,
   });
   if (error) throw error;
@@ -33,12 +42,12 @@ export async function importRecipeWithAi(
  * Fehler – der Aufrufer fällt dann auf `parseListText` zurück.
  */
 export async function importListWithAi(
-  text: string,
+  source: AiSource,
   catalogNames: string[],
 ): Promise<ParsedListItem[]> {
   if (!supabase) throw new Error('Supabase ist nicht eingerichtet');
   const { data, error } = await supabase.functions.invoke<{ list?: unknown }>('recipe-import', {
-    body: { text, catalog: catalogNames, kind: 'list' },
+    body: { ...sourceBody(source), catalog: catalogNames, kind: 'list' },
     timeout: TIMEOUT_MS,
   });
   if (error) throw error;

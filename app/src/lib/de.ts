@@ -44,12 +44,16 @@ export const de = {
     syncFailed: 'Abgleich fehlgeschlagen – die Liste bleibt auf diesem Gerät gespeichert.',
     fromText: 'Liste aus Text einfügen',
     fromTextTitle: 'Einkaufsliste aus Text',
+    fromImageTitle: 'Einkaufsliste aus Bild',
     fromTextHint:
       'Eine Liste aus WhatsApp, Notizen oder ChatGPT hier einfügen (lange tippen → Einfügen). Die Artikel werden erkannt – danach wählst du aus, was auf die Liste kommt.',
     fromTextLabel: 'Text',
     fromTextApply: 'Erkennen',
     fromTextNothing: 'Darin wurde nichts zum Einkaufen erkannt.',
     fromTextBusy: 'Liste wird erkannt … das dauert ein paar Sekunden.',
+    fromImageBusy: 'Liste wird aus dem Bild gelesen … das dauert ein paar Sekunden.',
+    fromImageFailed:
+      'Das Bild ließ sich nicht lesen (keine Verbindung zur KI oder keine Liste erkannt). Text stattdessen hier einfügen.',
     cancel: 'Abbrechen',
     previewTitle: 'Erkannte Artikel',
     previewNew: 'neuer Artikel',
@@ -239,6 +243,12 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
+        date: '20.12.2026',
+        items: [
+          'Screenshots teilen: Einen Screenshot (z. B. einer Instagram-Beschreibung) oder ein Foto über „Teilen“ → Küchenzettel schicken – die KI liest Rezept oder Einkaufsliste direkt aus dem Bild.',
+        ],
+      },
+      {
         date: '19.12.2026',
         items: [
           'Teilen: Rezepte und Einkaufslisten aus Instagram, ChatGPT, Claude oder WhatsApp über „Teilen“ → Küchenzettel direkt importieren. Geteilte Links werden als Quelle im Rezept gespeichert.',
@@ -377,6 +387,7 @@ export const de = {
   share: {
     title: 'An Küchenzettel geteilt',
     question: 'Was soll damit passieren?',
+    imageQuestion: 'Ein Bild – die KI liest das Rezept oder die Liste daraus. Was ist es?',
     linkOnly:
       'Nur ein Link: Was dahinter steht, kann die App noch nicht lesen. Als Rezept wird der Link als Quelle gespeichert – den Rezepttext fügst du danach ein (bei Instagram: Beschreibung kopieren).',
     asRecipe: 'Als Rezept',
@@ -412,6 +423,7 @@ export const de = {
     },
     fromText: 'Aus Text einfügen',
     fromTextTitle: 'Rezept aus Text',
+    fromImageTitle: 'Rezept aus Bild',
     fromTextHint:
       'Rezepttext von Instagram, ChatGPT oder Claude hier einfügen (lange tippen → Einfügen). Titel, Zutaten und Schritte werden erkannt – danach bitte prüfen.',
     fromTextLabel: 'Rezepttext',
@@ -420,6 +432,9 @@ export const de = {
     fromTextApply: 'Übernehmen',
     fromTextNothing: 'Darin wurde kein Rezept erkannt.',
     fromTextBusy: 'Rezept wird erkannt … das dauert ein paar Sekunden.',
+    fromImageBusy: 'Rezept wird aus dem Bild gelesen … das dauert ein paar Sekunden.',
+    fromImageFailed:
+      'Das Bild ließ sich nicht lesen (keine Verbindung zur KI oder kein Rezept erkannt). Text stattdessen hier einfügen.',
     imported: (ingredients: number, steps: number, newItems: string[], fallback = false) => {
       const counts = `${ingredients === 1 ? '1 Zutat' : `${ingredients} Zutaten`}, ${steps === 1 ? '1 Schritt' : `${steps} Schritte`}`;
       const fresh = newItems.length > 0 ? ` Neu im Katalog: ${newItems.join(', ')}.` : '';

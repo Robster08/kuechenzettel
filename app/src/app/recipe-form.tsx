@@ -14,7 +14,7 @@ import {
 } from 'react-native-paper';
 
 import { loadRecipeDraft, saveRecipe } from '@/db/recipes';
-import { useSearchableItems } from '@/db/shopping';
+import { useSearchableItemsLoaded } from '@/db/shopping';
 import { newId } from '@/domain/ids';
 import { displayItemName, normalizeItemName } from '@/domain/names';
 import {
@@ -34,6 +34,7 @@ import { importRecipeWithAi } from '@/lib/ai';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { takePendingShare } from '@/lib/pendingShare';
+import { readImage } from '@/lib/sharedImage';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 
 /**
@@ -51,7 +52,7 @@ export default function RecipeFormScreen() {
   const recipeId = id ?? null;
   const { household } = useHousehold();
   const householdId = household?.id ?? '';
-  const catalog = useSearchableItems(householdId);
+  const { catalog, loaded: catalogLoaded } = useSearchableItemsLoaded(householdId);
 
   // Einmal laden; danach gehört der Entwurf dem Formular.
   const [initial] = useState<RecipeDraft>(
@@ -61,7 +62,9 @@ export default function RecipeFormScreen() {
   // Text gleich erkennen; bei nur einem Link bleibt das Blatt zum Einfügen leer.
   const [sharedContent] = useState(() => (recipeId ? null : takePendingShare('recipe')));
   const sharedUrl = sharedContent?.url ?? null;
-  const sharedText = sharedContent && !sharedContent.linkOnly ? sharedContent.text : undefined;
+  const sharedImage = sharedContent?.image ?? null;
+  const sharedText =
+    sharedContent && !sharedContent.linkOnly && !sharedImage ? sharedContent.text : undefined;
   const [draft, setDraft] = useState<RecipeDraft>(() =>
     sharedContent ? { ...initial, notes: withSource(initial.notes, sharedUrl) } : initial,
   );
@@ -152,7 +155,7 @@ export default function RecipeFormScreen() {
     let fallback = false;
     try {
       parsed = await importRecipeWithAi(
-        text,
+        { text },
         catalog.map((i) => i.name),
       );
     } catch (error) {
@@ -160,6 +163,26 @@ export default function RecipeFormScreen() {
       parsed = parseRecipeText(text);
       fallback = true;
     }
+    return applyImported(parsed, fallback);
+  }
+
+  /** Geteiltes Bild per KI lesen; false, wenn das nicht geht (ohne KI gibt es keinen Rückfall). */
+  async function importImage(): Promise<boolean> {
+    if (!sharedImage) return false;
+    try {
+      const parsed = await importRecipeWithAi(
+        { image: await readImage(sharedImage) },
+        catalog.map((i) => i.name),
+      );
+      return applyImported(parsed, false);
+    } catch (error) {
+      console.warn('Bild-Import fehlgeschlagen', error);
+      return false;
+    }
+  }
+
+  /** Erkanntes Rezept ins Formular übernehmen; false, wenn nichts Brauchbares erkannt wurde. */
+  function applyImported(parsed: ParsedRecipe, fallback: boolean): boolean {
     if (isEmptyRecipe(parsed)) return false;
     const recognized = draftFromParsed(parsed, catalog);
     const imported = { ...recognized, notes: withSource(recognized.notes, sharedUrl) };
@@ -406,10 +429,13 @@ export default function RecipeFormScreen() {
         <TextImportDialog
           texts={{
             title: de.recipeForm.fromTextTitle,
+            imageTitle: de.recipeForm.fromImageTitle,
             hint: de.recipeForm.fromTextHint,
             label: de.recipeForm.fromTextLabel,
             tip: de.recipeForm.fromTextTip,
             busy: de.recipeForm.fromTextBusy,
+            imageBusy: de.recipeForm.fromImageBusy,
+            imageFailed: de.recipeForm.fromImageFailed,
             nothing: de.recipeForm.fromTextNothing,
             apply: de.recipeForm.fromTextApply,
             cancel: de.recipeForm.cancel,
@@ -417,6 +443,9 @@ export default function RecipeFormScreen() {
           onImport={importText}
           onDismiss={() => setPasting(false)}
           initialText={sharedText}
+          image={sharedImage ?? undefined}
+          onImportImage={importImage}
+          ready={catalogLoaded}
         />
       ) : null}
     </KeyboardAvoidingView>

@@ -1,4 +1,5 @@
-// Import mit KI (M3b Schritt 2): Text + Artikelnamen des Katalogs → strukturierter Entwurf.
+// Import mit KI (M3b Schritt 2): Text oder Bild (Screenshot, M3b Schritt 3) + Artikelnamen des
+// Katalogs → strukturierter Entwurf.
 // kind 'recipe' (Standard) → Rezept fürs Formular; kind 'list' → Artikel für die Einkaufsliste.
 // Gespeichert wird nichts – die App zeigt nur einen Vorschlag, der Nutzer prüft und bestätigt.
 // Aufruf nur mit gültiger Anmeldung (verify_jwt der Plattform + withSupabase).
@@ -8,11 +9,13 @@ import { withSupabase } from '@supabase/server';
 
 import {
   buildUserMessage,
+  IMAGE_TYPES,
   type ImportKind,
   LIST_SCHEMA,
   LIST_SYSTEM_PROMPT,
   MAX_BODY,
   MAX_CATALOG,
+  MAX_IMAGE_BASE64,
   MAX_NAME,
   MAX_OUTPUT_TOKENS,
   MAX_TEXT,
@@ -35,6 +38,17 @@ function fail(status: number, code: string): Response {
   return Response.json({ error: code }, { status });
 }
 
+/** Bild aus dem Body prüfen: null = keins, 'invalid' = unbrauchbar (Format, Größe, Zeichen). */
+function parseImage(value: unknown): { data: string; mimeType: string } | null | 'invalid' {
+  if (value === undefined || value === null) return null;
+  const { data, mime_type: mimeType } = value as { data?: unknown; mime_type?: unknown };
+  if (typeof data !== 'string' || typeof mimeType !== 'string') return 'invalid';
+  if (!IMAGE_TYPES.includes(mimeType)) return 'invalid';
+  if (data.length === 0 || data.length > MAX_IMAGE_BASE64) return 'invalid';
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return 'invalid';
+  return { data, mimeType };
+}
+
 export default {
   fetch: withSupabase({ auth: 'user' }, async (req) => {
     if (req.method !== 'POST') return fail(405, 'method_not_allowed');
@@ -45,15 +59,16 @@ export default {
 
     // Größe vor dem Parsen begrenzen: jeder Aufruf kostet bei Gemini Geld.
     const raw = await req.text();
-    if (raw.length > MAX_BODY) return fail(413, 'body_too_large');
+    if (raw.length > MAX_BODY + MAX_IMAGE_BASE64) return fail(413, 'body_too_large');
     let body: unknown;
     try {
       body = JSON.parse(raw);
     } catch {
       return fail(400, 'invalid_json');
     }
-    const { text, catalog, kind: rawKind } = (body ?? {}) as {
+    const { text, image, catalog, kind: rawKind } = (body ?? {}) as {
       text?: unknown;
+      image?: unknown;
       catalog?: unknown;
       kind?: unknown;
     };
@@ -61,8 +76,14 @@ export default {
       return fail(400, 'invalid_kind');
     }
     const kind: ImportKind = rawKind ?? 'recipe';
-    if (typeof text !== 'string' || text.trim() === '') return fail(400, 'text_missing');
-    if (text.length > MAX_TEXT) return fail(413, 'text_too_long');
+    // Entweder Text oder ein Bild (Screenshot); ohne Bild gilt die alte Grenze für den Body.
+    const picture = parseImage(image);
+    if (picture === 'invalid') return fail(400, 'invalid_image');
+    if (!picture && raw.length > MAX_BODY) return fail(413, 'body_too_large');
+    if (!picture && (typeof text !== 'string' || text.trim() === '')) {
+      return fail(400, 'text_missing');
+    }
+    if (typeof text === 'string' && text.length > MAX_TEXT) return fail(413, 'text_too_long');
     const names = Array.isArray(catalog)
       ? catalog
         .filter((n): n is string => typeof n === 'string' && n.length <= MAX_NAME)
@@ -73,7 +94,12 @@ export default {
       const interaction = await gemini.interactions.create({
         model: MODEL,
         system_instruction: kind === 'list' ? LIST_SYSTEM_PROMPT : SYSTEM_PROMPT,
-        input: buildUserMessage(text, names, kind),
+        input: picture
+          ? [
+            { type: 'text', text: buildUserMessage(null, names, kind) },
+            { type: 'image', data: picture.data, mime_type: picture.mimeType },
+          ]
+          : buildUserMessage(text as string, names, kind),
         response_format: {
           type: 'text',
           mime_type: 'application/json',
