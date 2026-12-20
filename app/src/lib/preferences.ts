@@ -101,3 +101,20 @@ export function useShoppingView(): [ShoppingView, (value: ShoppingView) => void]
   };
   return [value, set];
 }
+
+const KEY_PLAN_VIEW = 'kuechenzettel.pref.planView';
+export type PlanView = 'list' | 'calendar';
+
+function readPlanView(): PlanView {
+  return localStorage.getItem(KEY_PLAN_VIEW) === 'calendar' ? 'calendar' : 'list';
+}
+
+/** Wochenplan als Liste (Tageskarten) oder Kalender (Wochenraster) – Standard: Liste. */
+export function usePlanView(): [PlanView, (value: PlanView) => void] {
+  const value = useSyncExternalStore(subscribe, readPlanView);
+  const set = (next: PlanView) => {
+    localStorage.setItem(KEY_PLAN_VIEW, next);
+    listeners.forEach((l) => l());
+  };
+  return [value, set];
+}

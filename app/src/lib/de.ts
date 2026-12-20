@@ -246,6 +246,7 @@ export const de = {
       {
         date: '20.12.2026',
         items: [
+          'Essensplan als Kalender: Das Symbol oben rechts im Plan schaltet auf ein Wochenraster um (je Tag eine Zeile, Mittag und Abend nebeneinander). Leere Zelle antippen trägt ein; die Wahl merkt sich das Handy.',
           'Essensplan: Neuer Tab „Plan“ für die nächsten 7 Tage, mittags und abends. Rezept oder freien Text eintragen, antippen öffnet das Rezept, lange drücken verschiebt oder entfernt. Im Rezept plant „Einplanen“ (Kalender oben) es direkt ein.',
           'Screenshots teilen: Einen Screenshot (z. B. einer Instagram-Beschreibung) oder ein Foto über „Teilen“ → Küchenzettel schicken – die KI liest Rezept oder Einkaufsliste direkt aus dem Bild.',
         ],
@@ -416,6 +417,8 @@ export const de = {
     scheduleTitle: (title: string) => `„${title}“ einplanen`,
     scheduled: (day: string) => `Eingeplant für ${day}`,
     showPlan: 'Anzeigen',
+    showCalendar: 'Als Kalender anzeigen',
+    showList: 'Als Liste anzeigen',
   },
   /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
   share: {

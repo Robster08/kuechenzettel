@@ -26,8 +26,10 @@ import { toIsoDate } from '@/domain/pantry';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { usePlanView } from '@/lib/preferences';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { PlanAddDialog } from '@/ui/PlanAddDialog';
+import { PlanCalendar } from '@/ui/PlanCalendar';
 import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
 import { dayLabel, shortDayLabel } from '@/ui/planFormat';
 
@@ -43,7 +45,8 @@ function entryTitle(entry: PlanEntry): string {
 /**
  * Wochenplan (V2, P1): 7 Tage ab heute (wochenweise blättern), je Tag Mittag und Abend.
  * „+“ trägt ein Rezept oder Freitext ein; Antippen öffnet das Rezept, langes Drücken bietet
- * Verschieben und Entfernen (mit Rückgängig). Liest nur lokal.
+ * Verschieben und Entfernen (mit Rückgängig). Alternativ als Kalender (Wochenraster), umschaltbar
+ * oben rechts, pro Gerät gemerkt. Liest nur lokal.
  */
 export default function PlanScreen() {
   const theme = useTheme();
@@ -51,6 +54,7 @@ export default function PlanScreen() {
   const { household } = useHousehold();
   const householdId = household?.id ?? '';
   const [weekOffset, setWeekOffset] = useState(0);
+  const [view, setView] = usePlanView();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [notice, setNotice] = useState<{
     text: string;
@@ -135,89 +139,106 @@ export default function PlanScreen() {
           accessibilityLabel={de.plan.nextWeek}
           onPress={() => setWeekOffset((w) => w + 1)}
         />
+        <IconButton
+          icon={view === 'list' ? 'calendar-month-outline' : 'format-list-bulleted'}
+          accessibilityLabel={view === 'list' ? de.plan.showCalendar : de.plan.showList}
+          onPress={() => setView(view === 'list' ? 'calendar' : 'list')}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {plan.map((day) => {
-          const isToday = day.date === todayIso;
-          const isPast = day.date < todayIso;
-          return (
-            <View
-              key={day.date}
-              style={[
-                styles.day,
-                { backgroundColor: theme.colors.elevation.level2, opacity: isPast ? 0.6 : 1 },
-              ]}
-            >
-              <Text
-                variant="titleSmall"
-                style={[styles.dayTitle, isToday ? { color: theme.colors.tertiary } : null]}
+      {view === 'calendar' ? (
+        <PlanCalendar
+          plan={plan}
+          today={today}
+          todayIso={todayIso}
+          missingByRecipe={missingByRecipe}
+          onOpen={open}
+          onActions={(entry) => setSheet({ kind: 'actions', entry })}
+          onAdd={(date, meal) => setSheet({ kind: 'add', date, meal })}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          {plan.map((day) => {
+            const isToday = day.date === todayIso;
+            const isPast = day.date < todayIso;
+            return (
+              <View
+                key={day.date}
+                style={[
+                  styles.day,
+                  { backgroundColor: theme.colors.elevation.level2, opacity: isPast ? 0.6 : 1 },
+                ]}
               >
-                {dayLabel(day.date, today)}
-              </Text>
-              {MEALS.map((meal) => (
-                <View key={meal} style={styles.meal}>
-                  <Text variant="labelLarge" style={[styles.mealLabel, muted]}>
-                    {de.plan.meals[meal]}
-                  </Text>
-                  <View style={styles.entries}>
-                    {day[meal].map((entry) => {
-                      const missing = entry.recipeId
-                        ? missingByRecipe.get(entry.recipeId)
-                        : undefined;
-                      const colors = pantryStatusColors(
-                        missing === 0 ? 'available' : 'low',
-                        theme.dark,
-                      );
-                      return (
-                        <TouchableRipple
-                          key={entry.id}
-                          style={styles.entry}
-                          onPress={() => open(entry)}
-                          onLongPress={() => setSheet({ kind: 'actions', entry })}
-                        >
-                          <View style={styles.entryRow}>
-                            <Text
-                              variant="bodyLarge"
-                              style={[
-                                styles.entryText,
-                                entry.recipeDeleted ? styles.deleted : null,
-                                entry.recipeId ? null : muted,
-                              ]}
-                              numberOfLines={2}
-                            >
-                              {entryTitle(entry)}
-                            </Text>
-                            {missing !== undefined && missing !== null && !entry.recipeDeleted ? (
+                <Text
+                  variant="titleSmall"
+                  style={[styles.dayTitle, isToday ? { color: theme.colors.tertiary } : null]}
+                >
+                  {dayLabel(day.date, today)}
+                </Text>
+                {MEALS.map((meal) => (
+                  <View key={meal} style={styles.meal}>
+                    <Text variant="labelLarge" style={[styles.mealLabel, muted]}>
+                      {de.plan.meals[meal]}
+                    </Text>
+                    <View style={styles.entries}>
+                      {day[meal].map((entry) => {
+                        const missing = entry.recipeId
+                          ? missingByRecipe.get(entry.recipeId)
+                          : undefined;
+                        const colors = pantryStatusColors(
+                          missing === 0 ? 'available' : 'low',
+                          theme.dark,
+                        );
+                        return (
+                          <TouchableRipple
+                            key={entry.id}
+                            style={styles.entry}
+                            onPress={() => open(entry)}
+                            onLongPress={() => setSheet({ kind: 'actions', entry })}
+                          >
+                            <View style={styles.entryRow}>
                               <Text
-                                variant="labelSmall"
+                                variant="bodyLarge"
                                 style={[
-                                  styles.badge,
-                                  { backgroundColor: colors.bg, color: colors.fg },
+                                  styles.entryText,
+                                  entry.recipeDeleted ? styles.deleted : null,
+                                  entry.recipeId ? null : muted,
                                 ]}
+                                numberOfLines={2}
                               >
-                                {missing === 0
-                                  ? de.recipes.allThere
-                                  : de.recipes.missingCount(missing)}
+                                {entryTitle(entry)}
                               </Text>
-                            ) : null}
-                          </View>
-                        </TouchableRipple>
-                      );
-                    })}
+                              {missing !== undefined && missing !== null && !entry.recipeDeleted ? (
+                                <Text
+                                  variant="labelSmall"
+                                  style={[
+                                    styles.badge,
+                                    { backgroundColor: colors.bg, color: colors.fg },
+                                  ]}
+                                >
+                                  {missing === 0
+                                    ? de.recipes.allThere
+                                    : de.recipes.missingCount(missing)}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </TouchableRipple>
+                        );
+                      })}
+                    </View>
+                    <IconButton
+                      icon="plus"
+                      size={20}
+                      accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
+                      onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
+                    />
                   </View>
-                  <IconButton
-                    icon="plus"
-                    size={20}
-                    accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
-                    onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
-                  />
-                </View>
-              ))}
-            </View>
-          );
-        })}
-      </ScrollView>
+                ))}
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
 
       {sheet?.kind === 'add' ? (
         <PlanAddDialog
@@ -295,7 +316,7 @@ export default function PlanScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   weekBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  weekCenter: { alignItems: 'center' },
+  weekCenter: { flex: 1, alignItems: 'center' },
   content: { paddingHorizontal: 12, paddingBottom: 24, gap: 8 },
   day: { borderRadius: 12, paddingTop: 8, paddingBottom: 4 },
   dayTitle: { paddingHorizontal: 16, paddingBottom: 2 },
