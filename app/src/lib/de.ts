@@ -21,6 +21,7 @@ export const de = {
     checkedOff: (name: string) => `„${name}“ abgehakt.`,
     undo: 'Rückgängig',
     checkOffHint: 'Antippen zum Abhaken',
+    openCount: (n: number) => (n === 1 ? '1 Artikel offen' : `${n} Artikel offen`),
     recentlyBought: (count: number) => `Zuletzt gekauft (${count})`,
     recentHint: 'Antippen, um es wieder auf die Liste zu setzen',
     reopened: (name: string) => `„${name}“ steht wieder auf der Liste.`,
@@ -243,6 +244,12 @@ export const de = {
     title: 'Neuigkeiten',
     close: 'Schließen',
     entries: [
+      {
+        date: '21.12.2026',
+        items: [
+          'Neues Aussehen (Teil 1): Salbeigrün und Graphit statt Grau und Orange, gedämpftere Bereichsfarben, große Titel oben links – in der Liste mit der Zahl offener Artikel – und eine Markierung für den aktiven Tab.',
+        ],
+      },
       {
         date: '20.12.2026',
         items: [

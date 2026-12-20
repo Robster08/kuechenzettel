@@ -6,18 +6,24 @@
  */
 export type CategoryTint = { bg: string; fg: string };
 
+// Gedämpfte Töne, auf den Graphit-/Salbei-Grund abgestimmt (docs/redesign.md, E2).
 const PALETTE: { light: CategoryTint; dark: CategoryTint }[] = [
-  { light: { bg: '#DDEFD3', fg: '#2F5A1E' }, dark: { bg: '#24361C', fg: '#BFE3A8' } }, // Grün
-  { light: { bg: '#D6E6F7', fg: '#1B4A7A' }, dark: { bg: '#1B2C40', fg: '#A9CCF2' } }, // Blau
-  { light: { bg: '#F7E7C6', fg: '#7A4E0A' }, dark: { bg: '#3A2E14', fg: '#F2D08F' } }, // Gelb
-  { light: { bg: '#F6D9E3', fg: '#7A2546' }, dark: { bg: '#3A1F2A', fg: '#F2B3C9' } }, // Rosa
-  { light: { bg: '#D2EEEA', fg: '#12564F' }, dark: { bg: '#17332F', fg: '#9EDDD3' } }, // Türkis
-  { light: { bg: '#E5DDF6', fg: '#47307A' }, dark: { bg: '#2A2340', fg: '#CDBDF2' } }, // Violett
-  { light: { bg: '#FBDDCB', fg: '#7A3410' }, dark: { bg: '#3D2417', fg: '#F5BC98' } }, // Orange
-  { light: { bg: '#E8ECCB', fg: '#4E5516' }, dark: { bg: '#2F3217', fg: '#D6DD9A' } }, // Oliv
+  { light: { bg: '#DCEBDF', fg: '#2E5E40' }, dark: { bg: '#233128', fg: '#A8D8B9' } }, // Salbei
+  { light: { bg: '#DCE6EF', fg: '#2C4F6E' }, dark: { bg: '#1F2A33', fg: '#A9C6E0' } }, // Stahlblau
+  { light: { bg: '#F2E8D5', fg: '#6E4E14' }, dark: { bg: '#332C1E', fg: '#E3C68C' } }, // Sand
+  { light: { bg: '#F3E0E3', fg: '#7A3346' }, dark: { bg: '#35252A', fg: '#E8B4C2' } }, // Rosé
+  { light: { bg: '#D7EAE6', fg: '#1F5A52' }, dark: { bg: '#1C2F2C', fg: '#9ED3C9' } }, // Petrol
+  { light: { bg: '#E5E1EF', fg: '#4A3E70' }, dark: { bg: '#2A2635', fg: '#C9BEE6' } }, // Lavendel
+  { light: { bg: '#F5E0D6', fg: '#8A3F1F' }, dark: { bg: '#382720', fg: '#F0B095' } }, // Terrakotta
+  { light: { bg: '#E8EAD5', fg: '#4E5520' }, dark: { bg: '#2D2F20', fg: '#D2D79E' } }, // Oliv
 ];
 
 /** Farbe für die Kategorie an Position `index` (0 = erster Bereich im Laden); `null` = ohne Bereich. */
+/** Alle Töne (für den Kontrasttest). */
+export function categoryTints(dark: boolean): CategoryTint[] {
+  return PALETTE.map((p) => (dark ? p.dark : p.light));
+}
+
 export function categoryTint(index: number | null, dark: boolean): CategoryTint | null {
   if (index === null || index < 0) return null;
   const entry = PALETTE[index % PALETTE.length];

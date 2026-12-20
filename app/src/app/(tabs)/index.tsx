@@ -1,5 +1,5 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useFocusEffect } from 'expo-router';
+import { Tabs, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Keyboard,
@@ -76,6 +76,7 @@ import { QuantityDialog } from '@/ui/QuantityDialog';
 import { ShoppingTile } from '@/ui/ShoppingTile';
 import { categoryTint } from '@/ui/categoryPalette';
 import { SwipeAction } from '@/ui/SwipeAction';
+import { TabHeaderTitle } from '@/ui/TabHeaderTitle';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 import { useSync } from '@/sync/SyncProvider';
 
@@ -375,6 +376,16 @@ export default function ShoppingListScreen() {
       style={[styles.flex, { backgroundColor: theme.colors.background }]}
       behavior="padding"
     >
+      <Tabs.Screen
+        options={{
+          headerTitle: () => (
+            <TabHeaderTitle
+              title={de.tabs.shoppingList}
+              subtitle={de.shopping.openCount(openItems.length)}
+            />
+          ),
+        }}
+      />
       <View style={styles.inputArea}>
         <View style={styles.inputRow}>
           {showInput ? (

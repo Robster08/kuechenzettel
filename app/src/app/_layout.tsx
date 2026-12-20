@@ -83,6 +83,7 @@ function RootNavigator() {
               title: de.settings.title,
               headerStyle: { backgroundColor: theme.colors.surface },
               headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
             }}
           />
           <Stack.Screen
@@ -92,6 +93,7 @@ function RootNavigator() {
               title: de.locations.title,
               headerStyle: { backgroundColor: theme.colors.surface },
               headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
             }}
           />
           <Stack.Screen
@@ -101,6 +103,7 @@ function RootNavigator() {
               title: de.categories.title,
               headerStyle: { backgroundColor: theme.colors.surface },
               headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
             }}
           />
           {/* Titel und Knöpfe setzen die Rezept-Screens selbst (Stack.Screen im Screen). */}
@@ -110,6 +113,7 @@ function RootNavigator() {
               headerShown: true,
               headerStyle: { backgroundColor: theme.colors.surface },
               headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
             }}
           />
           <Stack.Screen
@@ -118,6 +122,7 @@ function RootNavigator() {
               headerShown: true,
               headerStyle: { backgroundColor: theme.colors.surface },
               headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
             }}
           />
         </Stack.Protected>

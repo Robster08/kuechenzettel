@@ -36,7 +36,7 @@ export function PlanServingsDialog({
           <ServingsStepper
             value={value}
             onChange={setValue}
-            color={changed ? theme.colors.tertiary : undefined}
+            color={changed ? theme.colors.primary : undefined}
           />
           <Text style={{ color: theme.colors.onSurfaceVariant }}>
             {de.plan.servingsInRecipe(recipeServings)}

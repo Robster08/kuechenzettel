@@ -218,7 +218,7 @@ export default function PlanScreen() {
               >
                 <Text
                   variant="titleSmall"
-                  style={[styles.dayTitle, isToday ? { color: theme.colors.tertiary } : null]}
+                  style={[styles.dayTitle, isToday ? { color: theme.colors.primary } : null]}
                 >
                   {dayLabel(day.date, today)}
                 </Text>

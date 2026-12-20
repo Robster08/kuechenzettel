@@ -51,7 +51,7 @@ export function PlanSlotDialog({
               value: m,
               label: de.plan.meals[m],
               showSelectedCheck: true,
-              style: m === meal ? { backgroundColor: theme.colors.tertiaryContainer } : undefined,
+              style: m === meal ? { backgroundColor: theme.colors.primaryContainer } : undefined,
             }))}
           />
           {hint ? <Text style={[styles.hint, { color: theme.colors.error }]}>{hint}</Text> : null}
@@ -64,7 +64,7 @@ export function PlanSlotDialog({
                   key={d}
                   selected={d === date}
                   style={
-                    d === date ? { backgroundColor: theme.colors.tertiaryContainer } : undefined
+                    d === date ? { backgroundColor: theme.colors.primaryContainer } : undefined
                   }
                   onPress={() => setDate(d)}
                 >

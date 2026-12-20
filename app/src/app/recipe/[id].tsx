@@ -175,7 +175,7 @@ export default function RecipeScreen() {
             <ServingsStepper
               value={wanted}
               onChange={setServings}
-              color={scaled ? theme.colors.tertiary : undefined}
+              color={scaled ? theme.colors.primary : undefined}
             />
             {scaled && recipeServings !== null ? (
               <Button compact onPress={() => setServings(null)}>
@@ -190,7 +190,7 @@ export default function RecipeScreen() {
           </Text>
         ) : null}
         {scaled && recipeServings !== null ? (
-          <Text variant="bodySmall" style={[styles.scaledHint, { color: theme.colors.tertiary }]}>
+          <Text variant="bodySmall" style={[styles.scaledHint, { color: theme.colors.primary }]}>
             {de.recipes.servingsScaled(recipeServings)}
           </Text>
         ) : null}
@@ -225,7 +225,7 @@ export default function RecipeScreen() {
                   i.quantity ? (
                     <Text
                       variant="bodyLarge"
-                      style={[styles.quantity, scaled ? { color: theme.colors.tertiary } : null]}
+                      style={[styles.quantity, scaled ? { color: theme.colors.primary } : null]}
                     >
                       {i.quantity}
                     </Text>

@@ -50,7 +50,7 @@ export function PlanCalendar({
       <ScrollView contentContainerStyle={styles.grid}>
         {plan.map((day) => {
           const isToday = day.date === todayIso;
-          const color = isToday ? theme.colors.tertiary : theme.colors.onSurface;
+          const color = isToday ? theme.colors.primary : theme.colors.onSurface;
           return (
             <View
               key={day.date}
@@ -70,7 +70,7 @@ export function PlanCalendar({
                   style={[
                     styles.cell,
                     { backgroundColor: theme.colors.elevation.level2 },
-                    isToday ? { borderColor: theme.colors.tertiary } : null,
+                    isToday ? { borderColor: theme.colors.primary } : null,
                   ]}
                   android_ripple={{ color: theme.colors.outlineVariant }}
                   accessibilityRole="button"
