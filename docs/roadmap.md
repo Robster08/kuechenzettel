@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2 und M3 fertig, Backup-Wiederherstellung erprobt. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung begonnen. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -28,7 +28,7 @@ gantt
 | **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | ✅ erledigt |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | ✅ erledigt |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
-| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | später |
+| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | 🔶 begonnen (Schritt 1 von 4) |
 | **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | später |
 
@@ -124,6 +124,16 @@ Schritte:
 - Sentry (Free Tier) für Absturzberichte einbinden.
 - Sicherheit (16.12.2026): Ein unbekanntes Konto hatte sich über die offene Registrierung angelegt (ohne Daten, gelöscht). Registrierung in der Cloud seither aus – neue Mitglieder: Registrierung kurz einschalten, anmelden lassen, wieder aus. CI prüft mit CodeQL, `npm audit` und Dependabot; vor Commits an sicherheitsrelevanten Stellen prüft der Sub-Agent `security-reviewer` (siehe CLAUDE.md). `recipe-import` begrenzt Body, Namenslänge und Ausgabe-Tokens.
   - Offen: **Einladungscodes absichern.** Heute 6 Hex-Zeichen (≈ 16,7 Mio. Möglichkeiten), 48 h gültig, `redeem_invitation` ohne Begrenzung der Fehlversuche – solange ein Code offen ist, ließe er sich mit einem Konto durchprobieren. Vorschlag: längere Codes (z. B. 8–10 Zeichen ohne verwechselbare Zeichen), kürzere Gültigkeit (z. B. 30 min), Sperre nach wenigen Fehlversuchen je Nutzer; neue Migration mit pgTAP-Test. Dringlichkeit gering, solange die Registrierung aus ist.
+
+### V2 – Essensplanung
+Entwurf (20.12.2026): vierter Tab „Plan“ mit 7 Tagen ab heute (Mittag/Abend, wochenweise blättern), Rezept oder Freitext je Mahlzeit, langes Drücken für Reste/Verschieben/Entfernen, „Einplanen“ in der Rezeptansicht, oben „Fehlendes für die Woche“ (dasselbe Auswahlblatt wie beim Rezept, Spezifikationen je Rezept angehängt). Alles per OTA, kein neuer Build.
+
+Schritte:
+1. Tabelle `meal_plan_entry` in Supabase und lokal, Sync, Tests.
+   - Stand: erledigt (20.12.2026). Migration `…_meal_plan_entry.sql` (RLS, Realtime, Sync-Trigger, Prüfregeln: Inhalt nötig, nur `lunch`/`dinner`, keine Reste von sich selbst; `sync_push` kennt die Tabelle), pgTAP-Test `meal_plan.test.sql` (prüft auch, dass jede Tabelle mit `household_id` in Realtime ist). Lokal Drizzle-Tabelle, in `syncedTables` und `PULL_ORDER`. Für Nutzer noch nichts sichtbar. ⚠ Die Cloud-Migration muss vor dem OTA eingespielt sein, sonst scheitert der Pull der neuen Tabelle.
+2. Plan-Tab: Woche anzeigen, Rezept/Freitext eintragen, entfernen, verschieben; „Einplanen“ in der Rezeptansicht.
+3. Reste einplanen.
+4. „Fehlendes für die Woche“.
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.

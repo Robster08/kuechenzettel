@@ -162,6 +162,24 @@ export const recipeStep = sqliteTable(
   (t) => [index('recipe_step_recipe_idx').on(t.recipeId)],
 );
 
+/** Planeintrag (V2): Rezept oder Freitext je Tag und Mahlzeit; Reste verweisen auf den Kochtag. */
+export const mealPlanEntry = sqliteTable(
+  'meal_plan_entry',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id').notNull(),
+    /** Kalendertag als `YYYY-MM-DD` (ohne Uhrzeit, ohne Zeitzone). */
+    date: text('date').notNull(),
+    meal: text('meal', { enum: ['lunch', 'dinner'] }).notNull(),
+    recipeId: text('recipe_id'),
+    freeText: text('free_text'),
+    servings: integer('servings'),
+    leftoversOfId: text('leftovers_of_id'),
+    ...syncColumns,
+  },
+  (t) => [index('meal_plan_entry_date_idx').on(t.householdId, t.date)],
+);
+
 /**
  * Outbox: lokale Änderungen, die noch zum Server müssen (Reihenfolge = id).
  * Ein Eintrag ist ein Patch `{table, rowId, fields}` mit nur den geänderten Spalten
@@ -188,6 +206,7 @@ export const syncedTables = {
   recipe,
   recipe_ingredient: recipeIngredient,
   recipe_step: recipeStep,
+  meal_plan_entry: mealPlanEntry,
 } as const;
 
 export type SyncedTableName = keyof typeof syncedTables;

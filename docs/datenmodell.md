@@ -190,7 +190,9 @@ erDiagram
 - `photo_path` zeigt in Supabase Storage (`recipe-photos/<household_id>/<recipe_id>.jpg`).
 
 ### Planeintrag (`meal_plan_entry`, V2)
-- `recipe_id` oder `free_text`. `leftovers_of_id` verweist auf den Planeintrag, an dem gekocht wird.
+- `recipe_id` oder `free_text` (mindestens eins, Freitext ≤ 200 Zeichen). `leftovers_of_id` verweist auf den Planeintrag, an dem gekocht wird; Reste-Einträge tragen dasselbe `recipe_id` (zur Anzeige) und erzeugen keine Einkäufe.
+- `meal` ist `lunch` oder `dinner` (kein Frühstück, siehe P1). `servings` nur zur Anzeige – Mengen werden nicht umgerechnet.
+- Mehrere Einträge je Tag und Mahlzeit sind erlaubt (Hauptgericht + Salat; zwei Geräte planen gleichzeitig), daher zufällige IDs statt deterministischer.
 
 ### Haushaltsprofil (`household_profile`, V3)
 - Eine Zeile je Haushalt; wird von den KI-Funktionen (Edge Functions) in Prompts eingesetzt.

@@ -15,6 +15,13 @@
       "when": 1797244672653,
       "tag": "0001_outbox_error",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797792653739,
+      "tag": "0002_sturdy_korvac",
+      "breakpoints": true
     }
   ]
 }
