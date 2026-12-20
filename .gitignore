@@ -27,6 +27,7 @@ client_secret*.json
 *.dump
 *.sql.gz
 backup*/
+repository.zip
 
 # Sonstiges
 *.log
