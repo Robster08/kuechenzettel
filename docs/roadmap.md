@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung begonnen. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung fertig. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -28,7 +28,7 @@ gantt
 | **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | ✅ erledigt |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | ✅ erledigt |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
-| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | 🔶 begonnen (Schritt 3 von 4) |
+| **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | ✅ erledigt |
 | **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | später |
 
@@ -136,6 +136,7 @@ Schritte:
 3. Reste einplanen.
    - Stand: erledigt (20.12.2026). Aktionsmenü eines Eintrags → „Reste einplanen“: Vorschlag Folgetag zur selben Mahlzeit, nur Zeitpunkte nach dem Kochen; Anzeige „Reste: …“ ohne Fehlt-Hinweis. Entfernen des Kochtermins nimmt seine Reste mit (Rückgängig holt beide zurück). Regeln in `domain/mealPlan.ts` mit Tests. Keine Migration nötig (`leftovers_of_id` gibt es seit Schritt 1).
 4. „Fehlendes für die Woche“.
+   - Stand: erledigt (20.12.2026). Einkaufswagen oben im Plan: Zutaten der geplanten Rezepte der angezeigten Woche ab heute (ohne Reste, Freitext, gelöschte Rezepte; mehrfach geplante Rezepte einmal) im bekannten Auswahlblatt, eine Zeile je Artikel mit den Spezifikationen aller Rezepte. Auf der Liste hängen sie sich wie bei „Rezept → Liste“ an („2 · Nudelauflauf; 1 · Linsencurry“). Regeln in `domain/mealPlan.ts` mit Tests.
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.

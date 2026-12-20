@@ -5,10 +5,13 @@ import {
   cleanFreeText,
   FREE_TEXT_MAX,
   groupPlan,
+  ingredientsByRecipe,
   isAfterSlot,
   leftoversDays,
   leftoversDefaultSlot,
+  mergeWeekIngredients,
   planDays,
+  recipesToShop,
   relativeDay,
   shortDate,
   weekday,
@@ -135,5 +138,103 @@ describe('Reste', () => {
     expect(days).toHaveLength(14);
     expect(days[0]).toBe('2026-12-20');
     expect(days[13]).toBe('2027-01-02');
+  });
+});
+
+describe('Fehlendes für die Woche', () => {
+  const entry = (
+    id: string,
+    date: string,
+    meal: Meal,
+    recipeId: string | null,
+    extra: Partial<{ leftoversOfId: string; recipeDeleted: boolean }> = {},
+  ) => ({
+    id,
+    date,
+    meal,
+    createdAt: `2026-12-20T10:00:0${id}Z`,
+    recipeId,
+    leftoversOfId: extra.leftoversOfId ?? null,
+    recipeDeleted: extra.recipeDeleted ?? false,
+  });
+
+  it('nimmt geplante Rezepte ab heute in Planreihenfolge, jedes einmal', () => {
+    const entries = [
+      entry('1', '2026-12-22', 'dinner', 'curry'),
+      entry('2', '2026-12-21', 'dinner', 'lasagne'),
+      entry('3', '2026-12-21', 'lunch', 'suppe'),
+      entry('4', '2026-12-23', 'lunch', 'lasagne'),
+      entry('5', '2026-12-19', 'dinner', 'alt'),
+    ];
+    expect(recipesToShop(entries, '2026-12-20')).toEqual(['suppe', 'lasagne', 'curry']);
+  });
+
+  it('lässt Reste, Freitext und gelöschte Rezepte weg', () => {
+    const entries = [
+      entry('1', '2026-12-21', 'dinner', 'lasagne'),
+      entry('2', '2026-12-22', 'lunch', 'lasagne', { leftoversOfId: '1' }),
+      entry('3', '2026-12-22', 'dinner', null),
+      entry('4', '2026-12-23', 'dinner', 'weg', { recipeDeleted: true }),
+      entry('5', '2026-12-24', 'dinner', 'curry'),
+      entry('6', '2026-12-25', 'lunch', 'curry', { leftoversOfId: '5' }),
+    ];
+    expect(recipesToShop(entries, '2026-12-20')).toEqual(['lasagne', 'curry']);
+  });
+
+  const row = (
+    recipeId: string,
+    recipeTitle: string,
+    itemId: string,
+    quantity: string | null,
+    optional = false,
+  ) => ({
+    ingredientId: `${recipeId}-${itemId}`,
+    recipeId,
+    recipeTitle,
+    itemId,
+    name: itemId,
+    quantity,
+    optional,
+    availability: 'empty' as const,
+    onList: false,
+  });
+
+  it('fasst einen Artikel aus mehreren Rezepten zusammen, ohne Mengen zu addieren', () => {
+    const items = mergeWeekIngredients(
+      [
+        row('curry', 'Curry', 'Zwiebel', '1'),
+        row('lasagne', 'Lasagne', 'Hack', '500 g'),
+        row('lasagne', 'Lasagne', 'Zwiebel', '2'),
+        row('curry', 'Curry', 'Linsen', null),
+      ],
+      ['lasagne', 'curry'],
+    );
+    expect(items.map((i) => i.itemId)).toEqual(['Hack', 'Zwiebel', 'Linsen']);
+    expect(items[1].notes).toEqual(['2 · Lasagne', '1 · Curry']);
+    expect(items[1].uses).toHaveLength(2);
+  });
+
+  it('ist nur optional, wenn der Artikel überall optional ist', () => {
+    const items = mergeWeekIngredients(
+      [row('a', 'A', 'Petersilie', null, true), row('b', 'B', 'Petersilie', null, false)],
+      ['a', 'b'],
+    );
+    expect(items[0].optional).toBe(false);
+  });
+
+  it('ordnet gewählte Artikel wieder den Rezepten zu', () => {
+    const items = mergeWeekIngredients(
+      [
+        row('lasagne', 'Lasagne', 'Hack', '500 g'),
+        row('lasagne', 'Lasagne', 'Zwiebel', '2'),
+        row('curry', 'Curry', 'Zwiebel', '1'),
+      ],
+      ['lasagne', 'curry'],
+    );
+    const byRecipe = ingredientsByRecipe(items, ['Zwiebel']);
+    expect([...byRecipe.entries()]).toEqual([
+      ['lasagne', ['lasagne-Zwiebel']],
+      ['curry', ['curry-Zwiebel']],
+    ]);
   });
 });

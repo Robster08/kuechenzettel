@@ -185,14 +185,14 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 
 **P1 Wochenplan**
 *Als Paar möchten wir für die nächsten Tage planen, was es gibt.*
-- [ ] Kalenderansicht der nächsten 7 Tage, je Tag Mittag- und Abendessen (bestätigt; Frühstück wird nicht geplant).
-- [ ] Rezept oder Freitext („Pizza bestellen“) pro Mahlzeit, Portionen anpassbar.
-- [ ] „Fehlende Zutaten für den Plan auf die Liste“ fasst alle geplanten Rezepte zusammen (ohne Mengenaddition; Spezifikationen werden aneinandergehängt).
+- [x] Kalenderansicht der nächsten 7 Tage, je Tag Mittag- und Abendessen (bestätigt; Frühstück wird nicht geplant). (Als Liste oder Wochenraster umschaltbar.)
+- [x] Rezept oder Freitext („Pizza bestellen“) pro Mahlzeit. (Portionen anpassen noch offen – die Spalte `servings` gibt es, die Oberfläche nicht.)
+- [x] „Fehlende Zutaten für den Plan auf die Liste“ fasst alle geplanten Rezepte zusammen (ohne Mengenaddition; Spezifikationen werden aneinandergehängt). (Einkaufswagen oben im Plan: geplante Rezepte der angezeigten Woche ab heute, eine Zeile je Artikel.)
 
 **P2 Resteverwertung**
 *Als Nutzer möchte ich „einmal kochen, zweimal essen“ planen.*
 - [x] Beim Planen eines Rezepts „+ Reste für …“ wählen → zweiter Eintrag am Folgetag (oder gewähltem Tag) als „Reste von …“. (Umgesetzt im Aktionsmenü des Planeintrags: „Reste einplanen“, Vorschlag Folgetag zur selben Mahlzeit, nur nach dem Kochen wählbar.)
-- [ ] Reste-Einträge erzeugen keine Einkäufe. (Kein „fehlt“-Hinweis an Resten; greift mit „Fehlendes für die Woche“.)
+- [x] Reste-Einträge erzeugen keine Einkäufe. (Kein „fehlt“-Hinweis an Resten, „Fehlendes für die Woche“ lässt sie weg.)
 
 ### V3 – KI-Funktionen
 

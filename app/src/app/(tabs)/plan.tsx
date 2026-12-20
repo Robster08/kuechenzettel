@@ -28,6 +28,7 @@ import {
   leftoversDefaultSlot,
   MEALS,
   planDays,
+  recipesToShop,
   shortDate,
   type Meal,
 } from '@/domain/mealPlan';
@@ -40,18 +41,21 @@ import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { PlanAddDialog } from '@/ui/PlanAddDialog';
 import { PlanCalendar } from '@/ui/PlanCalendar';
 import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
+import { WeekToListDialog } from '@/ui/WeekToListDialog';
 import { dayLabel, planEntryTitle as entryTitle, shortDayLabel } from '@/ui/planFormat';
 
 type Sheet =
   | { kind: 'add'; date: string; meal: Meal }
   | { kind: 'actions'; entry: PlanEntry }
   | { kind: 'move'; entry: PlanEntry }
-  | { kind: 'leftovers'; entry: PlanEntry };
+  | { kind: 'leftovers'; entry: PlanEntry }
+  | { kind: 'weekToList'; recipeIds: string[] };
 
 /**
  * Wochenplan (V2, P1): 7 Tage ab heute (wochenweise blättern), je Tag Mittag und Abend.
  * „+“ trägt ein Rezept oder Freitext ein; Antippen öffnet das Rezept, langes Drücken bietet
- * Verschieben, Reste einplanen (P2) und Entfernen (mit Rückgängig). Alternativ als Kalender (Wochenraster), umschaltbar
+ * Verschieben, Reste einplanen (P2) und Entfernen (mit Rückgängig). Oben „Fehlendes für die
+ * Woche“: Zutaten der geplanten Rezepte ab heute auf die Einkaufsliste. Alternativ als Kalender (Wochenraster), umschaltbar
  * oben rechts, pro Gerät gemerkt. Liest nur lokal.
  */
 export default function PlanScreen() {
@@ -95,6 +99,14 @@ export default function PlanScreen() {
       text: (ids.length > 1 ? de.plan.removedWithLeftovers : de.plan.removed)(entryTitle(entry)),
       action: { label: de.plan.undo, onPress: () => restorePlanEntries(ids) },
     });
+  }
+
+  function openWeekToList() {
+    // Nur Rezepte mit Zutaten – sonst gäbe es nichts auszuwählen.
+    const withIngredients = new Set(recipes.filter((r) => r.ingredientCount > 0).map((r) => r.id));
+    const recipeIds = recipesToShop(entries, todayIso).filter((id) => withIngredients.has(id));
+    if (recipeIds.length === 0) setNotice({ text: de.plan.weekToListNothing });
+    else setSheet({ kind: 'weekToList', recipeIds });
   }
 
   function planLeftovers(cooked: PlanEntry, date: string, meal: Meal) {
@@ -157,6 +169,11 @@ export default function PlanScreen() {
           icon="chevron-right"
           accessibilityLabel={de.plan.nextWeek}
           onPress={() => setWeekOffset((w) => w + 1)}
+        />
+        <IconButton
+          icon="cart-plus"
+          accessibilityLabel={de.plan.weekToList}
+          onPress={openWeekToList}
         />
         <IconButton
           icon={view === 'list' ? 'calendar-month-outline' : 'format-list-bulleted'}
@@ -342,6 +359,21 @@ export default function PlanScreen() {
             isAfterSlot({ date, meal }, sheet.entry) ? null : de.plan.leftoversTooEarly
           }
           onConfirm={(date, meal) => planLeftovers(sheet.entry, date, meal)}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet?.kind === 'weekToList' && actor ? (
+        <WeekToListDialog
+          actor={actor}
+          recipeIds={sheet.recipeIds}
+          onDone={(count) => {
+            setSheet(null);
+            setNotice({
+              text: de.recipes.addedToList(count),
+              action: { label: de.recipes.showList, onPress: () => router.navigate('/') },
+            });
+          }}
           onDismiss={() => setSheet(null)}
         />
       ) : null}

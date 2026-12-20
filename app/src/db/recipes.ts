@@ -2,16 +2,18 @@
  * Rezepte auf der lokalen Datenbank: Lesen (reaktiv) und Schreiben (Transaktion + Outbox).
  * Die Regeln stehen als reine Funktionen in src/domain/recipes.ts.
  */
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
 import { newId, perItemId } from '@/domain/ids';
+import type { WeekIngredientRow } from '@/domain/mealPlan';
 import {
   changedFields,
   diffRows,
   filledIngredients,
   filledSteps,
+  ingredientAvailability,
   recipeFields,
   recipeListChange,
   recipeNote,
@@ -145,6 +147,53 @@ export function useRecipe(recipeId: string) {
     ingredients,
     steps: steps.data,
   };
+}
+
+/**
+ * Zutaten mehrerer Rezepte (für „Fehlendes für die Woche“) mit Rezepttitel, Vorratsstatus und
+ * offenem Listeneintrag, live.
+ */
+export function useWeekIngredients(householdId: string, recipeIds: string[]): WeekIngredientRow[] {
+  const rows = useLiveRows(
+    db
+      .select({
+        ingredientId: recipeIngredient.id,
+        recipeId: recipeIngredient.recipeId,
+        recipeTitle: recipe.title,
+        itemId: recipeIngredient.itemId,
+        name: item.name,
+        quantity: recipeIngredient.quantity,
+        optional: recipeIngredient.optional,
+        trackInPantry: item.trackInPantry,
+        pantryStatus: pantryItem.status,
+        shoppingItemId: shoppingItem.id,
+      })
+      .from(recipeIngredient)
+      .innerJoin(recipe, eq(recipe.id, recipeIngredient.recipeId))
+      .innerJoin(item, eq(item.id, recipeIngredient.itemId))
+      .leftJoin(pantryItem, pantryJoin)
+      .leftJoin(shoppingItem, openListJoin)
+      .where(
+        and(
+          eq(recipeIngredient.householdId, householdId),
+          // Leere Liste: ein Platzhalter, damit kein leeres „in ()“ entsteht.
+          inArray(recipeIngredient.recipeId, recipeIds.length > 0 ? recipeIds : ['']),
+          isNull(recipeIngredient.deletedAt),
+        ),
+      )
+      .orderBy(asc(recipeIngredient.sortOrder), asc(item.name)),
+    [recipeIngredient, recipe, item, pantryItem, shoppingItem],
+    `${householdId}:${recipeIds.join(',')}`,
+  );
+  return useMemo(
+    () =>
+      rows.map(({ trackInPantry, pantryStatus, shoppingItemId, ...r }) => ({
+        ...r,
+        availability: ingredientAvailability(trackInPantry, pantryStatus),
+        onList: shoppingItemId !== null,
+      })),
+    [rows],
+  );
 }
 
 /** Lädt ein Rezept einmalig als Formular-Entwurf (zum Bearbeiten). null = nicht gefunden. */
@@ -327,77 +376,100 @@ export function addIngredientsToList(
   ingredientIds: string[],
 ): number {
   if (ingredientIds.length === 0) return 0;
-  return db.transaction((tx) => {
-    const [head] = tx
-      .select({ title: recipe.title })
-      .from(recipe)
-      .where(eq(recipe.id, recipeId))
-      .all();
-    if (!head) return 0;
-    const wanted = new Set(ingredientIds);
-    const rows = tx
-      .select({
-        id: recipeIngredient.id,
-        itemId: recipeIngredient.itemId,
-        quantity: recipeIngredient.quantity,
-      })
-      .from(recipeIngredient)
-      .where(and(eq(recipeIngredient.recipeId, recipeId), isNull(recipeIngredient.deletedAt)))
-      .all()
-      .filter((r) => wanted.has(r.id));
+  return db.transaction((tx) => addIngredientsInTx(tx, actor, recipeId, ingredientIds).size);
+}
 
-    const now = new Date().toISOString();
-    const done = new Set<string>();
-    for (const row of rows) {
-      // Dieselbe Zutat zweimal im Rezept → ein Listeneintrag, Spezifikationen hängen sich an.
-      const id = perItemId('shopping_item', actor.householdId, row.itemId);
-      const [existing] = tx
-        .select({ state: shoppingItem.state, note: shoppingItem.note, source: shoppingItem.source })
-        .from(shoppingItem)
-        .where(eq(shoppingItem.id, id))
-        .all();
-      const change = recipeListChange(existing ?? null, recipeNote(row.quantity, head.title));
-      if (change.kind === 'create') {
-        insertWithOutbox(
-          tx,
-          shoppingItem,
-          [
-            {
-              id,
-              householdId: actor.householdId,
-              itemId: row.itemId,
-              state: 'open',
-              note: change.note,
-              source: 'recipe',
-              recipeId,
-              addedBy: actor.userId,
-              createdAt: now,
-              updatedAt: now,
-            },
-          ],
-          now,
-        );
-      } else if (change.kind === 'update') {
-        const reopened = change.changes.state === 'open';
-        updateWithOutbox(
-          tx,
-          shoppingItem,
-          id,
-          {
-            ...change.changes,
-            ...(change.changes.source ? { recipeId } : {}),
-            // Wieder geöffnet: wie neu hinzugefügt (wer, nicht mehr erledigt/gelöscht).
-            ...(reopened
-              ? { addedBy: actor.userId, doneAt: null, doneBy: null, deletedAt: null }
-              : {}),
-          },
-          now,
-        );
-      }
-      done.add(row.itemId);
+/**
+ * „Fehlendes für die Woche“ (P1): Zutaten mehrerer Rezepte in einer Transaktion auf die Liste,
+ * je Rezept mit eigener Spezifikation (ein Artikel aus zwei Rezepten bekommt beide angehängt).
+ * Gibt die Zahl der betroffenen Artikel zurück.
+ */
+export function addPlanIngredientsToList(actor: Actor, byRecipe: Map<string, string[]>): number {
+  return db.transaction((tx) => {
+    const items = new Set<string>();
+    for (const [recipeId, ingredientIds] of byRecipe) {
+      for (const itemId of addIngredientsInTx(tx, actor, recipeId, ingredientIds))
+        items.add(itemId);
     }
-    return done.size;
+    return items.size;
   });
+}
+
+function addIngredientsInTx(
+  tx: Transaction,
+  actor: Actor,
+  recipeId: string,
+  ingredientIds: string[],
+): Set<string> {
+  const [head] = tx
+    .select({ title: recipe.title })
+    .from(recipe)
+    .where(eq(recipe.id, recipeId))
+    .all();
+  if (!head) return new Set();
+  const wanted = new Set(ingredientIds);
+  const rows = tx
+    .select({
+      id: recipeIngredient.id,
+      itemId: recipeIngredient.itemId,
+      quantity: recipeIngredient.quantity,
+    })
+    .from(recipeIngredient)
+    .where(and(eq(recipeIngredient.recipeId, recipeId), isNull(recipeIngredient.deletedAt)))
+    .all()
+    .filter((r) => wanted.has(r.id));
+
+  const now = new Date().toISOString();
+  const done = new Set<string>();
+  for (const row of rows) {
+    // Dieselbe Zutat zweimal im Rezept → ein Listeneintrag, Spezifikationen hängen sich an.
+    const id = perItemId('shopping_item', actor.householdId, row.itemId);
+    const [existing] = tx
+      .select({ state: shoppingItem.state, note: shoppingItem.note, source: shoppingItem.source })
+      .from(shoppingItem)
+      .where(eq(shoppingItem.id, id))
+      .all();
+    const change = recipeListChange(existing ?? null, recipeNote(row.quantity, head.title));
+    if (change.kind === 'create') {
+      insertWithOutbox(
+        tx,
+        shoppingItem,
+        [
+          {
+            id,
+            householdId: actor.householdId,
+            itemId: row.itemId,
+            state: 'open',
+            note: change.note,
+            source: 'recipe',
+            recipeId,
+            addedBy: actor.userId,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        now,
+      );
+    } else if (change.kind === 'update') {
+      const reopened = change.changes.state === 'open';
+      updateWithOutbox(
+        tx,
+        shoppingItem,
+        id,
+        {
+          ...change.changes,
+          ...(change.changes.source ? { recipeId } : {}),
+          // Wieder geöffnet: wie neu hinzugefügt (wer, nicht mehr erledigt/gelöscht).
+          ...(reopened
+            ? { addedBy: actor.userId, doneAt: null, doneBy: null, deletedAt: null }
+            : {}),
+        },
+        now,
+      );
+    }
+    done.add(row.itemId);
+  }
+  return done;
 }
 
 /** Löscht ein Rezept samt Zutaten und Schritten (`deleted_at`, eine Transaktion). */

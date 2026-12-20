@@ -246,6 +246,7 @@ export const de = {
       {
         date: '20.12.2026',
         items: [
+          'Fehlendes für die Woche: Der Einkaufswagen oben im Plan sammelt die Zutaten aller geplanten Rezepte (ab heute, ohne Reste) und setzt die fehlenden auf einmal auf die Liste – mit dem Rezept als Hinweis.',
           'Reste einplanen: Einen Eintrag im Plan gedrückt halten → „Reste einplanen“ trägt „Reste: …“ für einen späteren Tag ein (Vorschlag: morgen, gleiche Mahlzeit). Wird das Gericht entfernt, verschwinden die Reste mit.',
           'Essensplan als Kalender: Das Symbol oben rechts im Plan schaltet auf ein Wochenraster um (je Tag eine Zeile, Mittag und Abend nebeneinander). Leere Zelle antippen trägt ein; die Wahl merkt sich das Handy.',
           'Essensplan: Neuer Tab „Plan“ für die nächsten 7 Tage, mittags und abends. Rezept oder freien Text eintragen, antippen öffnet das Rezept, lange drücken verschiebt oder entfernt. Im Rezept plant „Einplanen“ (Kalender oben) es direkt ein.',
@@ -418,6 +419,8 @@ export const de = {
     scheduleTitle: (title: string) => `„${title}“ einplanen`,
     scheduled: (day: string) => `Eingeplant für ${day}`,
     showPlan: 'Anzeigen',
+    weekToList: 'Fehlendes für die Woche',
+    weekToListNothing: 'Keine Rezepte ab heute geplant – Freitext und Reste kaufen nichts ein.',
     leftovers: 'Reste einplanen',
     leftoversTitle: (title: string) => `Reste von „${title}“ einplanen`,
     leftoversConfirm: 'Einplanen',

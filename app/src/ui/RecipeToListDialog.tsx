@@ -15,6 +15,8 @@ export type ToListIngredient = {
 };
 
 type Props = {
+  /** Standard: „Auf die Einkaufsliste“. */
+  title?: string;
   ingredients: ToListIngredient[];
   onConfirm: (ingredientIds: string[]) => void;
   onDismiss: () => void;
@@ -25,7 +27,7 @@ type Props = {
  * fehlende Pflicht-Zutaten (leer, knapp, nicht im Vorrat). Die Auswahl lässt sich ändern;
  * bestätigt wird mit „N Artikel hinzufügen“.
  */
-export function RecipeToListDialog({ ingredients, onConfirm, onDismiss }: Props) {
+export function RecipeToListDialog({ title, ingredients, onConfirm, onDismiss }: Props) {
   // Nur beim Öffnen vorauswählen – spätere Vorratsänderungen überschreiben die Auswahl nicht.
   const [selected, setSelected] = useState(
     () =>
@@ -49,7 +51,7 @@ export function RecipeToListDialog({ ingredients, onConfirm, onDismiss }: Props)
   return (
     <Portal>
       <Dialog visible onDismiss={onDismiss}>
-        <Dialog.Title>{de.recipes.toListTitle}</Dialog.Title>
+        <Dialog.Title>{title ?? de.recipes.toListTitle}</Dialog.Title>
         <Dialog.ScrollArea style={styles.area}>
           <ScrollView>
             {ingredients.map((i) => {
