@@ -1,3 +1,4 @@
+import type { PlanEntry } from '@/db/mealPlan';
 import { relativeDay, shortDate, weekday, type Meal } from '@/domain/mealPlan';
 import { de } from '@/lib/de';
 
@@ -18,4 +19,10 @@ export function shortDayLabel(date: string, today: Date, meal?: Meal): string {
     ? de.plan.relative[relative]
     : `${de.plan.weekdays[weekday(date)]} ${shortDate(date)}`;
   return meal ? `${day} ${de.plan.meals[meal]}` : day;
+}
+
+/** Anzeigename eines Planeintrags: Rezepttitel oder Freitext, bei Resten „Reste: …“. */
+export function planEntryTitle(entry: PlanEntry): string {
+  const title = entry.recipeTitle ?? entry.freeText ?? '';
+  return entry.leftoversOfId ? de.plan.leftoversLabel(title) : title;
 }

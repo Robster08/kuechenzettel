@@ -210,6 +210,7 @@ erDiagram
 | Vorrat → `available` | offenen Listeneintrag mit `source = pantry` → `removed`. |
 | Eintrag löschen (Wischen) | Listeneintrag → `removed` (kein Grabstein, da die ID je Artikel wiederverwendet wird). |
 | Rezept → Liste | je ausgewählter Zutat: Listeneintrag → `open`, `source = recipe`, Spezifikation anhängen. |
+| Planeintrag entfernen | auch seine Reste-Einträge (`leftovers_of_id`) → `deleted_at`; Rückgängig stellt alle wieder her. |
 
 Die Regeln laufen **im Client**, nicht als Datenbank-Trigger: So greifen sie auch offline sofort, und der Server bleibt ein dummer, sicherer Datenspeicher. Weil die betroffenen Datensätze deterministische IDs haben, ist es egal, wenn beide Geräte dieselbe Regel auslösen – das Ergebnis ist identisch.
 

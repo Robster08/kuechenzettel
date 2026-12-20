@@ -6,7 +6,7 @@ import { MEALS, weekday, type DayPlan, type Meal } from '@/domain/mealPlan';
 import { de } from '@/lib/de';
 
 import { pantryStatusColors } from './PantryStatusChip';
-import { dayLabel } from './planFormat';
+import { dayLabel, planEntryTitle } from './planFormat';
 
 type Props = {
   plan: DayPlan<PlanEntry>[];
@@ -81,7 +81,12 @@ export function PlanCalendar({
                     <CalendarEntry
                       key={entry.id}
                       entry={entry}
-                      missing={entry.recipeId ? missingByRecipe.get(entry.recipeId) : undefined}
+                      missing={
+                        // Reste brauchen keine Zutaten – kein Hinweis „fehlt“.
+                        entry.recipeId && !entry.leftoversOfId
+                          ? missingByRecipe.get(entry.recipeId)
+                          : undefined
+                      }
                       onPress={() => onOpen(entry)}
                       onLongPress={() => onActions(entry)}
                     />
@@ -122,7 +127,7 @@ function CalendarEntry({
           bg: theme.colors.surface,
           fg: isRecipe ? theme.colors.onSurface : theme.colors.onSurfaceVariant,
         };
-  const title = entry.recipeTitle ?? entry.freeText ?? '';
+  const title = planEntryTitle(entry);
 
   return (
     <TouchableRipple

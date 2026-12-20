@@ -16,12 +16,21 @@ import {
   addPlanEntry,
   movePlanEntry,
   removePlanEntry,
-  restorePlanEntry,
+  restorePlanEntries,
   usePlanEntries,
   type PlanEntry,
 } from '@/db/mealPlan';
 import { useRecipes } from '@/db/recipes';
-import { groupPlan, MEALS, planDays, shortDate, type Meal } from '@/domain/mealPlan';
+import {
+  groupPlan,
+  isAfterSlot,
+  leftoversDays,
+  leftoversDefaultSlot,
+  MEALS,
+  planDays,
+  shortDate,
+  type Meal,
+} from '@/domain/mealPlan';
 import { toIsoDate } from '@/domain/pantry';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
@@ -31,21 +40,18 @@ import { pantryStatusColors } from '@/ui/PantryStatusChip';
 import { PlanAddDialog } from '@/ui/PlanAddDialog';
 import { PlanCalendar } from '@/ui/PlanCalendar';
 import { PlanSlotDialog } from '@/ui/PlanSlotDialog';
-import { dayLabel, shortDayLabel } from '@/ui/planFormat';
+import { dayLabel, planEntryTitle as entryTitle, shortDayLabel } from '@/ui/planFormat';
 
 type Sheet =
   | { kind: 'add'; date: string; meal: Meal }
   | { kind: 'actions'; entry: PlanEntry }
-  | { kind: 'move'; entry: PlanEntry };
-
-function entryTitle(entry: PlanEntry): string {
-  return entry.recipeTitle ?? entry.freeText ?? '';
-}
+  | { kind: 'move'; entry: PlanEntry }
+  | { kind: 'leftovers'; entry: PlanEntry };
 
 /**
  * Wochenplan (V2, P1): 7 Tage ab heute (wochenweise blättern), je Tag Mittag und Abend.
  * „+“ trägt ein Rezept oder Freitext ein; Antippen öffnet das Rezept, langes Drücken bietet
- * Verschieben und Entfernen (mit Rückgängig). Alternativ als Kalender (Wochenraster), umschaltbar
+ * Verschieben, Reste einplanen (P2) und Entfernen (mit Rückgängig). Alternativ als Kalender (Wochenraster), umschaltbar
  * oben rechts, pro Gerät gemerkt. Liest nur lokal.
  */
 export default function PlanScreen() {
@@ -84,10 +90,23 @@ export default function PlanScreen() {
 
   function remove(entry: PlanEntry) {
     setSheet(null);
-    removePlanEntry(entry.id);
+    const ids = removePlanEntry(entry.id);
     setNotice({
-      text: de.plan.removed(entryTitle(entry)),
-      action: { label: de.plan.undo, onPress: () => restorePlanEntry(entry.id) },
+      text: (ids.length > 1 ? de.plan.removedWithLeftovers : de.plan.removed)(entryTitle(entry)),
+      action: { label: de.plan.undo, onPress: () => restorePlanEntries(ids) },
+    });
+  }
+
+  function planLeftovers(cooked: PlanEntry, date: string, meal: Meal) {
+    setSheet(null);
+    if (!actor) return;
+    const content = cooked.recipeId
+      ? { recipeId: cooked.recipeId }
+      : { freeText: cooked.freeText ?? '' };
+    const id = addPlanEntry(actor, date, meal, content, cooked.id);
+    setNotice({
+      text: de.plan.leftoversScheduled(shortDayLabel(date, today, meal)),
+      action: { label: de.plan.undo, onPress: () => removePlanEntry(id) },
     });
   }
 
@@ -182,9 +201,11 @@ export default function PlanScreen() {
                     </Text>
                     <View style={styles.entries}>
                       {day[meal].map((entry) => {
-                        const missing = entry.recipeId
-                          ? missingByRecipe.get(entry.recipeId)
-                          : undefined;
+                        // Reste brauchen keine Zutaten – kein Hinweis „fehlt“.
+                        const missing =
+                          entry.recipeId && !entry.leftoversOfId
+                            ? missingByRecipe.get(entry.recipeId)
+                            : undefined;
                         const colors = pantryStatusColors(
                           missing === 0 ? 'available' : 'low',
                           theme.dark,
@@ -274,6 +295,14 @@ export default function PlanScreen() {
                   {de.plan.openRecipe}
                 </Button>
               ) : null}
+              {sheet.entry.leftoversOfId ? null : (
+                <Button
+                  icon="food-takeout-box-outline"
+                  onPress={() => setSheet({ kind: 'leftovers', entry: sheet.entry })}
+                >
+                  {de.plan.leftovers}
+                </Button>
+              )}
               <Button
                 icon="calendar-arrow-right"
                 onPress={() => setSheet({ kind: 'move', entry: sheet.entry })}
@@ -297,6 +326,22 @@ export default function PlanScreen() {
           initialDate={sheet.entry.date}
           initialMeal={sheet.entry.meal}
           onConfirm={(date, meal) => move(sheet.entry, date, meal)}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet?.kind === 'leftovers' ? (
+        <PlanSlotDialog
+          title={de.plan.leftoversTitle(entryTitle(sheet.entry))}
+          confirmLabel={de.plan.leftoversConfirm}
+          days={leftoversDays(sheet.entry.date)}
+          today={today}
+          initialDate={leftoversDefaultSlot(sheet.entry).date}
+          initialMeal={leftoversDefaultSlot(sheet.entry).meal}
+          problem={(date, meal) =>
+            isAfterSlot({ date, meal }, sheet.entry) ? null : de.plan.leftoversTooEarly
+          }
+          onConfirm={(date, meal) => planLeftovers(sheet.entry, date, meal)}
           onDismiss={() => setSheet(null)}
         />
       ) : null}

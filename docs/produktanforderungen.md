@@ -191,8 +191,8 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 
 **P2 Resteverwertung**
 *Als Nutzer möchte ich „einmal kochen, zweimal essen“ planen.*
-- [ ] Beim Planen eines Rezepts „+ Reste für …“ wählen → zweiter Eintrag am Folgetag (oder gewähltem Tag) als „Reste von …“.
-- [ ] Reste-Einträge erzeugen keine Einkäufe.
+- [x] Beim Planen eines Rezepts „+ Reste für …“ wählen → zweiter Eintrag am Folgetag (oder gewähltem Tag) als „Reste von …“. (Umgesetzt im Aktionsmenü des Planeintrags: „Reste einplanen“, Vorschlag Folgetag zur selben Mahlzeit, nur nach dem Kochen wählbar.)
+- [ ] Reste-Einträge erzeugen keine Einkäufe. (Kein „fehlt“-Hinweis an Resten; greift mit „Fehlendes für die Woche“.)
 
 ### V3 – KI-Funktionen
 

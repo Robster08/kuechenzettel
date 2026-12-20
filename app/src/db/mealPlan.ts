@@ -70,8 +70,17 @@ export function usePlanEntries(householdId: string, from: string, to: string): P
 
 export type PlanContent = { recipeId: string } | { freeText: string };
 
-/** Trägt ein Rezept oder einen (schon bereinigten) Freitext für Tag und Mahlzeit ein. */
-export function addPlanEntry(actor: Actor, date: string, meal: Meal, content: PlanContent): string {
+/**
+ * Trägt ein Rezept oder einen (schon bereinigten) Freitext für Tag und Mahlzeit ein. Mit
+ * `leftoversOfId` ist es ein Reste-Eintrag zu diesem Eintrag (P2): gleicher Inhalt, keine Einkäufe.
+ */
+export function addPlanEntry(
+  actor: Actor,
+  date: string,
+  meal: Meal,
+  content: PlanContent,
+  leftoversOfId: string | null = null,
+): string {
   const id = newId();
   db.transaction((tx) => {
     const now = new Date().toISOString();
@@ -86,6 +95,7 @@ export function addPlanEntry(actor: Actor, date: string, meal: Meal, content: Pl
           meal,
           recipeId: 'recipeId' in content ? content.recipeId : null,
           freeText: 'freeText' in content ? content.freeText : null,
+          leftoversOfId,
           createdAt: now,
           updatedAt: now,
           updatedBy: actor.userId,
@@ -105,17 +115,30 @@ export function movePlanEntry(id: string, date: string, meal: Meal): void {
   });
 }
 
-/** Entfernt einen Eintrag (`deleted_at`); Rückgängig über `restorePlanEntry`. */
-export function removePlanEntry(id: string): void {
-  db.transaction((tx) => {
+/**
+ * Entfernt einen Eintrag (`deleted_at`) samt seiner Reste – ohne das Kochen gibt es keine Reste.
+ * Gibt alle entfernten IDs zurück; Rückgängig über `restorePlanEntries`.
+ */
+export function removePlanEntry(id: string): string[] {
+  return db.transaction((tx) => {
     const now = new Date().toISOString();
-    updateWithOutbox(tx, mealPlanEntry, id, { deletedAt: now }, now);
+    const leftovers = tx
+      .select({ id: mealPlanEntry.id })
+      .from(mealPlanEntry)
+      .where(and(eq(mealPlanEntry.leftoversOfId, id), isNull(mealPlanEntry.deletedAt)))
+      .all()
+      .map((row) => row.id);
+    const ids = [id, ...leftovers];
+    for (const entryId of ids) {
+      updateWithOutbox(tx, mealPlanEntry, entryId, { deletedAt: now }, now);
+    }
+    return ids;
   });
 }
 
-export function restorePlanEntry(id: string): void {
+export function restorePlanEntries(ids: string[]): void {
   db.transaction((tx) => {
     const now = new Date().toISOString();
-    updateWithOutbox(tx, mealPlanEntry, id, { deletedAt: null }, now);
+    for (const id of ids) updateWithOutbox(tx, mealPlanEntry, id, { deletedAt: null }, now);
   });
 }

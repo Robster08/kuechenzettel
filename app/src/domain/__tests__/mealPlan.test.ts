@@ -5,6 +5,9 @@ import {
   cleanFreeText,
   FREE_TEXT_MAX,
   groupPlan,
+  isAfterSlot,
+  leftoversDays,
+  leftoversDefaultSlot,
   planDays,
   relativeDay,
   shortDate,
@@ -101,5 +104,36 @@ describe('groupPlan', () => {
       ['2026-12-20'],
     );
     expect(plan[0].lunch).toEqual([]);
+  });
+});
+
+describe('Reste', () => {
+  it('schlägt den Folgetag zur selben Mahlzeit vor, auch über den Monatswechsel', () => {
+    expect(leftoversDefaultSlot({ date: '2026-12-20', meal: 'dinner' })).toEqual({
+      date: '2026-12-21',
+      meal: 'dinner',
+    });
+    expect(leftoversDefaultSlot({ date: '2026-12-31', meal: 'lunch' })).toEqual({
+      date: '2027-01-01',
+      meal: 'lunch',
+    });
+  });
+
+  it('erlaubt nur Zeitpunkte nach dem Kochen', () => {
+    const cooked = { date: '2026-12-20', meal: 'lunch' as Meal };
+    expect(isAfterSlot({ date: '2026-12-20', meal: 'dinner' }, cooked)).toBe(true);
+    expect(isAfterSlot({ date: '2026-12-21', meal: 'lunch' }, cooked)).toBe(true);
+    expect(isAfterSlot({ date: '2026-12-20', meal: 'lunch' }, cooked)).toBe(false);
+    expect(isAfterSlot({ date: '2026-12-19', meal: 'dinner' }, cooked)).toBe(false);
+    expect(
+      isAfterSlot({ date: '2026-12-20', meal: 'lunch' }, { date: '2026-12-20', meal: 'dinner' }),
+    ).toBe(false);
+  });
+
+  it('bietet ab dem Kochtag zwei Wochen zur Wahl', () => {
+    const days = leftoversDays('2026-12-20');
+    expect(days).toHaveLength(14);
+    expect(days[0]).toBe('2026-12-20');
+    expect(days[13]).toBe('2027-01-02');
   });
 });

@@ -246,6 +246,7 @@ export const de = {
       {
         date: '20.12.2026',
         items: [
+          'Reste einplanen: Einen Eintrag im Plan gedrückt halten → „Reste einplanen“ trägt „Reste: …“ für einen späteren Tag ein (Vorschlag: morgen, gleiche Mahlzeit). Wird das Gericht entfernt, verschwinden die Reste mit.',
           'Essensplan als Kalender: Das Symbol oben rechts im Plan schaltet auf ein Wochenraster um (je Tag eine Zeile, Mittag und Abend nebeneinander). Leere Zelle antippen trägt ein; die Wahl merkt sich das Handy.',
           'Essensplan: Neuer Tab „Plan“ für die nächsten 7 Tage, mittags und abends. Rezept oder freien Text eintragen, antippen öffnet das Rezept, lange drücken verschiebt oder entfernt. Im Rezept plant „Einplanen“ (Kalender oben) es direkt ein.',
           'Screenshots teilen: Einen Screenshot (z. B. einer Instagram-Beschreibung) oder ein Foto über „Teilen“ → Küchenzettel schicken – die KI liest Rezept oder Einkaufsliste direkt aus dem Bild.',
@@ -417,6 +418,13 @@ export const de = {
     scheduleTitle: (title: string) => `„${title}“ einplanen`,
     scheduled: (day: string) => `Eingeplant für ${day}`,
     showPlan: 'Anzeigen',
+    leftovers: 'Reste einplanen',
+    leftoversTitle: (title: string) => `Reste von „${title}“ einplanen`,
+    leftoversConfirm: 'Einplanen',
+    leftoversLabel: (title: string) => `Reste: ${title}`,
+    leftoversScheduled: (day: string) => `Reste eingeplant für ${day}`,
+    removedWithLeftovers: (title: string) => `„${title}“ samt Resten entfernt`,
+    leftoversTooEarly: 'Reste gibt es erst nach dem Kochen.',
     showCalendar: 'Als Kalender anzeigen',
     showList: 'Als Liste anzeigen',
   },

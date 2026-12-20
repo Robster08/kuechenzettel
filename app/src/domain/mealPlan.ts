@@ -79,3 +79,22 @@ export function groupPlan<T extends PlanEntryBase>(entries: T[], days: string[])
   for (const entry of sorted) byDay.get(entry.date)?.[entry.meal].push(entry);
   return [...byDay.values()];
 }
+
+/** Mahlzeiten-Zeitpunkt: Tag plus Mittag/Abend. */
+export type PlanSlot = { date: string; meal: Meal };
+
+/** Liegt `a` zeitlich nach `b`? (Abend nach Mittag desselben Tages.) */
+export function isAfterSlot(a: PlanSlot, b: PlanSlot): boolean {
+  if (a.date !== b.date) return a.date > b.date;
+  return MEALS.indexOf(a.meal) > MEALS.indexOf(b.meal);
+}
+
+/** Reste-Vorschlag (P2): am Folgetag zur selben Mahlzeit. */
+export function leftoversDefaultSlot(cooked: PlanSlot): PlanSlot {
+  return { date: addDays(cooked.date, 1), meal: cooked.meal };
+}
+
+/** Tage, die für Reste zur Wahl stehen: ab dem Kochtag zwei Wochen. */
+export function leftoversDays(cookedDate: string): string[] {
+  return Array.from({ length: 2 * PLAN_DAYS }, (_, i) => addDays(cookedDate, i));
+}
