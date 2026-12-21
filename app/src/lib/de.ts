@@ -250,6 +250,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Neues Aussehen (Teil 6): Einstellungen als Karten, Hauptaktion in Dialogen gefüllt, Aktionen eines Planeintrags als Liste mit rotem „Entfernen“.',
           'Neues Aussehen (Teil 5): Plan mit Wochenleiste (Antippen springt zum Tag, Punkt = etwas geplant), breiter Knopf „Fehlendes für die Woche“ und Tage als Karten mit „Eintragen“.',
           'Neues Aussehen (Teil 4): Rezepte als Karten mit „Alles da“ bzw. „N fehlen“, grüner Knopf „Neues Rezept“; im Rezept Zutaten als Karte und nummerierte Schritte.',
           'Neues Aussehen (Teil 3): Der Vorrat zeigt oben Kennzahlen (geführt, MHD-Warnungen, knapp/leer), darunter „Zuerst verbrauchen“ und die Lagerorte als Karten.',

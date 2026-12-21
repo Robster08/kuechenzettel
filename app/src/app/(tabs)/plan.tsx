@@ -404,6 +404,7 @@ export default function PlanScreen() {
               {sheet.entry.recipeId && !sheet.entry.recipeDeleted ? (
                 <Button
                   icon="book-open-variant"
+                  contentStyle={styles.actionContent}
                   onPress={() => {
                     const params = recipeParams(sheet.entry);
                     setSheet(null);
@@ -419,6 +420,7 @@ export default function PlanScreen() {
               !sheet.entry.recipeDeleted ? (
                 <Button
                   icon="account-multiple-outline"
+                  contentStyle={styles.actionContent}
                   onPress={() => setSheet({ kind: 'servings', entry: sheet.entry })}
                 >
                   {de.plan.servings}
@@ -427,6 +429,7 @@ export default function PlanScreen() {
               {sheet.entry.leftoversOfId ? null : (
                 <Button
                   icon="food-takeout-box-outline"
+                  contentStyle={styles.actionContent}
                   onPress={() => setSheet({ kind: 'leftovers', entry: sheet.entry })}
                 >
                   {de.plan.leftovers}
@@ -434,11 +437,17 @@ export default function PlanScreen() {
               )}
               <Button
                 icon="calendar-arrow-right"
+                contentStyle={styles.actionContent}
                 onPress={() => setSheet({ kind: 'move', entry: sheet.entry })}
               >
                 {de.plan.move}
               </Button>
-              <Button icon="delete-outline" onPress={() => remove(sheet.entry)}>
+              <Button
+                icon="delete-outline"
+                contentStyle={styles.actionContent}
+                textColor={theme.colors.error}
+                onPress={() => remove(sheet.entry)}
+              >
                 {de.plan.remove}
               </Button>
             </Dialog.Actions>
@@ -538,5 +547,7 @@ const styles = StyleSheet.create({
   entryText: { flex: 1 },
   deleted: { textDecorationLine: 'line-through' },
   badge: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
-  actions: { flexDirection: 'column', alignItems: 'flex-end' },
+  // Auswahlliste statt Knopfreihe: linksbündig über die ganze Breite.
+  actions: { flexDirection: 'column', alignItems: 'stretch' },
+  actionContent: { justifyContent: 'flex-start' },
 });

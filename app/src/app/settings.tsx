@@ -1,11 +1,10 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Updates from 'expo-updates';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import {
   Button,
-  Divider,
   HelperText,
   List,
   SegmentedButtons,
@@ -71,13 +70,20 @@ export default function SettingsScreen() {
     ]);
   }
 
+  // Gewählte Option in der Markenfarbe wie im Vorrat (redesign.md, R3/R6).
+  const segmentTheme = {
+    colors: {
+      secondaryContainer: theme.colors.primaryContainer,
+      onSecondaryContainer: theme.colors.onPrimaryContainer,
+    },
+  };
+
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={styles.content}
     >
-      <List.Section>
-        <List.Subheader>{de.settings.householdSection}</List.Subheader>
+      <Section title={de.settings.householdSection}>
         <List.Item
           title={household?.name ?? ''}
           description={
@@ -109,6 +115,7 @@ export default function SettingsScreen() {
         <SegmentedButtons
           style={styles.segments}
           density="small"
+          theme={segmentTheme}
           value={shoppingView}
           onValueChange={(value) => setShoppingView(value as ShoppingView)}
           buttons={[
@@ -131,6 +138,7 @@ export default function SettingsScreen() {
         <SegmentedButtons
           style={styles.segments}
           density="small"
+          theme={segmentTheme}
           value={String(expiryDays)}
           onValueChange={(value) => setExpiryDays(Number(value))}
           buttons={EXPIRY_DAY_OPTIONS.map((days) => ({
@@ -187,12 +195,9 @@ export default function SettingsScreen() {
             </HelperText>
           ) : null}
         </View>
-      </List.Section>
+      </Section>
 
-      <Divider />
-
-      <List.Section>
-        <List.Subheader>{de.settings.accountSection}</List.Subheader>
+      <Section title={de.settings.accountSection}>
         {session?.user.email ? (
           <List.Item
             title={de.settings.signedInAs(session.user.email)}
@@ -204,12 +209,9 @@ export default function SettingsScreen() {
             {de.auth.signOut}
           </Button>
         </View>
-      </List.Section>
+      </Section>
 
-      <Divider />
-
-      <List.Section>
-        <List.Subheader>{de.settings.infoSection}</List.Subheader>
+      <Section title={de.settings.infoSection}>
         <List.Item
           title={de.settings.releaseNotes}
           description={de.settings.releaseNotesHint(de.releaseNotes.entries[0]?.date ?? '')}
@@ -221,16 +223,33 @@ export default function SettingsScreen() {
           title={de.settings.version(appVersion, updatedAt)}
           left={(props) => <List.Icon {...props} icon="information-outline" />}
         />
-      </List.Section>
+      </Section>
       {showNotes ? <ReleaseNotesDialog onDismiss={() => setShowNotes(false)} /> : null}
     </ScrollView>
   );
 }
 
+/** Abschnitt der Einstellungen: fetter Titel, darunter eine Karte. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View>
+      <Text variant="titleSmall" accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </Text>
+      <View style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   segments: { marginHorizontal: 16, marginBottom: 8 },
-  content: { paddingBottom: 32 },
-  block: { paddingHorizontal: 16, gap: 12 },
+  content: { paddingHorizontal: 16, paddingBottom: 32 },
+  sectionTitle: { fontWeight: '700', paddingTop: 20, paddingBottom: 8 },
+  card: { borderRadius: 16, overflow: 'hidden', paddingVertical: 4 },
+  block: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   codeBox: { alignItems: 'center', gap: 12, paddingVertical: 8 },
   code: { letterSpacing: 6, fontVariant: ['tabular-nums'] },
   center: { textAlign: 'center' },

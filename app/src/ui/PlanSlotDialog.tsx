@@ -76,7 +76,9 @@ export function PlanSlotDialog({
         </Dialog.ScrollArea>
         <Dialog.Actions>
           <Button onPress={onDismiss}>{de.plan.cancel}</Button>
-          <Button onPress={() => (hint ? undefined : onConfirm(date, meal))}>{confirmLabel}</Button>
+          <Button mode="contained" disabled={hint !== null} onPress={() => onConfirm(date, meal)}>
+            {confirmLabel}
+          </Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>
