@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
+  Icon,
   IconButton,
   List,
   Snackbar,
@@ -138,10 +139,7 @@ export default function RecipeScreen() {
   }));
   const counts = countAvailability(rows);
   const cookable = cookableIngredients(rows);
-  const summaryColor = pantryStatusColors(
-    counts.missing === 0 ? 'available' : 'low',
-    theme.dark,
-  ).fg;
+  const summaryColors = pantryStatusColors(counts.missing === 0 ? 'available' : 'low', theme.dark);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
@@ -195,45 +193,56 @@ export default function RecipeScreen() {
           </Text>
         ) : null}
         {counts.available + counts.missing > 0 ? (
-          <Text variant="titleSmall" style={[styles.availability, { color: summaryColor }]}>
-            {de.recipes.availability(counts.available, counts.missing)}
-          </Text>
+          <View style={[styles.availability, { backgroundColor: summaryColors.bg }]}>
+            <Icon
+              source={counts.missing === 0 ? 'check-circle-outline' : 'alert-circle-outline'}
+              size={16}
+              color={summaryColors.fg}
+            />
+            <Text variant="labelLarge" style={[styles.bold, { color: summaryColors.fg }]}>
+              {de.recipes.availability(counts.available, counts.missing)}
+            </Text>
+          </View>
         ) : null}
 
-        <List.Subheader>{de.recipes.ingredientsTitle.toUpperCase()}</List.Subheader>
+        <Text variant="titleSmall" accessibilityRole="header" style={styles.section}>
+          {de.recipes.ingredientsTitle}
+        </Text>
         {rows.length === 0 ? (
           <Text style={[styles.none, muted]}>{de.recipes.noIngredients}</Text>
         ) : (
-          rows.map((i) => {
-            const look = availabilityLook(i.availability, theme);
-            // Unter dem Namen: „optional“ und, falls die Zutat fehlt, warum („leer“, „knapp“ …).
-            const description = [
-              i.optional ? de.recipes.optional : null,
-              isMissing(i.availability) ? de.recipes.ingredientStatus[i.availability] : null,
-            ]
-              .filter(Boolean)
-              .join(' · ');
-            return (
-              <List.Item
-                key={i.id}
-                title={i.name}
-                description={description || undefined}
-                style={styles.ingredient}
-                accessibilityLabel={`${i.name}, ${de.recipes.ingredientStatus[i.availability]}`}
-                left={(props) => <List.Icon {...props} icon={look.icon} color={look.color} />}
-                right={() =>
-                  i.quantity ? (
-                    <Text
-                      variant="bodyLarge"
-                      style={[styles.quantity, scaled ? { color: theme.colors.primary } : null]}
-                    >
-                      {i.quantity}
-                    </Text>
-                  ) : null
-                }
-              />
-            );
-          })
+          <View style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}>
+            {rows.map((i) => {
+              const look = availabilityLook(i.availability, theme);
+              // Unter dem Namen: „optional“ und, falls die Zutat fehlt, warum („leer“, „knapp“ …).
+              const description = [
+                i.optional ? de.recipes.optional : null,
+                isMissing(i.availability) ? de.recipes.ingredientStatus[i.availability] : null,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <List.Item
+                  key={i.id}
+                  title={i.name}
+                  description={description || undefined}
+                  style={styles.ingredient}
+                  accessibilityLabel={`${i.name}, ${de.recipes.ingredientStatus[i.availability]}`}
+                  left={(props) => <List.Icon {...props} icon={look.icon} color={look.color} />}
+                  right={() =>
+                    i.quantity ? (
+                      <Text
+                        variant="bodyLarge"
+                        style={[styles.quantity, scaled ? { color: theme.colors.primary } : null]}
+                      >
+                        {i.quantity}
+                      </Text>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </View>
         )}
         {rows.length > 0 ? (
           <Button
@@ -246,18 +255,22 @@ export default function RecipeScreen() {
           </Button>
         ) : null}
 
-        <List.Subheader>{de.recipes.stepsTitle.toUpperCase()}</List.Subheader>
+        <Text variant="titleSmall" accessibilityRole="header" style={styles.section}>
+          {de.recipes.stepsTitle}
+        </Text>
         {steps.length === 0 ? (
           <Text style={[styles.none, muted]}>{de.recipes.noSteps}</Text>
         ) : (
           steps.map((s, index) => (
             <View key={s.id} style={styles.step}>
-              <Text
-                variant="titleMedium"
-                style={[styles.stepNumber, { color: theme.colors.primary }]}
-              >
-                {index + 1}.
-              </Text>
+              <View style={[styles.stepNumber, { backgroundColor: theme.colors.primaryContainer }]}>
+                <Text
+                  variant="labelLarge"
+                  style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}
+                >
+                  {index + 1}
+                </Text>
+              </View>
               <Text variant="bodyLarge" style={styles.stepText}>
                 {s.text}
               </Text>
@@ -267,7 +280,9 @@ export default function RecipeScreen() {
 
         {recipe?.notes ? (
           <>
-            <List.Subheader>{de.recipes.notesTitle.toUpperCase()}</List.Subheader>
+            <Text variant="titleSmall" accessibilityRole="header" style={styles.section}>
+              {de.recipes.notesTitle}
+            </Text>
             <Text variant="bodyLarge" style={styles.notes}>
               {recipe.notes}
             </Text>
@@ -346,12 +361,31 @@ const styles = StyleSheet.create({
   meta: { paddingHorizontal: 16, paddingTop: 12 },
   servings: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 8 },
   scaledHint: { paddingHorizontal: 16, paddingTop: 4 },
-  availability: { paddingHorizontal: 16, paddingTop: 4 },
+  availability: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  bold: { fontWeight: '700' },
+  section: { fontWeight: '700', paddingHorizontal: 16, paddingTop: 24, paddingBottom: 8 },
+  card: { marginHorizontal: 16, borderRadius: 16, overflow: 'hidden', paddingVertical: 4 },
   none: { paddingHorizontal: 16, paddingBottom: 8 },
   ingredient: { paddingVertical: 2 },
   quantity: { alignSelf: 'center' },
   step: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
-  stepNumber: { minWidth: 24 },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stepText: { flex: 1 },
   notes: { paddingHorizontal: 16 },
   bottom: { height: 32 },

@@ -250,6 +250,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Neues Aussehen (Teil 4): Rezepte als Karten mit „Alles da“ bzw. „N fehlen“, grüner Knopf „Neues Rezept“; im Rezept Zutaten als Karte und nummerierte Schritte.',
           'Neues Aussehen (Teil 3): Der Vorrat zeigt oben Kennzahlen (geführt, MHD-Warnungen, knapp/leer), darunter „Zuerst verbrauchen“ und die Lagerorte als Karten.',
           'Neues Aussehen (Teil 2): Einkaufsliste mit größeren, linksbündigen Kacheln, Bereichstiteln mit Anzahl, gefülltem Eingabefeld und „Zuletzt gekauft“ als Karte.',
           'Neues Aussehen (Teil 1): Salbeigrün und Graphit statt Grau und Orange, gedämpftere Bereichsfarben, große Titel oben links – in der Liste mit der Zahl offener Artikel – und eine Markierung für den aktiven Tab.',
@@ -344,6 +345,7 @@ export const de = {
   },
   recipes: {
     searchPlaceholder: 'Rezept oder Zutat suchen …',
+    count: (n: number) => (n === 1 ? '1 Rezept' : `${n} Rezepte`),
     allThere: 'Alles da',
     servingsCount: (n: number) => (n === 1 ? '1 Portion' : `${n} Portionen`),
     servingsLess: 'Weniger Portionen',

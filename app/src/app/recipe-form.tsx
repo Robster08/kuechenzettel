@@ -275,9 +275,9 @@ export default function RecipeFormScreen() {
           />
         </View>
 
-        <List.Subheader style={styles.subheader}>
-          {de.recipeForm.ingredientsTitle.toUpperCase()}
-        </List.Subheader>
+        <Text variant="titleSmall" accessibilityRole="header" style={styles.subheader}>
+          {de.recipeForm.ingredientsTitle}
+        </Text>
         {draft.ingredients.map((i) => (
           <View key={i.key} style={styles.ingredient}>
             <View style={styles.flex}>
@@ -363,9 +363,9 @@ export default function RecipeFormScreen() {
           </Surface>
         ) : null}
 
-        <List.Subheader style={styles.subheader}>
-          {de.recipeForm.stepsTitle.toUpperCase()}
-        </List.Subheader>
+        <Text variant="titleSmall" accessibilityRole="header" style={styles.subheader}>
+          {de.recipeForm.stepsTitle}
+        </Text>
         {draft.steps.map((s, index) => (
           <View key={s.key} style={styles.step}>
             <TextInput
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
   problem: { paddingHorizontal: 0 },
   fromText: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', gap: 12 },
-  subheader: { paddingHorizontal: 0, marginTop: 8 },
+  subheader: { fontWeight: '700', marginTop: 24, marginBottom: 8 },
   ingredient: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   quantity: { width: 96 },
   // Feste Breite, damit der Haken beim Einschalten die Zeile nicht verschiebt.

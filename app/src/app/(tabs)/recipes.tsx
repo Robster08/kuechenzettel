@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Divider, FAB, List, Searchbar, Text, useTheme } from 'react-native-paper';
+import { FAB, Icon, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { useRecipes } from '@/db/recipes';
 import { filterRecipes } from '@/domain/recipes';
@@ -25,7 +25,7 @@ export default function RecipesScreen() {
     <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
       {recipes.length > 0 ? (
         <Searchbar
-          style={styles.search}
+          style={[styles.search, { backgroundColor: theme.colors.surfaceVariant }]}
           mode="bar"
           placeholder={de.recipes.searchPlaceholder}
           value={search}
@@ -37,7 +37,17 @@ export default function RecipesScreen() {
         keyExtractor={(r) => r.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={filtered.length === 0 ? styles.emptyContainer : styles.list}
-        ItemSeparatorComponent={Divider}
+        ItemSeparatorComponent={() => <View style={styles.gap} />}
+        ListHeaderComponent={
+          filtered.length > 0 ? (
+            <Text
+              variant="bodyMedium"
+              style={[styles.count, { color: theme.colors.onSurfaceVariant }]}
+            >
+              {de.recipes.count(filtered.length)}
+            </Text>
+          ) : undefined
+        }
         ListEmptyComponent={
           <Text
             variant="bodyLarge"
@@ -55,30 +65,56 @@ export default function RecipesScreen() {
                 ? de.recipes.allThere
                 : de.recipes.missingCount(r.missing);
           const colors = pantryStatusColors(r.missing === 0 ? 'available' : 'low', theme.dark);
+          const meta = de.recipes.meta(r.servings, r.durationMinutes, r.ingredientCount);
           return (
-            <List.Item
-              title={r.title}
-              description={de.recipes.meta(r.servings, r.durationMinutes, r.ingredientCount)}
+            <TouchableRipple
+              borderless
+              accessibilityRole="button"
+              accessibilityLabel={[r.title, meta, label].filter(Boolean).join(', ')}
               onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })}
-              left={(props) => <List.Icon {...props} icon="silverware-fork-knife" />}
-              right={() =>
-                label ? (
-                  <Text
-                    variant="labelMedium"
-                    style={[styles.badge, { backgroundColor: colors.bg, color: colors.fg }]}
-                  >
-                    {label}
+              style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}
+            >
+              <View style={styles.cardContent}>
+                <View style={[styles.icon, { backgroundColor: theme.colors.primaryContainer }]}>
+                  <Icon
+                    source="silverware-fork-knife"
+                    size={24}
+                    color={theme.colors.onPrimaryContainer}
+                  />
+                </View>
+                <View style={styles.flex}>
+                  <Text variant="titleMedium" style={styles.title}>
+                    {r.title}
                   </Text>
-                ) : null
-              }
-            />
+                  {meta ? (
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {meta}
+                    </Text>
+                  ) : null}
+                  {label ? (
+                    <View style={[styles.badge, { backgroundColor: colors.bg }]}>
+                      <Icon
+                        source={r.missing === 0 ? 'check-circle-outline' : 'alert-circle-outline'}
+                        size={14}
+                        color={colors.fg}
+                      />
+                      <Text variant="labelMedium" style={[styles.badgeText, { color: colors.fg }]}>
+                        {label}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Icon source="chevron-right" size={24} color={theme.colors.onSurfaceVariant} />
+              </View>
+            </TouchableRipple>
           );
         }}
       />
       <FAB
         icon="plus"
         label={de.recipes.add}
-        style={styles.fab}
+        color={theme.colors.onPrimary}
+        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={() => router.push('/recipe-form')}
       />
     </View>
@@ -87,18 +123,27 @@ export default function RecipesScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  search: { margin: 12, marginBottom: 4 },
+  search: { margin: 16, marginBottom: 4, borderRadius: 12 },
   // Platz unter dem letzten Rezept, damit der Knopf es nicht verdeckt.
-  list: { paddingBottom: 96 },
+  list: { paddingHorizontal: 16, paddingBottom: 96 },
+  count: { paddingVertical: 8 },
+  gap: { height: 8 },
+  card: { borderRadius: 16 },
+  cardContent: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  icon: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { fontWeight: '700' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
   fab: { position: 'absolute', right: 16, bottom: 16 },
-  // Wie das „da“ in der Einkaufsliste.
   badge: {
-    alignSelf: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    overflow: 'hidden',
   },
+  badgeText: { fontWeight: '600' },
 });
