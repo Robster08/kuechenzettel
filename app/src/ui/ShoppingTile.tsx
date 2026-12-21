@@ -7,7 +7,7 @@ import { pantryStatusColors } from '@/ui/PantryStatusChip';
 
 /**
  * Eine Kachel der Einkaufsliste: Name (bis zwei Zeilen) und Menge. Antippen hakt ab, lange
- * drücken öffnet Menge/Kategorie/Entfernen. Oben klein: „da“, Herkunft und Farbpunkt der Person.
+ * drücken öffnet Menge/Kategorie/Entfernen. Linksbündig wie im Redesign (R2). Oben klein: „da“, Herkunft und Farbpunkt der Person.
  */
 export function ShoppingTile({
   name,
@@ -82,7 +82,7 @@ export function ShoppingTile({
           {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
         </View>
         <Text
-          variant={big ? 'titleMedium' : 'bodyMedium'}
+          variant={big ? 'titleMedium' : 'titleSmall'}
           numberOfLines={2}
           style={[styles.name, big && styles.bigName]}
         >
@@ -91,8 +91,8 @@ export function ShoppingTile({
         {note ? (
           <Text
             variant={big ? 'bodyMedium' : 'bodySmall'}
-            numberOfLines={1}
-            style={[styles.name, { color: tint?.fg ?? theme.colors.onSurfaceVariant }]}
+            numberOfLines={2}
+            style={[styles.note, { color: tint?.fg ?? theme.colors.onSurfaceVariant }]}
           >
             {note}
           </Text>
@@ -103,10 +103,10 @@ export function ShoppingTile({
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, borderRadius: 12, minHeight: 64 },
-  bigTile: { minHeight: 104 },
-  content: { flex: 1, padding: 6, paddingTop: 4, justifyContent: 'center' },
-  marks: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 14 },
+  tile: { flex: 1, borderRadius: 16, minHeight: 88 },
+  bigTile: { minHeight: 112 },
+  content: { flex: 1, padding: 10, gap: 2 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 16, marginBottom: 4 },
   flex: { flex: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   inPantry: {
@@ -115,6 +115,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     fontWeight: '600',
   },
-  name: { textAlign: 'center' },
+  name: { fontWeight: '700' },
+  note: { fontWeight: '600' },
   bigName: { fontSize: 20, lineHeight: 26 },
 });

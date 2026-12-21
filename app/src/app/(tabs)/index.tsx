@@ -253,6 +253,7 @@ export default function ShoppingListScreen() {
     () =>
       groupByCategory(openItems, categories, de.shopping.other).map((section) => ({
         ...section,
+        count: section.data.length,
         data: chunkRows(section.data, columns),
         tint: categoryTint(categoryRank.get(section.key) ?? null, theme.dark),
       })),
@@ -390,9 +391,11 @@ export default function ShoppingListScreen() {
         <View style={styles.inputRow}>
           {showInput ? (
             <TextInput
-              style={styles.flex}
+              style={[styles.flex, { backgroundColor: theme.colors.surfaceVariant }]}
               mode="outlined"
               dense
+              outlineColor="transparent"
+              outlineStyle={styles.inputOutline}
               placeholder={de.shopping.inputPlaceholder}
               value={text}
               onChangeText={setText}
@@ -418,14 +421,17 @@ export default function ShoppingListScreen() {
           {!shoppingMode ? (
             <IconButton
               icon="clipboard-text-outline"
+              containerColor={theme.colors.surfaceVariant}
+              style={styles.squareButton}
               accessibilityLabel={de.shopping.fromText}
               onPress={() => setPasting(true)}
             />
           ) : null}
           <IconButton
             icon={shoppingMode ? 'cart' : 'cart-outline'}
-            mode={shoppingMode ? 'contained' : undefined}
-            selected={shoppingMode}
+            containerColor={shoppingMode ? theme.colors.primary : theme.colors.surfaceVariant}
+            iconColor={shoppingMode ? theme.colors.onPrimary : undefined}
+            style={styles.squareButton}
             accessibilityLabel={
               shoppingMode ? de.shopping.shoppingModeOff : de.shopping.shoppingModeOn
             }
@@ -469,6 +475,8 @@ export default function ShoppingListScreen() {
                 key={c.id}
                 icon="plus"
                 compact
+                mode="outlined"
+                style={{ backgroundColor: theme.colors.background }}
                 onPress={() => onPickSuggestion(c.id)}
                 onLongPress={() => openQuantityBeforeAdd(c.id)}
                 accessibilityHint={de.shopping.addWithQuantityHint}
@@ -486,23 +494,34 @@ export default function ShoppingListScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListFooterComponent={
           recent.length > 0 ? (
-            <List.Accordion
-              title={de.shopping.recentlyBought(recent.length)}
-              expanded={recentOpen}
-              onPress={() => setRecentOpen((v) => !v)}
-              left={(props) => <List.Icon {...props} icon="history" />}
+            <View
+              style={[
+                styles.recentCard,
+                {
+                  backgroundColor: theme.colors.elevation.level1,
+                  marginHorizontal: tiles ? 0 : 16,
+                },
+              ]}
             >
-              {recent.map((r) => (
-                <List.Item
-                  key={r.id}
-                  title={r.itemName}
-                  titleStyle={[styles.done, { color: theme.colors.onSurfaceVariant }]}
-                  onPress={() => onTapRecent(r.id, r.itemId, r.itemName)}
-                  accessibilityHint={de.shopping.recentHint}
-                  left={(props) => <List.Icon {...props} icon="check-circle-outline" />}
-                />
-              ))}
-            </List.Accordion>
+              <List.Accordion
+                title={de.shopping.recentlyBought(recent.length)}
+                style={{ backgroundColor: theme.colors.elevation.level1 }}
+                expanded={recentOpen}
+                onPress={() => setRecentOpen((v) => !v)}
+                left={(props) => <List.Icon {...props} icon="history" />}
+              >
+                {recent.map((r) => (
+                  <List.Item
+                    key={r.id}
+                    title={r.itemName}
+                    titleStyle={[styles.done, { color: theme.colors.onSurfaceVariant }]}
+                    onPress={() => onTapRecent(r.id, r.itemId, r.itemName)}
+                    accessibilityHint={de.shopping.recentHint}
+                    left={(props) => <List.Icon {...props} icon="check-circle-outline" />}
+                  />
+                ))}
+              </List.Accordion>
+            </View>
           ) : undefined
         }
         ListEmptyComponent={
@@ -514,14 +533,27 @@ export default function ShoppingListScreen() {
           </Text>
         }
         renderSectionHeader={({ section }) => (
-          <List.Subheader
-            style={{
-              backgroundColor: theme.colors.background,
-              color: section.tint?.fg ?? theme.colors.onSurfaceVariant,
-            }}
+          <View
+            accessibilityRole="header"
+            style={[
+              styles.sectionHeader,
+              // In der Kachelansicht rückt schon die Liste ein.
+              { backgroundColor: theme.colors.background, paddingHorizontal: tiles ? 0 : 16 },
+            ]}
           >
-            {section.title.toUpperCase()}
-          </List.Subheader>
+            <Text
+              variant="titleSmall"
+              style={[
+                styles.sectionTitle,
+                { color: section.tint?.fg ?? theme.colors.onSurfaceVariant },
+              ]}
+            >
+              {section.title}
+            </Text>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {section.count}
+            </Text>
+          </View>
         )}
         renderItem={({ item: row, section }) => {
           if (tiles) {
@@ -739,10 +771,12 @@ export default function ShoppingListScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
+  inputArea: { padding: 16, paddingBottom: 4, gap: 8, zIndex: 1 },
+  inputOutline: { borderRadius: 12 },
+  squareButton: { borderRadius: 12, width: 48, height: 48, margin: 0 },
   suggestions: { borderRadius: 12, overflow: 'hidden' },
   chips: { gap: 8 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   modeBar: { gap: 4 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
@@ -755,9 +789,18 @@ const styles = StyleSheet.create({
   },
   bigRow: { paddingVertical: 14 },
   compactRow: { paddingVertical: 0 },
-  tileList: { paddingHorizontal: 8, paddingBottom: 8 },
-  tileRow: { flexDirection: 'row', gap: 6 },
-  tileGap: { height: 6 },
+  tileList: { paddingHorizontal: 16, paddingBottom: 16 },
+  tileRow: { flexDirection: 'row', gap: 8 },
+  tileGap: { height: 8 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  sectionTitle: { fontWeight: '700' },
+  recentCard: { borderRadius: 16, overflow: 'hidden', marginTop: 16 },
   bigTitle: { fontSize: 22 },
   bigDescription: { fontSize: 16 },
   done: { textDecorationLine: 'line-through' },
