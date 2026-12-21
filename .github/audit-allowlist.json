@@ -1,0 +1,8 @@
+[
+  {
+    "id": "GHSA-rwwr-mcmf-whxp",
+    "package": "plist",
+    "reason": "Nur Build-Werkzeug von Expo (@expo/config-plugins → xcode → simple-plist → plist 3.x) für iOS-Info.plist; liest nur eigene Projektdateien, nicht im App-Bundle, wir bauen nur Android. Keine korrigierte 3.x-Version, plist 5 ist reines ES-Modul und passt nicht zu simple-plist. Entfernen, sobald Expo die Abhängigkeit aktualisiert.",
+    "until": "2027-01-21"
+  }
+]

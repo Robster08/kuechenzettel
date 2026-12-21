@@ -43,9 +43,10 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npm run check
-      # Bekannte Lücken in Laufzeit-Abhängigkeiten; ab „high“ schlägt der Job fehl.
+      # Bekannte Lücken in Laufzeit-Abhängigkeiten; ab „high“ schlägt der Job fehl, außer die
+      # Meldung steht mit Begründung und Ablaufdatum in .github/audit-allowlist.json.
       - name: npm audit
-        run: npm audit --omit=dev --audit-level=high
+        run: node ../.github/scripts/audit-check.mjs
 
   functions:
     name: Edge Functions (Deno fmt, lint, check)
