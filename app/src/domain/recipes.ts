@@ -350,3 +350,45 @@ export function recipeListChange(
   if (existing?.source === 'pantry') changes.source = 'recipe';
   return Object.keys(changes).length > 0 ? { kind: 'update', changes } : { kind: 'none' };
 }
+
+// ---------------------------------------------------------------------------
+// Damit kochen (bald Ablaufendes verbrauchen)
+// ---------------------------------------------------------------------------
+
+/** Ein Rezept, das bald ablaufende Vorratsartikel verbraucht. */
+export type CookWithMatch<R> = R & {
+  /** Die bald ablaufenden Artikel, die das Rezept nutzt – früheste MHD zuerst. */
+  uses: string[];
+};
+
+/**
+ * Rezepte, die bald ablaufende Artikel nutzen (Abgleich über den normalisierten Namen, der je
+ * Haushalt eindeutig ist; optionale Zutaten zählen mit). Reihenfolge: mehr verbrauchte Artikel
+ * zuerst, dann das früheste MHD darunter, dann der Titel. Rezepte ohne Treffer fallen weg.
+ */
+export function recipesForExpiring<R extends { title: string; ingredientNames: string[] }>(
+  recipes: R[],
+  expiring: { itemName: string; bestBefore: string | null }[],
+): CookWithMatch<R>[] {
+  const ordered = [...expiring].sort((a, b) =>
+    (a.bestBefore ?? '9999').localeCompare(b.bestBefore ?? '9999'),
+  );
+  const matches: { match: CookWithMatch<R>; earliest: string }[] = [];
+  for (const r of recipes) {
+    const names = new Set(r.ingredientNames.map(normalizeItemName));
+    const used = ordered.filter((e) => names.has(normalizeItemName(e.itemName)));
+    if (used.length === 0) continue;
+    matches.push({
+      match: { ...r, uses: used.map((e) => e.itemName) },
+      earliest: used[0].bestBefore ?? '9999',
+    });
+  }
+  return matches
+    .sort(
+      (a, b) =>
+        b.match.uses.length - a.match.uses.length ||
+        a.earliest.localeCompare(b.earliest) ||
+        a.match.title.localeCompare(b.match.title, 'de'),
+    )
+    .map((m) => m.match);
+}

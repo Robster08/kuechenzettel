@@ -121,6 +121,17 @@ export const de = {
     statusGroups: { empty: 'Leer', low: 'Knapp', available: 'Da' },
     noMatches: (query: string) => `Nichts im Vorrat passt zu „${query}“.`,
     expiringTitle: 'Zuerst verbrauchen',
+    cookWith: {
+      button: (count: number) =>
+        count === 1 ? 'Damit kochen · 1 Rezept' : `Damit kochen · ${count} Rezepte`,
+      title: 'Damit kochen',
+      /** „nutzt Basilikum, Gurke · 2 fehlen“ bzw. „… · Alles da“. */
+      description: (uses: string[], missing: number) =>
+        `nutzt ${uses.join(', ')} · ${
+          missing === 0 ? 'Alles da' : missing === 1 ? '1 fehlt' : `${missing} fehlen`
+        }`,
+      close: 'Schließen',
+    },
     expiringLabel: (count: number) =>
       count === 1 ? '1 Artikel läuft bald ab' : `${count} Artikel laufen bald ab`,
     counts: { tracked: 'geführt', expiring: 'MHD-Warnungen', short: 'knapp/leer' },
@@ -250,6 +261,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          '„Damit kochen“ im Vorrat: Unter „Zuerst verbrauchen“ zeigt ein Knopf die Rezepte, die bald ablaufende Zutaten verbrauchen – die mit den meisten zuerst.',
           'Frisches Obst, Gemüse und Kräuter bekommen beim Einkaufen automatisch ein geschätztes MHD (z. B. Basilikum 4 Tage, Gurke 5, Tomaten 7) und erscheinen rechtzeitig unter „Zuerst verbrauchen“. Ändern wie gewohnt in der Detailansicht.',
           'Neues App-Symbol: Einkaufswagen mit Gabel (kommt mit dem nächsten App-Update, nicht per Schnell-Update).',
           'Neues Aussehen (Teil 6): Einstellungen als Karten, Hauptaktion in Dialogen gefüllt, Aktionen eines Planeintrags als Liste mit rotem „Entfernen“.',

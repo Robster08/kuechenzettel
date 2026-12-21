@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import {
+  Button,
   Divider,
   Icon,
   IconButton,
@@ -26,6 +28,7 @@ import {
   nextPantryStatus,
   pantryCounts,
 } from '@/domain/pantry';
+import { recipesForExpiring } from '@/domain/recipes';
 import { parseQuickInput, searchItems, type PantryStatus } from '@/domain/shopping';
 import {
   addItemToPantry,
@@ -41,11 +44,13 @@ import {
   type PantryAddResult,
   type PantryChange,
 } from '@/db/pantry';
+import { useRecipes } from '@/db/recipes';
 import { useSearchableItems, type Actor } from '@/db/shopping';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useExpiryDays, usePantryGrouping, type PantryGrouping } from '@/lib/preferences';
+import { CookWithDialog } from '@/ui/CookWithDialog';
 import { PantryDetailDialog } from '@/ui/PantryDetailDialog';
 import { PantryRow } from '@/ui/PantryRow';
 import { useSync } from '@/sync/SyncProvider';
@@ -113,6 +118,10 @@ export default function PantryScreen() {
   const searching = !!search?.trim();
   const expiring = searching ? [] : expiringEntries(entries, today, expiryDays);
   const counts = pantryCounts(entries, today, expiryDays);
+  const recipes = useRecipes(householdId);
+  // Rezepte, die bald Ablaufendes verbrauchen (billig genug für jedes Rendern).
+  const cookWith = recipesForExpiring(recipes, expiring);
+  const [cookWithOpen, setCookWithOpen] = useState(false);
   const card = theme.colors.elevation.level1;
 
   /** MHD-Text und Hervorhebung einer Zeile. */
@@ -352,6 +361,16 @@ export default function PantryScreen() {
                       />
                     );
                   })}
+                  {cookWith.length > 0 ? (
+                    <Button
+                      mode="text"
+                      icon="silverware-fork-knife"
+                      onPress={() => setCookWithOpen(true)}
+                      style={styles.cookWith}
+                    >
+                      {de.pantry.cookWith.button(cookWith.length)}
+                    </Button>
+                  ) : null}
                 </View>
               ) : null}
             </View>
@@ -412,6 +431,17 @@ export default function PantryScreen() {
         stickySectionHeadersEnabled
       />
 
+      {cookWithOpen && cookWith.length > 0 ? (
+        <CookWithDialog
+          recipes={cookWith}
+          onOpen={(id) => {
+            setCookWithOpen(false);
+            router.push({ pathname: '/recipe/[id]', params: { id } });
+          }}
+          onDismiss={() => setCookWithOpen(false)}
+        />
+      ) : null}
+
       {details ? (
         <PantryDetailDialog
           key={details.id}
@@ -466,6 +496,7 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   expiringRow: { paddingVertical: 2 },
+  cookWith: { alignSelf: 'flex-start', marginHorizontal: 4, marginBottom: 4 },
   expiringRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sectionHeader: {
     flexDirection: 'row',

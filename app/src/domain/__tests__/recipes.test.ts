@@ -20,6 +20,7 @@ import {
   recipeFields,
   recipeListChange,
   recipeNote,
+  recipesForExpiring,
   summarizeRecipes,
   type DraftIngredient,
   type IngredientAvailability,
@@ -353,5 +354,54 @@ describe('cookedStatusChanges', () => {
 
   it('ignoriert Wahlen für Zutaten, die nicht angeboten wurden', () => {
     expect(cookedStatusChanges(ingredients, { fremd: 'empty' })).toEqual([]);
+  });
+});
+
+describe('Damit kochen', () => {
+  const recipes = [
+    { id: 'r1', title: 'Tzatziki', ingredientNames: ['Gurke', 'Joghurt', 'Dill'] },
+    { id: 'r2', title: 'Bauernsalat', ingredientNames: ['Gurke', 'Tomaten', 'Feta', 'Basilikum'] },
+    { id: 'r3', title: 'Linsencurry', ingredientNames: ['Linsen', 'Kokosmilch'] },
+    { id: 'r4', title: 'Caprese', ingredientNames: ['Tomaten', 'Mozzarella', 'Basilikum'] },
+  ];
+  const expiring = [
+    { itemName: 'Gurke', bestBefore: '2026-12-26' },
+    { itemName: 'Basilikum', bestBefore: '2026-12-25' },
+    { itemName: 'Tomaten', bestBefore: '2026-12-28' },
+  ];
+
+  it('nimmt nur Rezepte mit bald ablaufenden Zutaten, die mit den meisten zuerst', () => {
+    const result = recipesForExpiring(recipes, expiring);
+    expect(result.map((r) => r.id)).toEqual(['r2', 'r4', 'r1']);
+  });
+
+  it('nennt die verbrauchten Artikel, früheste MHD zuerst', () => {
+    const [salad] = recipesForExpiring(recipes, expiring);
+    expect(salad.uses).toEqual(['Basilikum', 'Gurke', 'Tomaten']);
+    expect(salad.title).toBe('Bauernsalat');
+  });
+
+  it('bei gleich vielen Treffern zuerst das früheste MHD, dann der Titel', () => {
+    const result = recipesForExpiring(
+      [
+        { id: 'a', title: 'B-Rezept', ingredientNames: ['Gurke'] },
+        { id: 'b', title: 'A-Rezept', ingredientNames: ['Gurke'] },
+        { id: 'c', title: 'Z-Rezept', ingredientNames: ['Basilikum'] },
+      ],
+      expiring,
+    );
+    expect(result.map((r) => r.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('vergleicht Namen ohne Groß-/Kleinschreibung', () => {
+    const result = recipesForExpiring(
+      [{ id: 'x', title: 'X', ingredientNames: ['gurke'] }],
+      [{ itemName: 'Gurke', bestBefore: null }],
+    );
+    expect(result).toHaveLength(1);
+  });
+
+  it('ohne bald Ablaufendes gibt es nichts', () => {
+    expect(recipesForExpiring(recipes, [])).toEqual([]);
   });
 });
