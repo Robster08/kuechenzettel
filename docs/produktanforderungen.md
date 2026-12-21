@@ -223,7 +223,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 ### V4 – Komfort
 
 **Z1 Barcode-Scan** – EAN scannen → Artikel über lokale Zuordnung oder Open Food Facts erkennen, Zuordnung merken.
-**Z2 Push: MHD** – Tägliche Benachrichtigung (einstellbare Uhrzeit), wenn Artikel in ≤ 2 Tagen ablaufen.
+**Z2 Push: MHD** – Tägliche Benachrichtigung (einstellbare Uhrzeit), wenn Artikel in ≤ 2 Tagen ablaufen. *Umgesetzt (21.12.2026) etwas ruhiger:* je Artikel eine Erinnerung am Tag vor dem MHD (sonst am MHD selbst), Artikel desselben Tages gebündelt; Uhrzeit 8/12/18 Uhr, pro Gerät an/aus.
 **Z3 Push: Liste geändert** – Benachrichtigung, wenn die andere Person ≥ 1 Artikel hinzugefügt hat (gebündelt, max. 1×/15 min, abschaltbar).
 **Z4 Homescreen-Widget** – Zeigt offene Einträge, Abhaken direkt im Widget, Tipp öffnet App.
 

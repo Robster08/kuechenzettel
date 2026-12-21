@@ -8,6 +8,7 @@ import { PaperProvider, useTheme } from 'react-native-paper';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
+import { useExpiryNotifications } from '@/lib/expiryNotifications';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
 import { SyncProvider } from '@/sync/SyncProvider';
 import { ShareDialog } from '@/ui/ShareDialog';
@@ -136,6 +137,13 @@ function RootNavigator() {
       </Stack>
       {/* Geteilte Inhalte erst zeigen, wenn Rezept und Liste erreichbar sind. */}
       {session && household ? <ShareDialog /> : null}
+      {household ? <ExpiryNotifications householdId={household.id} /> : null}
     </>
   );
+}
+
+/** Plant die MHD-Erinnerungen (V4), sobald ein Haushalt da ist. */
+function ExpiryNotifications({ householdId }: { householdId: string }) {
+  useExpiryNotifications(householdId);
+  return null;
 }

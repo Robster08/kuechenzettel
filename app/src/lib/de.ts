@@ -92,6 +92,13 @@ export const de = {
     low: 'knapp',
     empty: 'leer',
   },
+  reminders: {
+    channel: 'MHD-Erinnerungen',
+    title: (count: number) =>
+      count === 1 ? 'Bald verbrauchen' : `${count} Sachen bald verbrauchen`,
+    body: (items: { name: string; daysLeft: number }[]) =>
+      items.map((i) => `${i.name} (${i.daysLeft === 0 ? 'heute' : 'morgen'})`).join(', '),
+  },
   pantry: {
     inputPlaceholder: 'Zum Vorrat hinzufügen …',
     addNew: (name: string) => `„${name}“ als neuen Artikel anlegen`,
@@ -242,6 +249,11 @@ export const de = {
     expiryDays: 'Läuft bald ab',
     expiryDaysHint: 'Hinweis im Vorrat, wenn das MHD so nah ist',
     expiryDayOption: (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`),
+    reminder: 'Erinnerung ans MHD',
+    reminderHint: 'Benachrichtigung am Tag, bevor etwas abläuft',
+    reminderDenied:
+      'Benachrichtigungen sind aus – in den Android-Einstellungen für Küchenzettel erlauben',
+    reminderHour: (hour: number) => `${hour} Uhr`,
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
     infoSection: 'Info',
@@ -261,6 +273,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Erinnerung ans MHD: In den Einstellungen einschalten, dann meldet sich die App am Tag, bevor etwas abläuft (Uhrzeit wählbar). Kommt mit dem nächsten App-Update.',
           '„Damit kochen“ im Vorrat: Unter „Zuerst verbrauchen“ zeigt ein Knopf die Rezepte, die bald ablaufende Zutaten verbrauchen – die mit den meisten zuerst.',
           'Frisches Obst, Gemüse und Kräuter bekommen beim Einkaufen automatisch ein geschätztes MHD (z. B. Basilikum 4 Tage, Gurke 5, Tomaten 7) und erscheinen rechtzeitig unter „Zuerst verbrauchen“. Ändern wie gewohnt in der Detailansicht.',
           'Neues App-Symbol: Einkaufswagen mit Gabel (kommt mit dem nächsten App-Update, nicht per Schnell-Update).',

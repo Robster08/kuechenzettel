@@ -15,11 +15,14 @@ import {
 
 import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
 import { useAuth } from '@/lib/auth';
+import { requestReminderPermission } from '@/lib/expiryNotifications';
 import { de } from '@/lib/de';
 import { createInvitation, householdErrorMessage, useHousehold } from '@/lib/household';
 import {
   EXPIRY_DAY_OPTIONS,
+  REMINDER_HOUR_OPTIONS,
   useExpiryDays,
+  useExpiryReminder,
   useShoppingView,
   useShowAddedBy,
   type ShoppingView,
@@ -46,6 +49,17 @@ export default function SettingsScreen() {
   const [showAddedBy, setShowAddedBy] = useShowAddedBy();
   const [shoppingView, setShoppingView] = useShoppingView();
   const [expiryDays, setExpiryDays] = useExpiryDays();
+  const [reminder, setReminder] = useExpiryReminder();
+  const [reminderDenied, setReminderDenied] = useState(false);
+
+  async function toggleReminder(enabled: boolean) {
+    if (enabled && !(await requestReminderPermission())) {
+      setReminderDenied(true);
+      return;
+    }
+    setReminderDenied(false);
+    setReminder({ ...reminder, enabled });
+  }
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +160,27 @@ export default function SettingsScreen() {
             label: de.settings.expiryDayOption(days),
           }))}
         />
+        <List.Item
+          title={de.settings.reminder}
+          description={reminderDenied ? de.settings.reminderDenied : de.settings.reminderHint}
+          descriptionNumberOfLines={3}
+          onPress={() => toggleReminder(!reminder.enabled)}
+          left={(props) => <List.Icon {...props} icon="bell-outline" />}
+          right={() => <Switch value={reminder.enabled} onValueChange={toggleReminder} />}
+        />
+        {reminder.enabled ? (
+          <SegmentedButtons
+            style={styles.segments}
+            density="small"
+            theme={segmentTheme}
+            value={String(reminder.hour)}
+            onValueChange={(value) => setReminder({ ...reminder, hour: Number(value) })}
+            buttons={REMINDER_HOUR_OPTIONS.map((hour) => ({
+              value: String(hour),
+              label: de.settings.reminderHour(hour),
+            }))}
+          />
+        ) : null}
         <List.Item
           title={de.settings.syncTitle}
           description={[

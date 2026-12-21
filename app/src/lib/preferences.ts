@@ -118,3 +118,44 @@ export function usePlanView(): [PlanView, (value: PlanView) => void] {
   };
   return [value, set];
 }
+
+const KEY_REMINDER = 'kuechenzettel.pref.expiryReminder';
+/** Wählbare Uhrzeiten für die MHD-Erinnerung. */
+export const REMINDER_HOUR_OPTIONS = [8, 12, 18] as const;
+export type ExpiryReminderSetting = { enabled: boolean; hour: number };
+
+function readReminder(): ExpiryReminderSetting {
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem(KEY_REMINDER) ?? '{}',
+    ) as Partial<ExpiryReminderSetting>;
+    const hour = (REMINDER_HOUR_OPTIONS as readonly number[]).includes(raw.hour ?? -1)
+      ? (raw.hour as number)
+      : 18;
+    return { enabled: raw.enabled === true, hour };
+  } catch {
+    return { enabled: false, hour: 18 };
+  }
+}
+
+let reminderCache: { raw: string | null; value: ExpiryReminderSetting } | null = null;
+
+/** Gleiches Objekt, solange sich nichts geändert hat – sonst rendert useSyncExternalStore endlos. */
+function readReminderStable(): ExpiryReminderSetting {
+  const raw = localStorage.getItem(KEY_REMINDER);
+  if (!reminderCache || reminderCache.raw !== raw) reminderCache = { raw, value: readReminder() };
+  return reminderCache.value;
+}
+
+/** MHD-Erinnerung als Benachrichtigung (V4) – Standard: aus, 18 Uhr. */
+export function useExpiryReminder(): [
+  ExpiryReminderSetting,
+  (value: ExpiryReminderSetting) => void,
+] {
+  const value = useSyncExternalStore(subscribe, readReminderStable);
+  const set = (next: ExpiryReminderSetting) => {
+    localStorage.setItem(KEY_REMINDER, JSON.stringify(next));
+    listeners.forEach((l) => l());
+  };
+  return [value, set];
+}
