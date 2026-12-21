@@ -69,7 +69,7 @@ export function PlanCalendar({
                   key={meal}
                   style={[
                     styles.cell,
-                    { backgroundColor: theme.colors.elevation.level2 },
+                    { backgroundColor: theme.colors.elevation.level1 },
                     isToday ? { borderColor: theme.colors.primary } : null,
                   ]}
                   android_ripple={{ color: theme.colors.outlineVariant }}

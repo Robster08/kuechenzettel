@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import {
   Button,
   Dialog,
@@ -31,6 +31,7 @@ import {
   planDays,
   recipesToShop,
   shortDate,
+  weekday,
   type Meal,
   type RecipeToShop,
 } from '@/domain/mealPlan';
@@ -156,6 +157,14 @@ export default function PlanScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todayIso, sheet]);
 
+  // Wochenleiste: Antippen scrollt zum Tag (Lage der Tageskarten aus onLayout).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const dayOffsets = useRef<Record<string, number>>({});
+  function scrollToDay(date: string) {
+    const y = dayOffsets.current[date];
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+  }
+
   const muted = { color: theme.colors.onSurfaceVariant };
 
   return (
@@ -167,7 +176,7 @@ export default function PlanScreen() {
           onPress={() => setWeekOffset((w) => w - 1)}
         />
         <View style={styles.weekCenter}>
-          <Text variant="titleMedium">
+          <Text variant="titleMedium" style={styles.bold}>
             {de.plan.range(shortDate(days[0]), shortDate(days[days.length - 1]))}
           </Text>
           {weekOffset !== 0 ? (
@@ -182,16 +191,73 @@ export default function PlanScreen() {
           onPress={() => setWeekOffset((w) => w + 1)}
         />
         <IconButton
-          icon="cart-plus"
-          accessibilityLabel={de.plan.weekToList}
-          onPress={openWeekToList}
-        />
-        <IconButton
           icon={view === 'list' ? 'calendar-month-outline' : 'format-list-bulleted'}
           accessibilityLabel={view === 'list' ? de.plan.showCalendar : de.plan.showList}
           onPress={() => setView(view === 'list' ? 'calendar' : 'list')}
         />
       </View>
+
+      {view === 'list' ? (
+        <View style={styles.strip}>
+          {plan.map((day) => {
+            const isToday = day.date === todayIso;
+            const planned = MEALS.some((meal) => day[meal].length > 0);
+            const fg = isToday ? theme.colors.onPrimary : theme.colors.onSurface;
+            return (
+              <TouchableRipple
+                key={day.date}
+                borderless
+                accessibilityRole="button"
+                accessibilityLabel={dayLabel(day.date, today)}
+                onPress={() => scrollToDay(day.date)}
+                style={[
+                  styles.stripDay,
+                  {
+                    backgroundColor: isToday ? theme.colors.primary : theme.colors.elevation.level1,
+                    opacity: day.date < todayIso ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.stripInner}>
+                  <Text
+                    variant="labelSmall"
+                    style={{ color: isToday ? fg : theme.colors.onSurfaceVariant }}
+                  >
+                    {de.plan.weekdays[weekday(day.date)]}
+                  </Text>
+                  <Text variant="titleMedium" style={[styles.bold, { color: fg }]}>
+                    {Number(day.date.slice(8))}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor: planned
+                          ? isToday
+                            ? theme.colors.onPrimary
+                            : theme.colors.primary
+                          : 'transparent',
+                      },
+                    ]}
+                  />
+                </View>
+              </TouchableRipple>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <Button
+        mode="contained"
+        icon="cart-plus"
+        buttonColor={theme.colors.primaryContainer}
+        textColor={theme.colors.onPrimaryContainer}
+        style={styles.weekToList}
+        contentStyle={styles.weekToListContent}
+        onPress={openWeekToList}
+      >
+        {de.plan.weekToList}
+      </Button>
 
       {view === 'calendar' ? (
         <PlanCalendar
@@ -204,21 +270,32 @@ export default function PlanScreen() {
           onAdd={(date, meal) => setSheet({ kind: 'add', date, meal })}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
           {plan.map((day) => {
             const isToday = day.date === todayIso;
             const isPast = day.date < todayIso;
             return (
               <View
                 key={day.date}
+                onLayout={(e) => {
+                  dayOffsets.current[day.date] = e.nativeEvent.layout.y;
+                }}
                 style={[
                   styles.day,
-                  { backgroundColor: theme.colors.elevation.level2, opacity: isPast ? 0.6 : 1 },
+                  {
+                    backgroundColor: theme.colors.elevation.level1,
+                    borderColor: isToday ? theme.colors.primary : 'transparent',
+                    opacity: isPast ? 0.6 : 1,
+                  },
                 ]}
               >
                 <Text
                   variant="titleSmall"
-                  style={[styles.dayTitle, isToday ? { color: theme.colors.primary } : null]}
+                  style={[
+                    styles.dayTitle,
+                    styles.bold,
+                    isToday ? { color: theme.colors.primary } : null,
+                  ]}
                 >
                   {dayLabel(day.date, today)}
                 </Text>
@@ -227,7 +304,8 @@ export default function PlanScreen() {
                     <Text variant="labelLarge" style={[styles.mealLabel, muted]}>
                       {de.plan.meals[meal]}
                     </Text>
-                    <View style={styles.entries}>
+                    {/* Leerer Slot: kein Platzhalter, damit „Eintragen“ direkt neben der Mahlzeit steht. */}
+                    <View style={day[meal].length > 0 ? styles.entries : null}>
                       {day[meal].map((entry) => {
                         // Reste brauchen keine Zutaten – kein Hinweis „fehlt“.
                         const missing =
@@ -275,12 +353,24 @@ export default function PlanScreen() {
                         );
                       })}
                     </View>
-                    <IconButton
-                      icon="plus"
-                      size={20}
-                      accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
-                      onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
-                    />
+                    {day[meal].length === 0 ? (
+                      <Button
+                        compact
+                        icon="plus"
+                        style={styles.addEmpty}
+                        accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
+                        onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
+                      >
+                        {de.plan.add}
+                      </Button>
+                    ) : (
+                      <IconButton
+                        icon="plus"
+                        size={20}
+                        accessibilityLabel={`${de.plan.add}: ${de.plan.meals[meal]}, ${dayLabel(day.date, today)}`}
+                        onPress={() => setSheet({ kind: 'add', date: day.date, meal })}
+                      />
+                    )}
                   </View>
                 ))}
               </View>
@@ -429,12 +519,20 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   weekBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   weekCenter: { flex: 1, alignItems: 'center' },
-  content: { paddingHorizontal: 12, paddingBottom: 24, gap: 8 },
-  day: { borderRadius: 12, paddingTop: 8, paddingBottom: 4 },
+  bold: { fontWeight: '700' },
+  strip: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingBottom: 8 },
+  stripDay: { flex: 1, borderRadius: 12 },
+  stripInner: { alignItems: 'center', paddingVertical: 6, gap: 2 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
+  weekToList: { marginHorizontal: 16, marginBottom: 12, borderRadius: 12 },
+  weekToListContent: { height: 48 },
+  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
+  day: { borderRadius: 16, borderWidth: 2, paddingTop: 10, paddingBottom: 4 },
   dayTitle: { paddingHorizontal: 16, paddingBottom: 2 },
   meal: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
   mealLabel: { width: 56 },
   entries: { flex: 1, gap: 2 },
+  addEmpty: { alignSelf: 'flex-start' },
   entry: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 4 },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   entryText: { flex: 1 },
