@@ -199,14 +199,14 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 
 **K1 Haushaltsprofil**
 - [x] Felder: Ernährungsweise, Unverträglichkeiten, Abneigungen, Kochzeit werktags/Wochenende, Lieblingsküchen/-gerichte, Reste erwünscht ja/nein. (Einstellungen → Haushaltsprofil; gemeinsam für den Haushalt, alles freiwillig.)
-- [ ] Wird jeder KI-Anfrage als Kontext mitgegeben, die davon profitiert (Rezeptvorschläge, K2) – der Rezept-Import braucht es nicht.
+- [x] Wird jeder KI-Anfrage als Kontext mitgegeben, die davon profitiert (Rezeptvorschläge, K2) – der Rezept-Import braucht es nicht. (Die Edge Function `recipe-suggest` lädt es selbst.)
 
 **K2 KI-Rezeptvorschläge**
 *Als Nutzer möchte ich Vorschläge, die vorhandene und bald ablaufende Vorräte nutzen.*
-- [ ] Button „Was koche ich?“ → 3 Vorschläge mit Begründung („nutzt Spinat, MHD morgen“).
-- [ ] Bald ablaufende Artikel werden bevorzugt; Profil wird beachtet.
-- [ ] Vorschlag kann als Rezept gespeichert oder direkt eingeplant werden – immer erst nach Bestätigung.
-- [ ] Antwortzeit ≤ 15 s mit Ladeanzeige; bei Fehler verständliche Meldung.
+- [x] Button „Was koche ich?“ → 3 Vorschläge mit Begründung („nutzt Spinat, MHD morgen“). (Rezepte-Tab; im Vorrat „Ideen per KI“ unter „Zuerst verbrauchen“; optionaler Wunsch, „Andere Vorschläge“.)
+- [x] Bald ablaufende Artikel werden bevorzugt; Profil wird beachtet.
+- [x] Vorschlag kann als Rezept gespeichert oder direkt eingeplant werden – immer erst nach Bestätigung. („Übernehmen“ öffnet das vorausgefüllte Rezeptformular, „Einplanen“ speichert Rezept und Planeintrag nach Wahl des Tags.)
+- [x] Antwortzeit ≤ 15 s mit Ladeanzeige; bei Fehler verständliche Meldung. (Meist 5–15 s; ist Gemini überlastet, länger bzw. Meldung „Gerade zu viele Anfragen“.)
 
 **K3 Rezept-Import aus Link**
 - [ ] Link teilen (Android-Share-Sheet) oder einfügen → Vorschau des erkannten Rezepts (Titel, Zutaten auf Katalogartikel gemappt, Schritte) → Bearbeiten → Speichern.

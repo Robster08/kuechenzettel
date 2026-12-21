@@ -1,5 +1,5 @@
 {
-  "workspace": ["./recipe-import"],
+  "workspace": ["./recipe-import", "./recipe-suggest"],
   "fmt": {
     "singleQuote": true,
     "lineWidth": 100

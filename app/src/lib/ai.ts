@@ -1,11 +1,16 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
 import { parseAiList, type ParsedListItem } from '@/domain/listImport';
 import { parseAiRecipe } from '@/domain/recipeImport';
+import { parseAiSuggestions, type RecipeSuggestion } from '@/domain/recipeSuggest';
 import type { ParsedRecipe } from '@/domain/recipeText';
 
 import { supabase } from './supabase';
 
 /** Wie lange die App auf die KI wartet, bevor sie auf die einfache Erkennung zurückfällt. */
 const TIMEOUT_MS = 60_000;
+/** Vorschläge brauchen meist 10–15 s; danach lieber eine Meldung als ewig warten. */
+const SUGGEST_TIMEOUT_MS = 45_000;
 
 /** Eingabe für den KI-Import: Text oder ein Bild (Screenshot) als Base64 – siehe `readImage`. */
 export type AiSource = { text: string } | { image: { data: string; mimeType: string } };
@@ -54,4 +59,52 @@ export async function importListWithAi(
   const items = parseAiList(data?.list);
   if (!items) throw new Error('Unerwartete Antwort von recipe-import (Liste)');
   return items;
+}
+
+/** Warum „Was koche ich?“ nicht geklappt hat – für eine verständliche Meldung. */
+export type SuggestErrorKind = 'offline' | 'notConfigured' | 'busy' | 'failed';
+
+export class SuggestError extends Error {
+  constructor(readonly kind: SuggestErrorKind) {
+    super(`recipe-suggest: ${kind}`);
+  }
+}
+
+/**
+ * Drei Rezeptvorschläge aus Vorrat und Haushaltsprofil (Edge Function `recipe-suggest`, V3 K2).
+ * Profil und Vorrat liest die Funktion selbst; mit geht nur, was sie nicht kennt: das Datum des
+ * Geräts, ein Wunsch und die schon gezeigten Titel. Wirft `SuggestError`.
+ */
+export async function suggestRecipesWithAi(input: {
+  householdId: string;
+  today: string;
+  wish: string | null;
+  exclude: string[];
+}): Promise<RecipeSuggestion[]> {
+  if (!supabase) throw new SuggestError('notConfigured');
+  const { data, error } = await supabase.functions.invoke<{ suggestions?: unknown }>(
+    'recipe-suggest',
+    {
+      body: {
+        household_id: input.householdId,
+        today: input.today,
+        wish: input.wish,
+        exclude: input.exclude,
+      },
+      timeout: SUGGEST_TIMEOUT_MS,
+    },
+  );
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const status = (error.context as Response | undefined)?.status;
+      if (status === 503) throw new SuggestError('notConfigured');
+      if (status === 429) throw new SuggestError('busy');
+      throw new SuggestError('failed');
+    }
+    // Netz weg oder Zeitüberschreitung.
+    throw new SuggestError('offline');
+  }
+  const suggestions = parseAiSuggestions(data?.suggestions);
+  if (!suggestions || suggestions.length === 0) throw new SuggestError('failed');
+  return suggestions;
 }

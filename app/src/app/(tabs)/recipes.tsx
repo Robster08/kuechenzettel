@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { FAB, Icon, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Button, FAB, Icon, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { useRecipes } from '@/db/recipes';
 import { filterRecipes } from '@/domain/recipes';
@@ -32,6 +32,14 @@ export default function RecipesScreen() {
           onChangeText={setSearch}
         />
       ) : null}
+      <Button
+        mode="contained-tonal"
+        icon="creation"
+        style={styles.suggest}
+        onPress={() => router.push('/suggest')}
+      >
+        {de.suggest.open}
+      </Button>
       <FlatList
         data={filtered}
         keyExtractor={(r) => r.id}
@@ -124,6 +132,7 @@ export default function RecipesScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   search: { margin: 16, marginBottom: 4, borderRadius: 12 },
+  suggest: { marginHorizontal: 16, marginTop: 8, marginBottom: 4 },
   // Platz unter dem letzten Rezept, damit der Knopf es nicht verdeckt.
   list: { paddingHorizontal: 16, paddingBottom: 96 },
   count: { paddingVertical: 8 },

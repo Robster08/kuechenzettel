@@ -361,16 +361,20 @@ export default function PantryScreen() {
                       />
                     );
                   })}
-                  {cookWith.length > 0 ? (
-                    <Button
-                      mode="text"
-                      icon="silverware-fork-knife"
-                      onPress={() => setCookWithOpen(true)}
-                      style={styles.cookWith}
-                    >
-                      {de.pantry.cookWith.button(cookWith.length)}
+                  <View style={styles.cookWithRow}>
+                    {cookWith.length > 0 ? (
+                      <Button
+                        mode="text"
+                        icon="silverware-fork-knife"
+                        onPress={() => setCookWithOpen(true)}
+                      >
+                        {de.pantry.cookWith.button(cookWith.length)}
+                      </Button>
+                    ) : null}
+                    <Button mode="text" icon="creation" onPress={() => router.push('/suggest')}>
+                      {de.suggest.ideas}
                     </Button>
-                  ) : null}
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -496,7 +500,7 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   expiringRow: { paddingVertical: 2 },
-  cookWith: { alignSelf: 'flex-start', marginHorizontal: 4, marginBottom: 4 },
+  cookWithRow: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 4, marginBottom: 4 },
   expiringRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sectionHeader: {
     flexDirection: 'row',

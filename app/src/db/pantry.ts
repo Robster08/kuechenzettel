@@ -4,6 +4,7 @@
  */
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useMemo } from 'react';
 
 import { newId, perItemId } from '@/domain/ids';
 import {
@@ -16,6 +17,7 @@ import {
   type PantryAddDecision,
   type ShoppingSnapshot,
 } from '@/domain/pantry';
+import type { ItemStock } from '@/domain/recipeSuggest';
 import { estimateBestBefore } from '@/domain/shelfLife';
 import { parseQuickInput, type PantryStatus } from '@/domain/shopping';
 
@@ -514,4 +516,29 @@ export function deleteStorageLocation(locationId: string): void {
       .all();
     for (const i of items) updateWithOutbox(tx, item, i.id, { defaultLocationId: null }, now);
   });
+}
+
+/**
+ * Bestand je Artikel (im Vorrat geführt? Status) – für „Was fehlt?“ bei Rezeptvorschlägen.
+ * Auch Artikel ohne Vorratseintrag, damit nicht geführte (z. B. Salz) nicht als fehlend gelten.
+ */
+export function useItemStock(householdId: string): ReadonlyMap<string, ItemStock> {
+  const rows = useLiveRows(
+    db
+      .select({
+        itemId: item.id,
+        trackInPantry: item.trackInPantry,
+        status: pantryItem.status,
+      })
+      .from(item)
+      .leftJoin(pantryItem, and(eq(pantryItem.itemId, item.id), isNull(pantryItem.deletedAt)))
+      .where(and(eq(item.householdId, householdId), isNull(item.deletedAt))),
+    [item, pantryItem],
+    householdId,
+  );
+  return useMemo(
+    () =>
+      new Map(rows.map((r) => [r.itemId, { trackInPantry: r.trackInPantry, status: r.status }])),
+    [rows],
+  );
 }

@@ -33,6 +33,7 @@ import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { importRecipeWithAi } from '@/lib/ai';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { takePendingRecipe } from '@/lib/pendingRecipe';
 import { takePendingShare } from '@/lib/pendingShare';
 import { readImage } from '@/lib/sharedImage';
 import { TextImportDialog } from '@/ui/TextImportDialog';
@@ -61,6 +62,8 @@ export default function RecipeFormScreen() {
   // Geteilt (ShareDialog öffnet das Formular dafür neu): Link als Quelle in die Notizen,
   // Text gleich erkennen; bei nur einem Link bleibt das Blatt zum Einfügen leer.
   const [sharedContent] = useState(() => (recipeId ? null : takePendingShare('recipe')));
+  // Vorschlag aus „Was koche ich?“ (K2): wird übernommen, sobald der Katalog geladen ist.
+  const [suggested] = useState(() => (recipeId || sharedContent ? null : takePendingRecipe()));
   const sharedUrl = sharedContent?.url ?? null;
   const sharedImage = sharedContent?.image ?? null;
   const sharedText =
@@ -199,6 +202,12 @@ export default function RecipeFormScreen() {
     setPasting(false);
     return true;
   }
+
+  useEffect(() => {
+    if (suggested && catalogLoaded) applyImported(suggested, false);
+    // Nur einmal, sobald der Katalog da ist – applyImported setzt nur Zustand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggested, catalogLoaded]);
 
   function save() {
     const found = checkRecipe(draft);
