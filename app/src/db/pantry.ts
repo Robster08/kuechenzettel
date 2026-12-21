@@ -16,6 +16,7 @@ import {
   type PantryAddDecision,
   type ShoppingSnapshot,
 } from '@/domain/pantry';
+import { estimateBestBefore } from '@/domain/shelfLife';
 import { parseQuickInput, type PantryStatus } from '@/domain/shopping';
 
 import { db, type Transaction } from './client';
@@ -365,6 +366,8 @@ function addInTx(
 
   const decision = decidePantryAdd(existing ?? null);
   const locationId = itemRow?.defaultLocationId ?? null;
+  // Frische Ware bekommt ein geschätztes MHD (wie beim Abhaken auf der Liste).
+  const bestBefore = itemRow ? estimateBestBefore(itemRow.name, new Date()) : null;
   if (decision.kind === 'create') {
     insertWithOutbox(
       tx,
@@ -376,6 +379,7 @@ function addInTx(
           itemId,
           locationId,
           status: 'available',
+          bestBefore,
           createdAt: now,
           updatedAt: now,
         },
@@ -387,11 +391,17 @@ function addInTx(
       tx,
       pantryItem,
       id,
-      { status: 'available', locationId, bestBefore: null, deletedAt: null },
+      { status: 'available', locationId, bestBefore, deletedAt: null },
       now,
     );
   } else if (decision.kind === 'restock') {
-    updateWithOutbox(tx, pantryItem, id, { status: 'available' }, now);
+    updateWithOutbox(
+      tx,
+      pantryItem,
+      id,
+      bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
+      now,
+    );
   }
 
   const { list } =

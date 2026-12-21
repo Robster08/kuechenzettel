@@ -8,6 +8,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { guessCategory, CATEGORY_KEYWORDS } from '@/domain/categoryGuess';
 import { newId, perItemId, seedId } from '@/domain/ids';
 import { displayItemName, normalizeItemName } from '@/domain/names';
+import { estimateBestBefore } from '@/domain/shelfLife';
 import {
   decideAdd,
   pantryEffectOfCheckOff,
@@ -425,6 +426,8 @@ export type CheckOffUndo = {
   purchaseId: string;
   pantryItemId: string;
   pantry: PantryEffect;
+  /** MHD vor dem Abhaken, falls es durch die Schätzung frischer Ware ersetzt wurde. */
+  previousBestBefore?: string | null;
 };
 
 /**
@@ -442,6 +445,7 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
     const [row] = tx
       .select({
         itemId: shoppingItem.itemId,
+        itemName: item.name,
         state: shoppingItem.state,
         trackInPantry: item.trackInPantry,
         defaultLocationId: item.defaultLocationId,
@@ -481,21 +485,35 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
 
     const pantryItemId = perItemId('pantry_item', actor.householdId, row.itemId);
     const [pantry] = tx
-      .select({ status: pantryItem.status, deletedAt: pantryItem.deletedAt })
+      .select({
+        status: pantryItem.status,
+        deletedAt: pantryItem.deletedAt,
+        bestBefore: pantryItem.bestBefore,
+      })
       .from(pantryItem)
       .where(eq(pantryItem.id, pantryItemId))
       .all();
     const effect = pantryEffectOfCheckOff(row, pantry ?? null);
+    // Frische Ware bekommt ein geschätztes MHD, damit sie unter „Zuerst verbrauchen“ auftaucht.
+    const bestBefore = estimateBestBefore(row.itemName, new Date());
+    let previousBestBefore: string | null | undefined;
 
     if (effect.kind === 'update') {
-      updateWithOutbox(tx, pantryItem, pantryItemId, { status: 'available' }, now);
+      if (bestBefore && pantry) previousBestBefore = pantry.bestBefore;
+      updateWithOutbox(
+        tx,
+        pantryItem,
+        pantryItemId,
+        bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
+        now,
+      );
     } else if (effect.kind === 'create' && pantry) {
       // Gelöschter Eintrag mit derselben (deterministischen) ID → wiederbeleben.
       updateWithOutbox(
         tx,
         pantryItem,
         pantryItemId,
-        { status: 'available', locationId: effect.locationId, bestBefore: null, deletedAt: null },
+        { status: 'available', locationId: effect.locationId, bestBefore, deletedAt: null },
         now,
       );
     } else if (effect.kind === 'create') {
@@ -509,6 +527,7 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
             itemId: row.itemId,
             locationId: effect.locationId,
             status: 'available',
+            bestBefore,
             createdAt: now,
             updatedAt: now,
           },
@@ -517,7 +536,7 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
       );
     }
 
-    return { shoppingItemId, purchaseId, pantryItemId, pantry: effect };
+    return { shoppingItemId, purchaseId, pantryItemId, pantry: effect, previousBestBefore };
   });
   if (undo) recentCheckOffs.set(shoppingItemId, { undo, at: Date.now() });
   return undo;
@@ -541,7 +560,9 @@ export function undoCheckOff(undo: CheckOffUndo): void {
         tx,
         pantryItem,
         undo.pantryItemId,
-        { status: undo.pantry.previousStatus },
+        undo.previousBestBefore === undefined
+          ? { status: undo.pantry.previousStatus }
+          : { status: undo.pantry.previousStatus, bestBefore: undo.previousBestBefore },
         now,
       );
     } else if (undo.pantry.kind === 'create') {

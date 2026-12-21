@@ -250,6 +250,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Frisches Obst, Gemüse und Kräuter bekommen beim Einkaufen automatisch ein geschätztes MHD (z. B. Basilikum 4 Tage, Gurke 5, Tomaten 7) und erscheinen rechtzeitig unter „Zuerst verbrauchen“. Ändern wie gewohnt in der Detailansicht.',
           'Neues App-Symbol: Einkaufswagen mit Gabel (kommt mit dem nächsten App-Update, nicht per Schnell-Update).',
           'Neues Aussehen (Teil 6): Einstellungen als Karten, Hauptaktion in Dialogen gefüllt, Aktionen eines Planeintrags als Liste mit rotem „Entfernen“.',
           'Neues Aussehen (Teil 5): Plan mit Wochenleiste (Antippen springt zum Tag, Punkt = etwas geplant), breiter Knopf „Fehlendes für die Woche“ und Tage als Karten mit „Eintragen“.',

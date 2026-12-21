@@ -139,6 +139,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Übersicht „Läuft bald ab“: alle Einträge mit MHD in ≤ 3 Tagen oder abgelaufen, sortiert nach Datum; Schwelle einstellbar.
 - [ ] Abgelaufene Einträge sind deutlich markiert.
 - [ ] Beim Wechsel auf `leer` oder nach erneutem Kauf wird das MHD gelöscht bzw. zum Eingeben angeboten (S).
+- [x] Frisches Obst, Gemüse und Kräuter bekommen beim Kauf (Abhaken, „Zum Vorrat hinzufügen“) ein geschätztes MHD aus Erfahrungswerten, damit sie ohne Eingabe unter „Zuerst verbrauchen“ erscheinen; änderbar wie jedes MHD.
 
 **C5 (M) Lagerorte**
 - [ ] Lagerorte anlegen, umbenennen, sortieren, löschen (Einträge werden dann „Ohne Lagerort“).
