@@ -23,7 +23,7 @@ git clone https://github.com/Robster08/kuechenzettel.git $env:USERPROFILE\code\k
 powershell -ExecutionPolicy Bypass -File $env:USERPROFILE\code\kuechenzettel\scripts\bootstrap.ps1
 ```
 
-[`scripts/bootstrap.ps1`](scripts/bootstrap.ps1) installiert fehlende Werkzeuge per winget (Node.js, uv, gitleaks), setzt die anonyme GitHub-Commit-Adresse, installiert alle Abhängigkeiten, legt `app/.env.local` an und prüft den Docker-Zugriff. Mit `-StartSupabase` startet es zusätzlich die lokale Supabase, trägt den anon-Key ein und führt die Datenbank-Tests aus. Es kann jederzeit erneut laufen und listet am Ende auf, was noch von Hand zu tun ist – das sind vor allem **Docker Desktop** und **Android Studio** (Anleitung unten), weil beide Admin-Rechte, Neustart und Einrichtungsassistenten brauchen.
+[`scripts/bootstrap.ps1`](scripts/bootstrap.ps1) installiert fehlende Werkzeuge per winget (Git, Node.js, gitleaks, age, GitHub CLI), setzt die anonyme GitHub-Commit-Adresse, installiert alle Abhängigkeiten, legt `app/.env.local` an und prüft den Docker-Zugriff. Mit `-StartSupabase` startet es zusätzlich die lokale Supabase, trägt den anon-Key ein und führt die Datenbank-Tests aus. Es kann jederzeit erneut laufen und listet am Ende auf, was noch von Hand zu tun ist – das sind vor allem **Docker Desktop** und **Android Studio** (Anleitung unten), weil beide Admin-Rechte, Neustart und Einrichtungsassistenten brauchen.
 
 Die folgenden Abschnitte beschreiben die einzelnen Schritte zum Nachlesen oder Selbermachen.
 

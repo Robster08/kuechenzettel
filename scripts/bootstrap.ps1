@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Kann beliebig oft ausgeführt werden; bereits Erledigtes wird übersprungen.
-    1. Werkzeuge prüfen (Git, Node.js, gitleaks, age per winget; Docker Desktop und Android Studio nur Hinweis)
+    1. Werkzeuge prüfen (Git, Node.js, gitleaks, age, GitHub CLI per winget; Docker Desktop und Android Studio nur Hinweis)
     2. Git-Identität prüfen: Commits nur mit anonymer GitHub-Adresse (Repo ist öffentlich)
     3. Abhängigkeiten installieren (npm in app/)
     4. app/.env.local aus app/.env.example anlegen
@@ -152,6 +152,20 @@ Install-WithWinget 'Node.js (LTS)' 'OpenJS.NodeJS.LTS' 'node'
 Install-WithWinget 'gitleaks' 'Gitleaks.Gitleaks' 'gitleaks'
 # age: nur zum Entschlüsseln der nächtlichen Backups (README, Abschnitt „Backup“).
 Install-WithWinget 'age' 'FiloSottile.age' 'age'
+# GitHub CLI: CI-Läufe, Pull Requests und Dependabot-Meldungen im Terminal.
+Install-WithWinget 'GitHub CLI' 'GitHub.cli' 'gh'
+if (Test-Command 'gh') {
+    # gh auth status schreibt auf stderr - wie bei Docker nur den Exit-Code auswerten.
+    $ErrorActionPreference = 'Continue'
+    gh auth status 2>&1 | Out-Null
+    $ghExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($ghExit -eq 0) {
+        Write-Ok 'GitHub CLI angemeldet'
+    } else {
+        Add-Warning 'GitHub CLI ist nicht angemeldet - selbst ausführen: gh auth login'
+    }
+}
 
 if (Test-Command 'node') {
     $nodeMajor = [int]((node --version).TrimStart('v').Split('.')[0])
