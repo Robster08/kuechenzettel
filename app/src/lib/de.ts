@@ -120,8 +120,11 @@ export const de = {
     searchPlaceholder: 'Im Vorrat suchen …',
     statusGroups: { empty: 'Leer', low: 'Knapp', available: 'Da' },
     noMatches: (query: string) => `Nichts im Vorrat passt zu „${query}“.`,
-    expiringTitle: (count: number) =>
+    expiringTitle: 'Zuerst verbrauchen',
+    expiringLabel: (count: number) =>
       count === 1 ? '1 Artikel läuft bald ab' : `${count} Artikel laufen bald ab`,
+    counts: { tracked: 'geführt', expiring: 'MHD-Warnungen', short: 'knapp/leer' },
+    countLabel: (count: number, label: string) => `${count} ${label}`,
     expiredSince: (date: string) => `abgelaufen seit ${date}`,
     expiresToday: 'MHD heute',
     expiresIn: (date: string, days: number) =>
@@ -247,6 +250,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Neues Aussehen (Teil 3): Der Vorrat zeigt oben Kennzahlen (geführt, MHD-Warnungen, knapp/leer), darunter „Zuerst verbrauchen“ und die Lagerorte als Karten.',
           'Neues Aussehen (Teil 2): Einkaufsliste mit größeren, linksbündigen Kacheln, Bereichstiteln mit Anzahl, gefülltem Eingabefeld und „Zuletzt gekauft“ als Karte.',
           'Neues Aussehen (Teil 1): Salbeigrün und Graphit statt Grau und Orange, gedämpftere Bereichsfarben, große Titel oben links – in der Liste mit der Zahl offener Artikel – und eine Markierung für den aktiven Tab.',
         ],

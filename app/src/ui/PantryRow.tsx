@@ -24,16 +24,19 @@ export function PantryRow({
   onTapStatus,
   onSwipeEmpty,
   onLongPress,
+  background,
 }: {
   name: string;
   description?: string;
-  /** MHD hervorheben: abgelaufen (rot) oder bald (fett). */
+  /** MHD hervorheben: abgelaufen (rot) oder bald (bernstein). */
   descriptionTone?: 'expired' | 'soon';
   status: PantryStatus;
   onList: boolean;
   onTapStatus: () => void;
   onSwipeEmpty: () => void;
   onLongPress: () => void;
+  /** Fläche der Zeile (in einer Karte); deckend, damit die Wisch-Fläche verdeckt bleibt. */
+  background?: string;
 }) {
   const theme = useTheme();
   const swipeable = useRef<SwipeableMethods>(null);
@@ -57,14 +60,14 @@ export function PantryRow({
       }}
     >
       <List.Item
-        style={{ backgroundColor: theme.colors.background }}
+        style={{ backgroundColor: background ?? theme.colors.background }}
         title={name}
         description={description}
         descriptionStyle={
           descriptionTone === 'expired'
             ? { color: theme.colors.error, fontWeight: 'bold' }
             : descriptionTone === 'soon'
-              ? { fontWeight: 'bold' }
+              ? { color: theme.colors.tertiary, fontWeight: 'bold' }
               : undefined
         }
         onLongPress={onLongPress}
@@ -73,7 +76,7 @@ export function PantryRow({
           <View style={styles.right}>
             {onList ? (
               <View accessible accessibilityLabel={de.pantry.onList}>
-                <List.Icon icon="cart-outline" color={theme.colors.onSurfaceVariant} />
+                <List.Icon icon="cart-outline" color={theme.colors.primary} />
               </View>
             ) : null}
             <PantryStatusChip status={status} onPress={onTapStatus} />

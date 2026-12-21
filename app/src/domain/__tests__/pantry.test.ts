@@ -15,6 +15,7 @@ import {
   listEffectOfPantryStatus,
   nextPantryStatus,
   nextSortOrder,
+  pantryCounts,
   parseBestBefore,
   type ShoppingSnapshot,
 } from '../pantry';
@@ -316,5 +317,32 @@ describe('Lagerorte verwalten', () => {
   it('hängt neue Lagerorte hinten an', () => {
     expect(nextSortOrder(locations)).toBe(5);
     expect(nextSortOrder([])).toBe(0);
+  });
+});
+
+describe('pantryCounts', () => {
+  const today = new Date(2026, 11, 14);
+  const entry = (
+    itemName: string,
+    status: 'available' | 'low' | 'empty',
+    bestBefore: string | null,
+  ) => ({ id: itemName, itemName, status, bestBefore, locationId: null });
+
+  it('zählt geführte, bald ablaufende und knappe oder leere Einträge', () => {
+    const counts = pantryCounts(
+      [
+        entry('Milch', 'available', '2026-12-15'),
+        entry('Sahne', 'low', '2026-12-10'),
+        entry('Reis', 'empty', null),
+        entry('Mehl', 'available', '2027-03-01'),
+      ],
+      today,
+      3,
+    );
+    expect(counts).toEqual({ tracked: 4, expiring: 2, short: 2 });
+  });
+
+  it('ist für einen leeren Vorrat überall null', () => {
+    expect(pantryCounts([], today, 3)).toEqual({ tracked: 0, expiring: 0, short: 0 });
   });
 });

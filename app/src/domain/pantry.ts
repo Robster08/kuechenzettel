@@ -111,6 +111,29 @@ export function expiringEntries<T extends PantryEntry>(
     );
 }
 
+/** Kennzahlen über dem Vorrat (docs/redesign.md, E7). */
+export type PantryCounts = {
+  /** Alle geführten Einträge. */
+  tracked: number;
+  /** Abgelaufen oder läuft innerhalb der Warnfrist ab. */
+  expiring: number;
+  /** Knapp oder leer – was nachgekauft werden sollte. */
+  short: number;
+};
+
+export function pantryCounts(
+  entries: PantryEntry[],
+  today: Date,
+  thresholdDays: number,
+): PantryCounts {
+  return {
+    tracked: entries.length,
+    expiring: entries.filter((e) => expiryState(e.bestBefore, today, thresholdDays) !== null)
+      .length,
+    short: entries.filter((e) => e.status !== 'available').length,
+  };
+}
+
 /** MHD (`JJJJ-MM-TT`) für die Anzeige: „16.12.“ im laufenden Jahr, sonst „16.12.27“. */
 export function formatBestBefore(bestBefore: string, today: Date): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(bestBefore);

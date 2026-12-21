@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import {
   Divider,
+  Icon,
   IconButton,
   List,
   Searchbar,
@@ -23,6 +24,7 @@ import {
   groupByLocation,
   groupByStatus,
   nextPantryStatus,
+  pantryCounts,
 } from '@/domain/pantry';
 import { parseQuickInput, searchItems, type PantryStatus } from '@/domain/shopping';
 import {
@@ -107,8 +109,11 @@ export default function PantryScreen() {
         : groupByLocation(filtered, locations, de.pantry.noLocation),
     [filtered, locations, grouping],
   );
-  // Beim Suchen kein Ablauf-Hinweis – dann zählt nur, was zum Suchtext passt.
-  const expiring = search?.trim() ? [] : expiringEntries(entries, today, expiryDays);
+  // Beim Suchen kein Ablauf-Hinweis und keine Kennzahlen – dann zählt nur, was zum Suchtext passt.
+  const searching = !!search?.trim();
+  const expiring = searching ? [] : expiringEntries(entries, today, expiryDays);
+  const counts = pantryCounts(entries, today, expiryDays);
+  const card = theme.colors.elevation.level1;
 
   /** MHD-Text und Hervorhebung einer Zeile. */
   function describeBestBefore(bestBefore: string | null) {
@@ -179,6 +184,9 @@ export default function PantryScreen() {
         <TextInput
           mode="outlined"
           dense
+          style={{ backgroundColor: theme.colors.surfaceVariant }}
+          outlineColor="transparent"
+          outlineStyle={styles.inputOutline}
           placeholder={de.pantry.inputPlaceholder}
           value={text}
           onChangeText={setText}
@@ -211,6 +219,13 @@ export default function PantryScreen() {
         <View style={styles.toolbar}>
           <SegmentedButtons
             style={styles.flex}
+            // Gewählte Gruppierung in der Markenfarbe (redesign.md, R3).
+            theme={{
+              colors: {
+                secondaryContainer: theme.colors.primaryContainer,
+                onSecondaryContainer: theme.colors.onPrimaryContainer,
+              },
+            }}
             density="small"
             value={grouping}
             onValueChange={(value) => setGrouping(value as PantryGrouping)}
@@ -221,7 +236,10 @@ export default function PantryScreen() {
           />
           <IconButton
             icon={search === null ? 'magnify' : 'magnify-close'}
-            mode={search === null ? undefined : 'contained-tonal'}
+            containerColor={
+              search === null ? theme.colors.surfaceVariant : theme.colors.primaryContainer
+            }
+            style={styles.squareButton}
             accessibilityLabel={de.pantry.search}
             onPress={() => setSearch(search === null ? '' : null)}
           />
@@ -245,37 +263,98 @@ export default function PantryScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
         ListHeaderComponent={
-          expiring.length > 0 ? (
-            <Surface
-              style={[styles.expiring, { backgroundColor: theme.colors.secondaryContainer }]}
-              elevation={0}
-            >
-              <List.Subheader style={{ color: theme.colors.onSecondaryContainer }}>
-                {de.pantry.expiringTitle(expiring.length)}
-              </List.Subheader>
-              {expiring.map((entry) => {
-                const info = describeBestBefore(entry.bestBefore);
-                return (
-                  <List.Item
-                    key={entry.id}
-                    title={entry.itemName}
-                    description={info.text}
-                    descriptionStyle={
-                      info.tone === 'expired'
-                        ? { color: theme.colors.error, fontWeight: 'bold' }
-                        : undefined
-                    }
-                    onPress={() => setDetailsId(entry.id)}
-                    left={(props) => (
-                      <List.Icon
-                        {...props}
-                        icon={info.tone === 'expired' ? 'alert-circle-outline' : 'clock-outline'}
+          entries.length > 0 && !searching ? (
+            <View style={styles.header}>
+              <View style={styles.counts}>
+                {(
+                  [
+                    [counts.tracked, de.pantry.counts.tracked, false],
+                    [counts.expiring, de.pantry.counts.expiring, counts.expiring > 0],
+                    [counts.short, de.pantry.counts.short, counts.short > 0],
+                  ] as const
+                ).map(([count, label, warn]) => (
+                  <View
+                    key={label}
+                    accessible
+                    accessibilityLabel={de.pantry.countLabel(count, label)}
+                    style={[styles.count, { backgroundColor: card }]}
+                  >
+                    <Text
+                      variant="headlineSmall"
+                      style={[
+                        styles.countNumber,
+                        { color: warn ? theme.colors.tertiary : theme.colors.onSurface },
+                      ]}
+                    >
+                      {count}
+                    </Text>
+                    <Text
+                      variant="bodySmall"
+                      numberOfLines={1}
+                      style={{ color: theme.colors.onSurfaceVariant }}
+                    >
+                      {label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              {expiring.length > 0 ? (
+                <View
+                  style={[
+                    styles.expiring,
+                    { backgroundColor: card, borderColor: theme.colors.tertiaryContainer },
+                  ]}
+                >
+                  <View
+                    accessible
+                    accessibilityRole="header"
+                    accessibilityLabel={de.pantry.expiringLabel(expiring.length)}
+                    style={styles.expiringTitle}
+                  >
+                    <Icon source="clock-alert-outline" size={20} color={theme.colors.tertiary} />
+                    <Text
+                      variant="titleSmall"
+                      style={[styles.bold, { color: theme.colors.tertiary }]}
+                    >
+                      {de.pantry.expiringTitle}
+                    </Text>
+                  </View>
+                  {expiring.map((entry) => {
+                    const info = describeBestBefore(entry.bestBefore);
+                    const color =
+                      info.tone === 'expired' ? theme.colors.error : theme.colors.tertiary;
+                    return (
+                      <List.Item
+                        key={entry.id}
+                        title={entry.itemName}
+                        style={styles.expiringRow}
+                        onPress={() => setDetailsId(entry.id)}
+                        left={(props) => (
+                          <List.Icon
+                            {...props}
+                            icon={
+                              info.tone === 'expired' ? 'alert-circle-outline' : 'clock-outline'
+                            }
+                          />
+                        )}
+                        right={() => (
+                          <View style={styles.expiringRight}>
+                            <Text variant="bodySmall" style={[styles.bold, { color }]}>
+                              {info.text}
+                            </Text>
+                            <Icon
+                              source="chevron-right"
+                              size={20}
+                              color={theme.colors.onSurfaceVariant}
+                            />
+                          </View>
+                        )}
                       />
-                    )}
-                  />
-                );
-              })}
-            </Surface>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
           ) : undefined
         }
         ListEmptyComponent={
@@ -287,26 +366,49 @@ export default function PantryScreen() {
           </Text>
         }
         renderSectionHeader={({ section }) => (
-          <List.Subheader style={{ backgroundColor: theme.colors.background }}>
-            {section.title.toUpperCase()}
-          </List.Subheader>
+          <View
+            accessibilityRole="header"
+            style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}
+          >
+            <Text variant="titleSmall" style={styles.bold}>
+              {section.title}
+            </Text>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {section.data.length}
+            </Text>
+          </View>
         )}
-        renderItem={({ item: entry }) => {
+        renderSectionFooter={() => <View style={styles.sectionGap} />}
+        renderItem={({ item: entry, index, section }) => {
           const info = describeBestBefore(entry.bestBefore);
+          // Jede Gruppe als Karte: erste und letzte Zeile runden die Ecken.
           return (
-            <PantryRow
-              name={entry.itemName}
-              description={info.text}
-              descriptionTone={info.tone}
-              status={entry.status}
-              onList={entry.onListId !== null}
-              onTapStatus={() => onChangeStatus(entry.id, nextPantryStatus(entry.status))}
-              onSwipeEmpty={() => onChangeStatus(entry.id, 'empty')}
-              onLongPress={() => setDetailsId(entry.id)}
-            />
+            <View
+              style={[
+                styles.cardRow,
+                index === 0 && styles.cardTop,
+                index === section.data.length - 1 && styles.cardBottom,
+              ]}
+            >
+              <PantryRow
+                background={card}
+                name={entry.itemName}
+                description={info.text}
+                descriptionTone={info.tone}
+                status={entry.status}
+                onList={entry.onListId !== null}
+                onTapStatus={() => onChangeStatus(entry.id, nextPantryStatus(entry.status))}
+                onSwipeEmpty={() => onChangeStatus(entry.id, 'empty')}
+                onLongPress={() => setDetailsId(entry.id)}
+              />
+            </View>
           );
         }}
-        ItemSeparatorComponent={Divider}
+        ItemSeparatorComponent={() => (
+          <View style={[styles.cardRow, { backgroundColor: card }]}>
+            <Divider style={styles.cardDivider} />
+          </View>
+        )}
         stickySectionHeadersEnabled
       />
 
@@ -348,10 +450,39 @@ export default function PantryScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  inputArea: { padding: 12, paddingBottom: 4, gap: 8, zIndex: 1 },
+  inputArea: { padding: 16, paddingBottom: 8, gap: 8, zIndex: 1 },
+  inputOutline: { borderRadius: 12 },
+  squareButton: { borderRadius: 12, width: 48, height: 48, margin: 0 },
+  bold: { fontWeight: '700' },
+  header: { paddingHorizontal: 16, gap: 12, paddingBottom: 4 },
+  counts: { flexDirection: 'row', gap: 8 },
+  count: { flex: 1, borderRadius: 12, padding: 12 },
+  countNumber: { fontWeight: '700' },
+  expiringTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    paddingBottom: 0,
+  },
+  expiringRow: { paddingVertical: 2 },
+  expiringRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  sectionGap: { height: 4 },
+  cardRow: { marginHorizontal: 16, overflow: 'hidden' },
+  cardTop: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  cardBottom: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  cardDivider: { marginHorizontal: 16 },
   suggestions: { borderRadius: 12, overflow: 'hidden' },
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
-  toolbar: { flexDirection: 'row', alignItems: 'center' },
-  expiring: { margin: 12, marginTop: 4, borderRadius: 12, overflow: 'hidden' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  expiring: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
 });
