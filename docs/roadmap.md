@@ -30,7 +30,7 @@ gantt
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
 | **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | ✅ erledigt |
 | **Redesign** | Neues Erscheinungsbild „Salbeigrün & Graphit“ für alle Ansichten (Briefing `docs/redesign.md`), neues App-Symbol | – (eingeschoben) | Einheitlicher, ruhigerer Stil | ✅ erledigt |
-| **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
+| **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto, Rezeptbilder | 10–11 Abende ⚠ | KI-Funktionen | später |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | 🔶 MHD-Erinnerung umgesetzt (neuer Build nötig) |
 
 **Summe MVP (M0–M4): ca. 21 Abende** – bei zwei Abenden pro Woche gut zwei Monate.
@@ -154,7 +154,12 @@ Neues Erscheinungsbild nach einem Mockup-Vorschlag; Briefing, Entscheidungen (E1
 - ⚠ Vorrat per Foto ist fachlich die unsicherste Funktion (verdeckte Artikel, Packungen ohne Aufschrift) – bewusst als letzter Schritt in V3, mit Erwartung „Hilfe beim Erfassen“, nicht „Inventur“.
 - KI läuft über **Supabase Edge Functions** (entschieden 16.12.2026, statt FastAPI auf Cloud Run): keine zweite Plattform, Anmeldung und Haushaltszugehörigkeit prüft Supabase, KI-Key als Supabase-Secret, TypeScript wie die App. Eigenes Backend erst, falls eine Aufgabe die Grenzen sprengt (150 s Laufzeit, 256 MB). Grundlage entsteht mit M3b Schritt 2 (`recipe-import`).
 - KI-Anbieter: Google Gemini über das private Google-Cloud-Projekt `kuechenzettel` (entschieden 16.12.2026 – kein weiteres Konto nötig). Abrechnung aktiv (Pflicht für Nutzer in der EU), Budget-Warnung 5 €/Monat. Modell je Aufgabe: Flash-Lite für Text (Import, Kategorien), größere Flash-Modelle für Vorschläge und Fotos, wenn Flash-Lite nicht reicht.
-- Reihenfolge-Vorschlag: Profil → Vorschläge → Link-Import → Foto-Import → Vorrat per Foto.
+- Reihenfolge-Vorschlag: Profil → Vorschläge → Link-Import → Foto-Import → Vorrat per Foto. Rezeptbilder (K6) sind unabhängig davon und können jederzeit dazwischen.
+- Rezeptbilder (K6, aufgenommen 21.12.2026), ca. 2–3 Abende:
+  1. Speicher: Supabase-Storage-Bucket je Haushalt mit RLS (Migration + pgTAP-Test), Spalte `image_path` am Rezept, Bilder als WebP (~100–200 KB, 100 Rezepte ≈ 20 MB, Gratis-Tarif 1 GB). Zwischenspeicher auf dem Gerät, damit Bilder offline erscheinen.
+  2. Ohne KI: eigenes Foto (Kamera/Galerie) – das Gerüst, auf dem der KI-Weg aufsetzt.
+  3. Mit KI: Edge Function `recipe-image` (nach dem Vorbild von `recipe-import`), Bild aus Titel und Zutaten, Vorschau → „Übernehmen“/„Neu erzeugen“.
+  - Kosten (Stand Ende Nov. 2026, laut Vergleichsseiten – vor dem Einbau mit Googles Preisseite gegenprüfen): Gemini 3.1 Flash Lite Image ca. 0,034 $, Flash Image ca. 0,067 $ je Bild (1024 px), Batch zum halben Preis. 100 Rezepte ≈ 3–7 $ einmalig, danach wenige Cent je neuem Rezept; jedes „Neu erzeugen“ kostet erneut. Imagen 4 und Gemini 2.5 Flash Image werden abgeschaltet.
 
 ### V4 – Komfort
 - ⚠ Widget ist nativer Code (über Config-Plugin) und das aufwändigste Komfortthema.

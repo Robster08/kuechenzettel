@@ -220,6 +220,12 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Nutzer bestätigt einzeln oder gesammelt; nichts wird ohne Bestätigung geändert.
 - [ ] Hinweis: Artikel, die *nicht* erkannt wurden, werden nicht automatisch auf `leer` gesetzt (nur als Vorschlag mit Häkchen „fehlt evtl.“).
 
+**K6 Rezeptbild**
+- [ ] Je Rezept ein Bild, sichtbar in Übersicht und Rezeptansicht; ohne Bild bleibt es beim Symbol wie heute.
+- [ ] Ohne KI: eigenes Foto aufnehmen oder aus der Galerie wählen.
+- [ ] Mit KI: „Bild erzeugen“ aus Titel und Zutaten → Vorschau, gespeichert erst nach „Übernehmen“; „Neu erzeugen“ möglich.
+- [ ] Bilder sind auch offline sichtbar (auf dem Gerät zwischengespeichert).
+
 ### V4 – Komfort
 
 **Z1 Barcode-Scan** – EAN scannen → Artikel über lokale Zuordnung oder Open Food Facts erkennen, Zuordnung merken.
