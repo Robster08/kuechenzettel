@@ -181,6 +181,23 @@ export const mealPlanEntry = sqliteTable(
 );
 
 /**
+ * Haushaltsprofil (V3, K1): eine Zeile je Haushalt mit `id = household_id`, Kontext für die KI.
+ * Alle Angaben optional (null = keine Angabe).
+ */
+export const householdProfile = sqliteTable('household_profile', {
+  id: text('id').primaryKey(),
+  householdId: text('household_id').notNull(),
+  diet: text('diet', { enum: ['omnivore', 'vegetarian', 'pescetarian', 'vegan'] }),
+  intolerances: text('intolerances'),
+  dislikes: text('dislikes'),
+  favorites: text('favorites'),
+  cookingTimeWeekdayMin: integer('cooking_time_weekday_min'),
+  cookingTimeWeekendMin: integer('cooking_time_weekend_min'),
+  leftoversWanted: integer('leftovers_wanted', { mode: 'boolean' }),
+  ...syncColumns,
+});
+
+/**
  * Outbox: lokale Änderungen, die noch zum Server müssen (Reihenfolge = id).
  * Ein Eintrag ist ein Patch `{table, rowId, fields}` mit nur den geänderten Spalten
  * (Spaltennamen wie in Postgres). Abgearbeitet wird sie von der Sync-Engine (src/sync).
@@ -207,6 +224,7 @@ export const syncedTables = {
   recipe_ingredient: recipeIngredient,
   recipe_step: recipeStep,
   meal_plan_entry: mealPlanEntry,
+  household_profile: householdProfile,
 } as const;
 
 export type SyncedTableName = keyof typeof syncedTables;

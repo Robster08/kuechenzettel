@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung fertig; Redesign „Salbeigrün & Graphit“ (R0–R6) fertig, neues App-Symbol mit Build versionCode 5 (21.12.2026). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – MVP (M0–M4) fertig, Umstieg von Bring abgeschlossen (21.12.2026). M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung fertig; Redesign „Salbeigrün & Graphit“ (R0–R6) fertig, neues App-Symbol mit Build versionCode 5 (21.12.2026); aus V4 die MHD-Erinnerung (Build versionCode 6). Als Nächstes: V3 KI. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -27,10 +27,10 @@ gantt
 | **M1 Einkaufsliste** | Haushalt & Einladung, Startdaten, lokale DB, **Sync-Engine** (Outbox, Push, Pull, Realtime), Liste mit Kategorien, Schnell-Eingabe mit Vorschlägen, Abhaken, Zuletzt gekauft, Offline-Anzeige | 7 Abende ⚠ | Liste ist auf Bring-Niveau nutzbar | ✅ erledigt |
 | **M2 Vorrat** | Vorratsübersicht, Status-Wechsel, Regeln Liste ↔ Vorrat, MHD + „läuft bald ab“, Lagerorte | 4 Abende | Vorrat und Liste greifen ineinander | ✅ erledigt |
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | ✅ erledigt |
-| **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
+| **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | ✅ erledigt (21.12.2026) |
 | **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | ✅ erledigt |
 | **Redesign** | Neues Erscheinungsbild „Salbeigrün & Graphit“ für alle Ansichten (Briefing `docs/redesign.md`), neues App-Symbol | – (eingeschoben) | Einheitlicher, ruhigerer Stil | ✅ erledigt |
-| **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto, Rezeptbilder | 10–11 Abende ⚠ | KI-Funktionen | später |
+| **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto, Rezeptbilder | 10–11 Abende ⚠ | KI-Funktionen | 🔶 Haushaltsprofil fertig (21.12.2026) |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | 🔶 MHD-Erinnerung umgesetzt (neuer Build nötig) |
 
 **Summe MVP (M0–M4): ca. 21 Abende** – bei zwei Abenden pro Woche gut zwei Monate.
@@ -124,7 +124,8 @@ Schritte:
 - 1–2 Wochen Parallelbetrieb, Liste mit Ärgernissen sammeln und abarbeiten.
 - Release vorbereitet: `expo-updates` mit `runtimeVersion`-Richtlinie `fingerprint`; Release-Build lokal im Emulator geprüft. Supabase-Cloud-Projekt (Frankfurt) mit allen Migrationen angelegt, Anmeldung per Google eingerichtet (Google-Cloud-Projekt im Testmodus, beide Konten als Testnutzer). EAS-Projekt eingerichtet, erster Produktions-Build (APK, Kanal `production`) auf beiden Handys installiert; Google-Anmeldung und Sync zwischen beiden Geräten bestätigt (Anleitung im README, Abschnitt Deployment). Damit beginnt der Parallelbetrieb.
 - Nächtliches Backup eingerichtet: Workflow `backup.yml`, `supabase db dump` mit age verschlüsselt als GitHub-Actions-Artefakt (30 Tage), siehe README, Abschnitt „Backup“. Wiederherstellen erprobt (16.12.2026): Backup vom 15.12. entschlüsselt und ohne Fehler in eine Wegwerf-Datenbank eingespielt; alle Tabellen mit plausiblen Zeilenzahlen, RLS auf allen Tabellen, Policies und Funktionen vorhanden. Anleitung für die Probe im README.
-- Sentry (Free Tier) für Absturzberichte einbinden.
+- Sentry (Free Tier) für Absturzberichte – nicht eingebunden, bei Bedarf später.
+- Abgeschlossen (21.12.2026): Parallelbetrieb beendet, Bring abgeschaltet.
 - Sicherheit (16.12.2026): Ein unbekanntes Konto hatte sich über die offene Registrierung angelegt (ohne Daten, gelöscht). Registrierung in der Cloud seither aus – neue Mitglieder: Registrierung kurz einschalten, anmelden lassen, wieder aus. CI prüft mit CodeQL, `npm audit` und Dependabot; vor Commits an sicherheitsrelevanten Stellen prüft der Sub-Agent `security-reviewer` (siehe CLAUDE.md). `recipe-import` begrenzt Body, Namenslänge und Ausgabe-Tokens.
   - Offen: **Einladungscodes absichern.** Heute 6 Hex-Zeichen (≈ 16,7 Mio. Möglichkeiten), 48 h gültig, `redeem_invitation` ohne Begrenzung der Fehlversuche – solange ein Code offen ist, ließe er sich mit einem Konto durchprobieren. Vorschlag: längere Codes (z. B. 8–10 Zeichen ohne verwechselbare Zeichen), kürzere Gültigkeit (z. B. 30 min), Sperre nach wenigen Fehlversuchen je Nutzer; neue Migration mit pgTAP-Test. Dringlichkeit gering, solange die Registrierung aus ist.
 
@@ -155,6 +156,9 @@ Neues Erscheinungsbild nach einem Mockup-Vorschlag; Briefing, Entscheidungen (E1
 - KI läuft über **Supabase Edge Functions** (entschieden 16.12.2026, statt FastAPI auf Cloud Run): keine zweite Plattform, Anmeldung und Haushaltszugehörigkeit prüft Supabase, KI-Key als Supabase-Secret, TypeScript wie die App. Eigenes Backend erst, falls eine Aufgabe die Grenzen sprengt (150 s Laufzeit, 256 MB). Grundlage entsteht mit M3b Schritt 2 (`recipe-import`).
 - KI-Anbieter: Google Gemini über das private Google-Cloud-Projekt `kuechenzettel` (entschieden 16.12.2026 – kein weiteres Konto nötig). Abrechnung aktiv (Pflicht für Nutzer in der EU), Budget-Warnung 5 €/Monat. Modell je Aufgabe: Flash-Lite für Text (Import, Kategorien), größere Flash-Modelle für Vorschläge und Fotos, wenn Flash-Lite nicht reicht.
 - Reihenfolge-Vorschlag: Profil → Vorschläge → Link-Import → Foto-Import → Vorrat per Foto. Rezeptbilder (K6) sind unabhängig davon und können jederzeit dazwischen.
+- Plan (21.12.2026): 1. Haushaltsprofil → 2. „Was koche ich?“ (Vorschläge, neue Edge Function) → 3. Import aus Link (schema.org zuerst, KI als Ersatz; Abruf fremder Seiten mit Schutz vor internen Adressen) → 4. Foto-Import vervollständigen (Kamera/Galerie in der App, neuer Build) → 5. Vorrat per Foto.
+- Schritt 1 Haushaltsprofil (K1) – Stand: fertig (21.12.2026). Tabelle `household_profile` (Migration `20261221200000_household_profile.sql`, pgTAP-Test `household_profile.test.sql`), eine Zeile je Haushalt mit `id = household_id`, alle Angaben optional; Sync, RLS und Realtime wie die übrigen Tabellen. Seite Einstellungen → Haushaltsprofil: Ernährung und Kochzeiten als Chips (erneut tippen hebt auf), Freitexte speichern beim Verlassen des Felds bzw. der Seite, Reste als Schalter. Im Emulator geprüft: Speichern, Übertragung zum Server, Änderung „vom anderen Gerät“ kommt per Realtime an. Wirkung erst ab Schritt 2. Auslieferung: erst Migration in die Cloud, dann OTA.
+  - Für Schritt 2 (aus der Sicherheitsprüfung): Profil besser in der Edge Function selbst laden (mit dem Nutzer-Token, RLS) statt es vom Client anzunehmen; Freitexte im Prompt klar als Daten abgrenzen und serverseitig erneut bereinigen (Länge, Zeilenumbrüche); KI-Antwort per Schema prüfen; Fehlerdetails von Gemini nicht an die App weitergeben.
 - Rezeptbilder (K6, aufgenommen 21.12.2026), ca. 2–3 Abende:
   1. Speicher: Supabase-Storage-Bucket je Haushalt mit RLS (Migration + pgTAP-Test), Spalte `image_path` am Rezept, Bilder als WebP (~100–200 KB, 100 Rezepte ≈ 20 MB, Gratis-Tarif 1 GB). Zwischenspeicher auf dem Gerät, damit Bilder offline erscheinen.
   2. Ohne KI: eigenes Foto (Kamera/Galerie) – das Gerüst, auf dem der KI-Weg aufsetzt.

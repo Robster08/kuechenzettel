@@ -139,13 +139,14 @@ erDiagram
         uuid leftovers_of_id FK
     }
     HOUSEHOLD_PROFILE {
-        uuid household_id PK
+        uuid id PK
+        uuid household_id
         text diet
-        text[] intolerances
-        text[] dislikes
+        text intolerances
+        text dislikes
+        text favorites
         int cooking_time_weekday_min
         int cooking_time_weekend_min
-        text[] favorite_cuisines
         bool leftovers_wanted
     }
     BARCODE {
@@ -155,7 +156,7 @@ erDiagram
     }
 ```
 
-*(Die Sync-Spalten `created_at`, `updated_at`, `updated_by` und `deleted_at` sind der Übersicht halber weggelassen. `MEAL_PLAN_ENTRY`, `HOUSEHOLD_PROFILE` und `BARCODE` kommen erst in späteren Versionen, sind aber eingeplant.)*
+*(Die Sync-Spalten `created_at`, `updated_at`, `updated_by` und `deleted_at` sind der Übersicht halber weggelassen. `MEAL_PLAN_ENTRY` kam mit V2, `HOUSEHOLD_PROFILE` mit V3; `BARCODE` ist für V4 eingeplant.)*
 
 ## 3. Entitäten im Detail
 
@@ -195,7 +196,10 @@ erDiagram
 - Mehrere Einträge je Tag und Mahlzeit sind erlaubt (Hauptgericht + Salat; zwei Geräte planen gleichzeitig), daher zufällige IDs statt deterministischer.
 
 ### Haushaltsprofil (`household_profile`, V3)
-- Eine Zeile je Haushalt; wird von den KI-Funktionen (Edge Functions) in Prompts eingesetzt.
+- Eine Zeile je Haushalt mit `id = household_id` (Prüfregel): Legen beide Geräte gleichzeitig ein Profil an, wird daraus dieselbe Zeile – `sync_push` macht aus dem zweiten Anlegen ein Ändern.
+- Alle Angaben optional (null = keine Angabe), damit ein Patch nur die geänderten Felder trägt. `diet`: `omnivore`, `vegetarian`, `pescetarian`, `vegan`; Kochzeiten in Minuten (Auswahl 20/30/45/60, 60 = „eine Stunde oder länger“).
+- Unverträglichkeiten, Abneigungen und Vorlieben (`favorites`, Küchen wie Gerichte) sind Freitext statt `text[]` (je höchstens 300 Zeichen): SQLite kennt keine Listen, und die KI liest Text ohnehin am besten.
+- Die App schickt das Profil bei KI-Anfragen mit, die es brauchen (Rezeptvorschläge); die Edge Function liest es nicht selbst aus der Datenbank.
 
 ### Barcode (`barcode`, V4)
 - Lernende Zuordnung EAN → Artikel je Haushalt.

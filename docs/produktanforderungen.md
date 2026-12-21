@@ -198,8 +198,8 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 ### V3 – KI-Funktionen
 
 **K1 Haushaltsprofil**
-- [ ] Felder: Ernährungsweise, Unverträglichkeiten, Abneigungen, Kochzeit werktags/Wochenende, Lieblingsküchen/-gerichte, Reste erwünscht ja/nein.
-- [ ] Wird jeder KI-Anfrage als Kontext mitgegeben.
+- [x] Felder: Ernährungsweise, Unverträglichkeiten, Abneigungen, Kochzeit werktags/Wochenende, Lieblingsküchen/-gerichte, Reste erwünscht ja/nein. (Einstellungen → Haushaltsprofil; gemeinsam für den Haushalt, alles freiwillig.)
+- [ ] Wird jeder KI-Anfrage als Kontext mitgegeben, die davon profitiert (Rezeptvorschläge, K2) – der Rezept-Import braucht es nicht.
 
 **K2 KI-Rezeptvorschläge**
 *Als Nutzer möchte ich Vorschläge, die vorhandene und bald ablaufende Vorräte nutzen.*

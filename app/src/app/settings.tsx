@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Updates from 'expo-updates';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import {
   Button,
@@ -14,6 +14,8 @@ import {
 } from 'react-native-paper';
 
 import { useCatalogCounts, useOutboxCounts } from '@/db/catalog';
+import { useHouseholdProfile } from '@/db/profile';
+import { countProfileAnswers, PROFILE_FIELD_COUNT } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
 import { requestReminderPermission } from '@/lib/expiryNotifications';
 import { de } from '@/lib/de';
@@ -28,6 +30,7 @@ import {
   type ShoppingView,
 } from '@/lib/preferences';
 import { ReleaseNotesDialog } from '@/ui/ReleaseNotesDialog';
+import { SettingsSection } from '@/ui/SettingsSection';
 
 const appVersion = Constants.expoConfig?.version ?? '–';
 /** Datum des laufenden OTA-Updates; null beim mitgelieferten Bundle (z. B. im Development Build). */
@@ -46,6 +49,7 @@ export default function SettingsScreen() {
   const { household } = useHousehold();
   const catalog = useCatalogCounts(household?.id ?? '');
   const outboxCounts = useOutboxCounts();
+  const profile = useHouseholdProfile(household?.id ?? '');
   const [showAddedBy, setShowAddedBy] = useShowAddedBy();
   const [shoppingView, setShoppingView] = useShoppingView();
   const [expiryDays, setExpiryDays] = useExpiryDays();
@@ -97,7 +101,7 @@ export default function SettingsScreen() {
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Section title={de.settings.householdSection}>
+      <SettingsSection title={de.settings.householdSection}>
         <List.Item
           title={household?.name ?? ''}
           description={
@@ -119,6 +123,16 @@ export default function SettingsScreen() {
           description={de.settings.locationsHint}
           onPress={() => router.push('/locations')}
           left={(props) => <List.Icon {...props} icon="fridge-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+        />
+        <List.Item
+          title={de.settings.profile}
+          description={de.settings.profileSummary(
+            countProfileAnswers(profile),
+            PROFILE_FIELD_COUNT,
+          )}
+          onPress={() => router.push('/profile')}
+          left={(props) => <List.Icon {...props} icon="account-heart-outline" />}
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
         />
         <List.Item
@@ -230,9 +244,9 @@ export default function SettingsScreen() {
             </HelperText>
           ) : null}
         </View>
-      </Section>
+      </SettingsSection>
 
-      <Section title={de.settings.accountSection}>
+      <SettingsSection title={de.settings.accountSection}>
         {session?.user.email ? (
           <List.Item
             title={de.settings.signedInAs(session.user.email)}
@@ -244,9 +258,9 @@ export default function SettingsScreen() {
             {de.auth.signOut}
           </Button>
         </View>
-      </Section>
+      </SettingsSection>
 
-      <Section title={de.settings.infoSection}>
+      <SettingsSection title={de.settings.infoSection}>
         <List.Item
           title={de.settings.releaseNotes}
           description={de.settings.releaseNotesHint(de.releaseNotes.entries[0]?.date ?? '')}
@@ -258,32 +272,16 @@ export default function SettingsScreen() {
           title={de.settings.version(appVersion, updatedAt)}
           left={(props) => <List.Icon {...props} icon="information-outline" />}
         />
-      </Section>
+      </SettingsSection>
       {showNotes ? <ReleaseNotesDialog onDismiss={() => setShowNotes(false)} /> : null}
     </ScrollView>
   );
 }
 
 /** Abschnitt der Einstellungen: fetter Titel, darunter eine Karte. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View>
-      <Text variant="titleSmall" accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      <View style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}>
-        {children}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   segments: { marginHorizontal: 16, marginBottom: 8 },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
-  sectionTitle: { fontWeight: '700', paddingTop: 20, paddingBottom: 8 },
-  card: { borderRadius: 16, overflow: 'hidden', paddingVertical: 4 },
   block: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   codeBox: { alignItems: 'center', gap: 12, paddingVertical: 8 },
   code: { letterSpacing: 6, fontVariant: ['tabular-nums'] },

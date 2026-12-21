@@ -88,6 +88,16 @@ function RootNavigator() {
             }}
           />
           <Stack.Screen
+            name="profile"
+            options={{
+              headerShown: true,
+              title: de.profile.title,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
+            }}
+          />
+          <Stack.Screen
             name="locations"
             options={{
               headerShown: true,

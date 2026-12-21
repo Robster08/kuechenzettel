@@ -254,6 +254,11 @@ export const de = {
     reminderDenied:
       'Benachrichtigungen sind aus – in den Android-Einstellungen für Küchenzettel erlauben',
     reminderHour: (hour: number) => `${hour} Uhr`,
+    profile: 'Haushaltsprofil',
+    profileSummary: (answered: number, total: number) =>
+      answered === 0
+        ? 'Was ihr esst und mögt – für bessere Vorschläge'
+        : `${answered} von ${total} Angaben`,
     accountSection: 'Konto',
     signedInAs: (email: string) => `Angemeldet als ${email}`,
     infoSection: 'Info',
@@ -273,6 +278,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Haushaltsprofil in den Einstellungen: Ernährung, Unverträglichkeiten, was ihr mögt und nicht mögt, Kochzeit und Reste. Gilt für euch beide und hilft bald bei Rezeptvorschlägen.',
           'Erinnerung ans MHD: In den Einstellungen einschalten, dann meldet sich die App am Tag, bevor etwas abläuft (Uhrzeit wählbar). Kommt mit dem nächsten App-Update.',
           '„Damit kochen“ im Vorrat: Unter „Zuerst verbrauchen“ zeigt ein Knopf die Rezepte, die bald ablaufende Zutaten verbrauchen – die mit den meisten zuerst.',
           'Frisches Obst, Gemüse und Kräuter bekommen beim Einkaufen automatisch ein geschätztes MHD (z. B. Basilikum 4 Tage, Gurke 5, Tomaten 7) und erscheinen rechtzeitig unter „Zuerst verbrauchen“. Ändern wie gewohnt in der Detailansicht.',
@@ -348,6 +354,31 @@ export const de = {
     moveUp: (name: string) => `${name} nach oben`,
     moveDown: (name: string) => `${name} nach unten`,
     empty: 'Noch keine Kategorien auf diesem Gerät.',
+  },
+  profile: {
+    title: 'Haushaltsprofil',
+    intro:
+      'Gilt für euren ganzen Haushalt. Die KI bekommt diese Angaben bei Rezeptvorschlägen mit. Alles ist freiwillig.',
+    dietSection: 'Ernährung',
+    diets: {
+      omnivore: 'Alles',
+      vegetarian: 'Vegetarisch',
+      pescetarian: 'Pescetarisch',
+      vegan: 'Vegan',
+    },
+    tasteSection: 'Geschmack',
+    intolerances: 'Unverträglichkeiten',
+    intolerancesPlaceholder: 'z. B. Laktose, Nüsse',
+    dislikes: 'Mögen wir nicht',
+    dislikesPlaceholder: 'z. B. Rosenkohl, Koriander',
+    favorites: 'Mögen wir gern',
+    favoritesPlaceholder: 'z. B. italienisch, Currys, Ofengemüse',
+    timeSection: 'Kochzeit',
+    weekday: 'Werktags',
+    weekend: 'Am Wochenende',
+    cookingTime: (minutes: number) => (minutes >= 60 ? '60+ min' : `${minutes} min`),
+    leftovers: 'Reste erwünscht',
+    leftoversHint: 'Einmal kochen, zweimal essen',
   },
   locations: {
     title: 'Lagerorte',

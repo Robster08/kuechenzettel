@@ -39,6 +39,7 @@ export const PULL_ORDER: SyncedTableName[] = [
   'recipe_ingredient',
   'recipe_step',
   'meal_plan_entry',
+  'household_profile',
 ];
 
 type ServerRow = Record<string, unknown> & { id: string; updated_at: string };
