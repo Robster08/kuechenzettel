@@ -9,6 +9,7 @@
  * Zeilen Schritte.
  */
 import { newId } from './ids';
+import type { RecipeCategory } from './recipeCategories';
 import { displayItemName, normalizeItemName } from './names';
 import type { DraftIngredient, RecipeDraft } from './recipes';
 
@@ -21,6 +22,8 @@ export type ParsedRecipe = {
   ingredients: ParsedIngredient[];
   steps: string[];
   notes: string;
+  /** Vorgeschlagene Kategorien (z. B. aus den Rezeptdaten einer Webseite); fehlt meist. */
+  categories?: RecipeCategory[];
 };
 
 // ---------------------------------------------------------------------------
@@ -453,7 +456,9 @@ const DESCRIPTORS = new Set([
 /** Einzahl/Mehrzahl grob angleichen: „Zwiebel“ ↔ „Zwiebeln“, „Ei“ ↔ „Eier“. */
 function variants(normalized: string): string[] {
   const out = [normalized];
-  for (const suffix of ['n', 'en', 'e', 's', 'er']) out.push(normalized + suffix);
+  // An sehr kurze Namen nur „-er“ anhängen: „Ei“ → „Eier“, aber nicht „Eis“ oder „Ein“.
+  const appended = normalized.length >= 3 ? ['n', 'en', 'e', 's', 'er'] : ['er'];
+  for (const suffix of appended) out.push(normalized + suffix);
   for (const suffix of ['en', 'n', 'e', 's', 'er']) {
     if (normalized.endsWith(suffix) && normalized.length - suffix.length >= 3) {
       out.push(normalized.slice(0, -suffix.length));

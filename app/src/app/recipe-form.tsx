@@ -29,9 +29,11 @@ import {
 import { RECIPE_CATEGORIES, toggleCategory } from '@/domain/recipeCategories';
 import { isEmptyRecipe } from '@/domain/recipeImport';
 import { draftFromParsed, parseRecipeText, type ParsedRecipe } from '@/domain/recipeText';
-import { withSource } from '@/domain/sharedText';
+import { isGermanPage, pageText, recipeAsText, recipeFromHtml } from '@/domain/recipeLink';
+import { onlyLink, withSource } from '@/domain/sharedText';
 import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { importRecipeWithAi } from '@/lib/ai';
+import { fetchRecipePage } from '@/lib/recipeLink';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { takePendingRecipe } from '@/lib/pendingRecipe';
@@ -62,14 +64,18 @@ export default function RecipeFormScreen() {
     () => (recipeId ? loadRecipeDraft(recipeId) : null) ?? emptyDraft(),
   );
   // Geteilt (ShareDialog öffnet das Formular dafür neu): Link als Quelle in die Notizen,
-  // Text gleich erkennen; bei nur einem Link bleibt das Blatt zum Einfügen leer.
+  // Text gleich erkennen; bei nur einem Link wird die Seite abgerufen (Import aus Link).
   const [sharedContent] = useState(() => (recipeId ? null : takePendingShare('recipe')));
   // Vorschlag aus „Was koche ich?“ (K2): wird übernommen, sobald der Katalog geladen ist.
   const [suggested] = useState(() => (recipeId || sharedContent ? null : takePendingRecipe()));
   const sharedUrl = sharedContent?.url ?? null;
   const sharedImage = sharedContent?.image ?? null;
   const sharedText =
-    sharedContent && !sharedContent.linkOnly && !sharedImage ? sharedContent.text : undefined;
+    sharedContent && !sharedImage
+      ? sharedContent.linkOnly
+        ? (sharedUrl ?? undefined)
+        : sharedContent.text
+      : undefined;
   const [draft, setDraft] = useState<RecipeDraft>(() =>
     sharedContent ? { ...initial, notes: withSource(initial.notes, sharedUrl) } : initial,
   );
@@ -155,7 +161,9 @@ export default function RecipeFormScreen() {
    * Text erkennen und ins Formular übernehmen; false, wenn darin nichts Brauchbares steht.
    * Zuerst per KI (Edge Function); ohne Netz oder bei Fehlern mit dem einfachen Parser.
    */
-  async function importText(text: string): Promise<boolean> {
+  async function importText(text: string): Promise<boolean | string> {
+    const link = onlyLink(text);
+    if (link) return importLink(link);
     let parsed: ParsedRecipe;
     let fallback = false;
     try {
@@ -169,6 +177,35 @@ export default function RecipeFormScreen() {
       fallback = true;
     }
     return applyImported(parsed, fallback);
+  }
+
+  /**
+   * Import aus Link (V3 Schritt 3): Seite vom Handy abrufen. Deutsche Seiten mit schema.org-Daten
+   * werden ohne KI übernommen; fremdsprachige gehen zum Übersetzen an die KI, Seiten ohne Daten
+   * mit ihrem Text. Ohne KI bleibt das erkannte Rezept bzw. eine Meldung zum Einfügen.
+   */
+  async function importLink(url: string): Promise<boolean | string> {
+    let html: string;
+    try {
+      html = await fetchRecipePage(url);
+    } catch (error) {
+      console.warn('Seite nicht abrufbar', error);
+      return de.recipeForm.linkFailed;
+    }
+    const structured = recipeFromHtml(html);
+    if (structured && isGermanPage(html)) return applyImported(structured, false, url);
+    try {
+      const parsed = await importRecipeWithAi(
+        { text: structured ? recipeAsText(structured) : pageText(html) },
+        catalog.map((i) => i.name),
+      );
+      const categories = structured?.categories ?? [];
+      if (applyImported({ ...parsed, categories }, false, url)) return true;
+    } catch (error) {
+      console.warn('KI-Import der Seite fehlgeschlagen', error);
+      if (structured) return applyImported(structured, true, url);
+    }
+    return de.recipeForm.linkNoRecipe;
   }
 
   /** Geteiltes Bild per KI lesen; false, wenn das nicht geht (ohne KI gibt es keinen Rückfall). */
@@ -187,14 +224,18 @@ export default function RecipeFormScreen() {
   }
 
   /** Erkanntes Rezept ins Formular übernehmen; false, wenn nichts Brauchbares erkannt wurde. */
-  function applyImported(parsed: ParsedRecipe, fallback: boolean): boolean {
+  function applyImported(
+    parsed: ParsedRecipe,
+    fallback: boolean,
+    source: string | null = sharedUrl,
+  ): boolean {
     if (isEmptyRecipe(parsed)) return false;
     const recognized = draftFromParsed(parsed, catalog);
-    // Schon gewählte Kategorien bleiben erhalten.
+    // Schon gewählte Kategorien bleiben erhalten; sonst die vorgeschlagenen (z. B. von der Seite).
     const imported = {
       ...recognized,
-      notes: withSource(recognized.notes, sharedUrl),
-      categories: draft.categories,
+      notes: withSource(recognized.notes, source),
+      categories: draft.categories.length > 0 ? draft.categories : (parsed.categories ?? []),
     };
     setDraft(imported);
     setProblems([]);

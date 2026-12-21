@@ -22,8 +22,11 @@ export type TextImportTexts = {
 
 type Props = {
   texts: TextImportTexts;
-  /** Text übernehmen; false = darin wurde nichts erkannt (Blatt bleibt offen). */
-  onImport: (text: string) => Promise<boolean>;
+  /**
+   * Text übernehmen; false = darin wurde nichts erkannt, Text = eigene Meldung (z. B. Seite nicht
+   * erreichbar). In beiden Fällen bleibt das Blatt offen.
+   */
+  onImport: (text: string) => Promise<boolean | string>;
   onDismiss: () => void;
   /** Vorausgefüllter Text (geteilt aus einer anderen App); wird sofort erkannt. */
   initialText?: string;
@@ -52,16 +55,16 @@ export function TextImportDialog({
 }: Props) {
   const theme = useTheme();
   const [text, setText] = useState(initialText ?? '');
-  const [nothingFound, setNothingFound] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showImage, setShowImage] = useState(!!image && !!onImportImage);
   const [imageFailed, setImageFailed] = useState(false);
 
   async function apply(input = text) {
     setBusy(true);
-    const found = await onImport(input);
+    const result = await onImport(input);
     setBusy(false);
-    setNothingFound(!found);
+    setProblem(result === true ? null : result === false ? texts.nothing : result);
   }
 
   async function applyImage(read: () => Promise<boolean>) {
@@ -118,7 +121,7 @@ export function TextImportDialog({
                 value={text}
                 onChangeText={(value) => {
                   setText(value);
-                  setNothingFound(false);
+                  setProblem(null);
                 }}
                 style={styles.input}
               />
@@ -127,7 +130,7 @@ export function TextImportDialog({
           {busy ? (
             <HelperText type="info">{showImage ? texts.imageBusy : texts.busy}</HelperText>
           ) : null}
-          {nothingFound ? <HelperText type="error">{texts.nothing}</HelperText> : null}
+          {problem ? <HelperText type="error">{problem}</HelperText> : null}
           {texts.tip && !showImage ? (
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
               {texts.tip}

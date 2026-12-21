@@ -278,6 +278,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Rezept aus Link: Einen Link von Chefkoch & Co. an Küchenzettel teilen oder unter „Neues Rezept → Aus Link oder Text einfügen“ einfügen – Titel, Portionen, Zeit, Zutaten, Schritte und Kategorie werden übernommen. Englische Seiten übersetzt die KI.',
           'Rezeptkategorien: Im Rezept Kategorien wie Hauptgericht, Pasta oder Suppe wählen (mehrere möglich). Im Rezepte-Tab filtert eine Leiste nach Kategorie oder „Schnell“ (bis 30 min).',
           '„Was koche ich?“ im Rezepte-Tab (und „Ideen per KI“ im Vorrat): Die KI schlägt drei Gerichte vor, die euren Vorrat nutzen – bald Ablaufendes zuerst, passend zum Haushaltsprofil. Übernehmen als Rezept oder direkt einplanen.',
           'Haushaltsprofil in den Einstellungen: Ernährung, Unverträglichkeiten, was ihr mögt und nicht mögt, Kochzeit und Reste. Gilt für euch beide und hilft bald bei Rezeptvorschlägen.',
@@ -570,7 +571,7 @@ export const de = {
     question: 'Was soll damit passieren?',
     imageQuestion: 'Ein Bild – die KI liest das Rezept oder die Liste daraus. Was ist es?',
     linkOnly:
-      'Nur ein Link: Was dahinter steht, kann die App noch nicht lesen. Als Rezept wird der Link als Quelle gespeichert – den Rezepttext fügst du danach ein (bei Instagram: Beschreibung kopieren).',
+      'Ein Link: Als Rezept holt die App das Rezept von der Seite (z. B. Chefkoch) und speichert den Link als Quelle. Klappt das nicht – etwa bei Instagram –, fügst du den Rezepttext danach ein.',
     asRecipe: 'Als Rezept',
     toList: 'Auf die Liste',
     cancel: 'Abbrechen',
@@ -603,16 +604,20 @@ export const de = {
       servingsInvalid: 'Portionen: bitte eine ganze Zahl ab 1.',
       durationInvalid: 'Zeit: bitte ganze Minuten.',
     },
-    fromText: 'Aus Text einfügen',
-    fromTextTitle: 'Rezept aus Text',
+    fromText: 'Aus Link oder Text einfügen',
+    fromTextTitle: 'Rezept aus Link oder Text',
     fromImageTitle: 'Rezept aus Bild',
     fromTextHint:
-      'Rezepttext von Instagram, ChatGPT oder Claude hier einfügen (lange tippen → Einfügen). Titel, Zutaten und Schritte werden erkannt – danach bitte prüfen.',
-    fromTextLabel: 'Rezepttext',
+      'Link zu einer Rezeptseite (z. B. Chefkoch) oder Rezepttext von Instagram, ChatGPT oder Claude hier einfügen (lange tippen → Einfügen). Titel, Zutaten und Schritte werden erkannt – danach bitte prüfen.',
+    fromTextLabel: 'Link oder Rezepttext',
     fromTextTip:
       'Tipp: Bei Instagram erst auf die Beschreibung tippen, damit sie ganz aufklappt, dann kopieren.',
     fromTextApply: 'Übernehmen',
     fromTextNothing: 'Darin wurde kein Rezept erkannt.',
+    linkFailed:
+      'Die Seite ließ sich nicht laden (keine Verbindung oder Seite gesperrt). Rezepttext stattdessen kopieren und hier einfügen.',
+    linkNoRecipe:
+      'Auf der Seite wurde kein Rezept gefunden. Rezepttext stattdessen kopieren und hier einfügen.',
     fromTextBusy: 'Rezept wird erkannt … das dauert ein paar Sekunden.',
     fromImageBusy: 'Rezept wird aus dem Bild gelesen … das dauert ein paar Sekunden.',
     fromImageFailed:

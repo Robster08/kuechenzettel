@@ -210,8 +210,8 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [x] Antwortzeit ≤ 15 s mit Ladeanzeige; bei Fehler verständliche Meldung. (Meist 5–15 s; ist Gemini überlastet, länger bzw. Meldung „Gerade zu viele Anfragen“.)
 
 **K3 Rezept-Import aus Link**
-- [ ] Link teilen (Android-Share-Sheet) oder einfügen → Vorschau des erkannten Rezepts (Titel, Zutaten auf Katalogartikel gemappt, Schritte) → Bearbeiten → Speichern.
-- [ ] Erst strukturierte Daten (schema.org/Recipe) lesen, KI nur als Fallback.
+- [x] Link teilen (Android-Share-Sheet) oder einfügen → Vorschau des erkannten Rezepts (Titel, Zutaten auf Katalogartikel gemappt, Schritte) → Bearbeiten → Speichern.
+- [x] Erst strukturierte Daten (schema.org/Recipe) lesen, KI nur als Fallback. (Fremdsprachige Seiten gehen zum Übersetzen an die KI; Instagram liefert ohne Anmeldung nichts – dort Text kopieren.)
 
 **K4 Rezept-Import aus Foto**
 - [ ] Foto einer Kochbuchseite → gleiche Vorschau wie K3.

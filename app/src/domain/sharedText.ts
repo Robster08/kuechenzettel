@@ -57,3 +57,11 @@ export function withSource(notes: string, url: string | null): string {
   const line = `Quelle: ${url}`;
   return notes.trim() ? `${notes.trimEnd()}\n${line}` : line;
 }
+
+/** Der Link, wenn der Text nur aus einem einzigen Link besteht (zum Abrufen der Seite); sonst null. */
+export function onlyLink(text: string): string | null {
+  const trimmed = text.trim();
+  const links = trimmed.match(URL_PATTERN_ALL);
+  if (links?.length !== 1 || trimmed.replace(URL_PATTERN_ALL, '').trim() !== '') return null;
+  return links[0];
+}

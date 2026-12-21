@@ -207,6 +207,12 @@ describe('resolveIngredient', () => {
     expect(resolveIngredient('Ei', catalog).itemId).toBe('i1');
   });
 
+  it('macht aus „Ei“ nicht „Eis“', () => {
+    const withIce = [{ id: 'x', name: 'Eis', nameNormalized: normalizeItemName('Eis') }];
+    expect(resolveIngredient('Ei', withIce).itemId).toBeNull();
+    expect(resolveIngredient('Ei', [...withIce, ...catalog]).itemId).toBe('i1');
+  });
+
   it('macht aus Knoblauchzehen den Artikel Knoblauch', () => {
     expect(resolveIngredient('Knoblauchzehen', catalog)).toEqual({
       itemId: 'i2',
