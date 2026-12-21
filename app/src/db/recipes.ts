@@ -20,6 +20,7 @@ import {
   summarizeRecipes,
   type RecipeDraft,
 } from '@/domain/recipes';
+import { cleanCategories } from '@/domain/recipeCategories';
 import { scaleQuantity } from '@/domain/servings';
 
 import { db, type Transaction } from './client';
@@ -60,6 +61,7 @@ export function useRecipes(householdId: string) {
         title: recipe.title,
         servings: recipe.servings,
         durationMinutes: recipe.durationMinutes,
+        tags: recipe.tags,
       })
       .from(recipe)
       .where(and(eq(recipe.householdId, householdId), isNull(recipe.deletedAt)))
@@ -83,7 +85,14 @@ export function useRecipes(householdId: string) {
     [recipeIngredient, item, pantryItem],
     householdId,
   );
-  return useMemo(() => summarizeRecipes(recipes, rows), [recipes, rows]);
+  return useMemo(
+    () =>
+      summarizeRecipes(
+        recipes.map(({ tags, ...r }) => ({ ...r, categories: cleanCategories(tags) })),
+        rows,
+      ),
+    [recipes, rows],
+  );
 }
 
 function recipeQuery(recipeId: string) {
@@ -94,6 +103,7 @@ function recipeQuery(recipeId: string) {
       servings: recipe.servings,
       durationMinutes: recipe.durationMinutes,
       notes: recipe.notes,
+      tags: recipe.tags,
     })
     .from(recipe)
     .where(and(eq(recipe.id, recipeId), isNull(recipe.deletedAt)));
@@ -207,6 +217,7 @@ export function loadRecipeDraft(recipeId: string): RecipeDraft | null {
     servings: head.servings === null ? '' : String(head.servings),
     duration: head.durationMinutes === null ? '' : String(head.durationMinutes),
     notes: head.notes ?? '',
+    categories: cleanCategories(head.tags),
     ingredients: ingredientsQuery(recipeId)
       .all()
       .map((i) => ({
@@ -248,7 +259,7 @@ export function saveRecipe(
       insertWithOutbox(
         tx,
         recipe,
-        [{ id, householdId, ...fields, tags: [], createdAt: now, updatedAt: now }],
+        [{ id, householdId, ...fields, createdAt: now, updatedAt: now }],
         now,
       );
     } else {
@@ -258,6 +269,7 @@ export function saveRecipe(
           servings: recipe.servings,
           durationMinutes: recipe.durationMinutes,
           notes: recipe.notes,
+          tags: recipe.tags,
         })
         .from(recipe)
         .where(eq(recipe.id, id))

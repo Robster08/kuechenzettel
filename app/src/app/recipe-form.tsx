@@ -26,6 +26,7 @@ import {
   type RecipeDraft,
   type RecipeProblem,
 } from '@/domain/recipes';
+import { RECIPE_CATEGORIES, toggleCategory } from '@/domain/recipeCategories';
 import { isEmptyRecipe } from '@/domain/recipeImport';
 import { draftFromParsed, parseRecipeText, type ParsedRecipe } from '@/domain/recipeText';
 import { withSource } from '@/domain/sharedText';
@@ -36,6 +37,7 @@ import { useHousehold } from '@/lib/household';
 import { takePendingRecipe } from '@/lib/pendingRecipe';
 import { takePendingShare } from '@/lib/pendingShare';
 import { readImage } from '@/lib/sharedImage';
+import { choiceChipProps } from '@/ui/choiceChip';
 import { TextImportDialog } from '@/ui/TextImportDialog';
 
 /**
@@ -188,7 +190,12 @@ export default function RecipeFormScreen() {
   function applyImported(parsed: ParsedRecipe, fallback: boolean): boolean {
     if (isEmptyRecipe(parsed)) return false;
     const recognized = draftFromParsed(parsed, catalog);
-    const imported = { ...recognized, notes: withSource(recognized.notes, sharedUrl) };
+    // Schon gewählte Kategorien bleiben erhalten.
+    const imported = {
+      ...recognized,
+      notes: withSource(recognized.notes, sharedUrl),
+      categories: draft.categories,
+    };
     setDraft(imported);
     setProblems([]);
     setImportInfo(
@@ -282,6 +289,24 @@ export default function RecipeFormScreen() {
             keyboardType="number-pad"
             error={problems.includes('durationInvalid')}
           />
+        </View>
+
+        <Text variant="titleSmall" accessibilityRole="header" style={styles.subheader}>
+          {de.recipeForm.categoriesTitle}
+        </Text>
+        <View style={styles.chips}>
+          {RECIPE_CATEGORIES.map((c) => {
+            const selected = draft.categories.includes(c);
+            return (
+              <Chip
+                key={c}
+                {...choiceChipProps(theme, selected)}
+                onPress={() => update({ categories: toggleCategory(draft.categories, c) })}
+              >
+                {de.recipes.categories[c]}
+              </Chip>
+            );
+          })}
         </View>
 
         <Text variant="titleSmall" accessibilityRole="header" style={styles.subheader}>
@@ -467,6 +492,7 @@ const styles = StyleSheet.create({
   problem: { paddingHorizontal: 0 },
   fromText: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   subheader: { fontWeight: '700', marginTop: 24, marginBottom: 8 },
   ingredient: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   quantity: { width: 96 },

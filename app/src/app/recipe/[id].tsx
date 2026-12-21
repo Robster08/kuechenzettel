@@ -23,6 +23,7 @@ import {
   type IngredientAvailability,
 } from '@/domain/recipes';
 import { planDays, type Meal } from '@/domain/mealPlan';
+import { cleanCategories } from '@/domain/recipeCategories';
 import { toIsoDate } from '@/domain/pantry';
 import { clampServings, scaleQuantity, servingsFactor } from '@/domain/servings';
 import type { PantryStatus } from '@/domain/shopping';
@@ -132,6 +133,7 @@ export default function RecipeScreen() {
   const factor = servingsFactor(recipeServings, wanted);
   // Mit Regler zeigt die Kopfzeile nur noch die Zeit, die Portionen stehen im Regler.
   const meta = recipe ? de.recipes.meta(null, recipe.durationMinutes) : '';
+  const categories = cleanCategories(recipe?.tags);
   const rows = ingredients.map((i) => ({
     ...i,
     quantity: scaleQuantity(i.quantity, factor),
@@ -186,6 +188,20 @@ export default function RecipeScreen() {
           <Text variant="bodyLarge" style={[styles.meta, muted]}>
             {meta}
           </Text>
+        ) : null}
+        {categories.length > 0 ? (
+          <View style={styles.categories}>
+            {categories.map((c) => (
+              <View
+                key={c}
+                style={[styles.category, { backgroundColor: theme.colors.secondaryContainer }]}
+              >
+                <Text variant="labelMedium" style={{ color: theme.colors.onSecondaryContainer }}>
+                  {de.recipes.categories[c]}
+                </Text>
+              </View>
+            ))}
+          </View>
         ) : null}
         {scaled && recipeServings !== null ? (
           <Text variant="bodySmall" style={[styles.scaledHint, { color: theme.colors.primary }]}>
@@ -359,6 +375,14 @@ const styles = StyleSheet.create({
   toList: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 8 },
   cooked: { alignSelf: 'flex-start', marginHorizontal: 16, marginTop: 24 },
   meta: { paddingHorizontal: 16, paddingTop: 12 },
+  categories: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  category: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   servings: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingTop: 8 },
   scaledHint: { paddingHorizontal: 16, paddingTop: 4 },
   availability: {

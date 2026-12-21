@@ -159,6 +159,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 
 **D2 (M) Rezeptübersicht**
 - [ ] Liste aller Rezepte mit Suche nach Titel und Zutat.
+- [x] Kategorien (21.12.2026): feste Liste (Frühstück, Hauptgericht, Pasta, Suppe & Eintopf, Salat, Beilage, Snack, Backen, Dessert), mehrere je Rezept, im Formular als Chips. Übersicht mit Filterleiste „Alle · Schnell (≤ 30 min) · Kategorie (Anzahl)“, nur Filter mit Treffern; kombinierbar mit der Suche. Gespeichert in `recipe.tags`.
 - [ ] Je Rezept Anzeige „Alles da“ bzw. „3 Zutaten fehlen“ auf Basis des Vorrats.
 
 **D3 (M) Rezept → Einkaufsliste**

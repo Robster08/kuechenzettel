@@ -3,6 +3,7 @@
  * Fachliche Grundlage: docs/produktanforderungen.md (D1–D3), docs/datenmodell.md (Rezept).
  */
 import { normalizeItemName } from './names';
+import type { RecipeCategory } from './recipeCategories';
 import { decideAdd, type PantryStatus, type ShoppingSource, type ShoppingState } from './shopping';
 
 // ---------------------------------------------------------------------------
@@ -28,12 +29,21 @@ export type RecipeDraft = {
   servings: string;
   duration: string;
   notes: string;
+  categories: RecipeCategory[];
   ingredients: DraftIngredient[];
   steps: DraftStep[];
 };
 
 export function emptyDraft(): RecipeDraft {
-  return { title: '', servings: '', duration: '', notes: '', ingredients: [], steps: [] };
+  return {
+    title: '',
+    servings: '',
+    duration: '',
+    notes: '',
+    categories: [],
+    ingredients: [],
+    steps: [],
+  };
 }
 
 export type RecipeProblem = 'titleEmpty' | 'servingsInvalid' | 'durationInvalid';
@@ -64,6 +74,8 @@ export type RecipeFields = {
   servings: number | null;
   durationMinutes: number | null;
   notes: string | null;
+  /** Kategorien (siehe `recipeCategories.ts`). */
+  tags: string[];
 };
 
 /** Macht aus dem (geprüften) Entwurf die zu speichernden Felder – getrimmt, leer = null. */
@@ -74,6 +86,7 @@ export function recipeFields(draft: RecipeDraft): RecipeFields {
     servings: parseWholeNumber(draft.servings, 1) ?? null,
     durationMinutes: parseWholeNumber(draft.duration, 0) ?? null,
     notes: notes === '' ? null : notes,
+    tags: [...draft.categories],
   };
 }
 
@@ -108,11 +121,19 @@ export function moveInList<T>(list: T[], index: number, delta: number): T[] {
 // Speichern: nur Änderungen schreiben
 // ---------------------------------------------------------------------------
 
+/** Gleich – Listen (z. B. Kategorien) elementweise. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  return a === b;
+}
+
 /** Nur die Felder, die sich geändert haben (für sparsame Patches in der Outbox). */
 export function changedFields<T extends Record<string, unknown>>(before: T, after: T): Partial<T> {
   const changes: Partial<T> = {};
   for (const key of Object.keys(after) as (keyof T)[]) {
-    if (before[key] !== after[key]) changes[key] = after[key];
+    if (!sameValue(before[key], after[key])) changes[key] = after[key];
   }
   return changes;
 }

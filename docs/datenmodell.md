@@ -189,6 +189,7 @@ erDiagram
 - Zutaten verweisen immer auf einen Artikel – nur so funktioniert der Abgleich mit dem Vorrat. Die Menge (`quantity`) bleibt Freitext (kein Mengen-Tracking, Nicht-Ziel).
 - Schritte als eigene Tabelle statt Textfeld, damit Umsortieren und gleichzeitiges Bearbeiten verschiedener Schritte nicht kollidieren.
 - `photo_path` zeigt in Supabase Storage (`recipe-photos/<household_id>/<recipe_id>.jpg`).
+- `tags` enthält die Kategorien als englische Schlüssel aus einer festen Liste (`breakfast`, `main`, `pasta`, `soup`, `salad`, `side`, `snack`, `baking`, `dessert`; `app/src/domain/recipeCategories.ts`), mehrere je Rezept. Unbekannte Schlüssel ignoriert die App. „Schnell“ ist keine Kategorie, sondern ein Filter (Kochzeit ≤ 30 min).
 
 ### Planeintrag (`meal_plan_entry`, V2)
 - `recipe_id` oder `free_text` (mindestens eins, Freitext ≤ 200 Zeichen). `leftovers_of_id` verweist auf den Planeintrag, an dem gekocht wird; Reste-Einträge tragen dasselbe `recipe_id` (zur Anzeige) und erzeugen keine Einkäufe.

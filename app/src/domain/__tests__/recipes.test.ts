@@ -80,7 +80,13 @@ describe('recipeFields', () => {
         duration: '',
         notes: ' ',
       }),
-    ).toEqual({ title: 'Lasagne', servings: 4, durationMinutes: null, notes: null });
+    ).toEqual({ title: 'Lasagne', servings: 4, durationMinutes: null, notes: null, tags: [] });
+  });
+
+  it('übernimmt die Kategorien als tags', () => {
+    expect(
+      recipeFields({ ...emptyDraft(), title: 'Lasagne', categories: ['main', 'pasta'] }).tags,
+    ).toEqual(['main', 'pasta']);
   });
 });
 
@@ -125,6 +131,13 @@ describe('moveInList', () => {
 describe('changedFields', () => {
   it('liefert nur geänderte Felder', () => {
     expect(changedFields({ a: 1, b: 'x', c: null }, { a: 1, b: 'y', c: null })).toEqual({ b: 'y' });
+  });
+
+  it('vergleicht Listen elementweise', () => {
+    expect(changedFields({ tags: ['main'] }, { tags: ['main'] })).toEqual({});
+    expect(changedFields({ tags: ['main'] }, { tags: ['main', 'soup'] })).toEqual({
+      tags: ['main', 'soup'],
+    });
   });
 });
 

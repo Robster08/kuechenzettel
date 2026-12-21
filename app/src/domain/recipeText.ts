@@ -548,6 +548,7 @@ export function draftFromParsed(
     servings: parsed.servings,
     duration: parsed.duration,
     notes: parsed.notes,
+    categories: [],
     ingredients,
     steps: parsed.steps.map((text) => ({ key: newId(), id: null, text })),
   };

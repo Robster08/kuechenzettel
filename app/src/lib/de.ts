@@ -278,6 +278,7 @@ export const de = {
       {
         date: '21.12.2026',
         items: [
+          'Rezeptkategorien: Im Rezept Kategorien wie Hauptgericht, Pasta oder Suppe wählen (mehrere möglich). Im Rezepte-Tab filtert eine Leiste nach Kategorie oder „Schnell“ (bis 30 min).',
           '„Was koche ich?“ im Rezepte-Tab (und „Ideen per KI“ im Vorrat): Die KI schlägt drei Gerichte vor, die euren Vorrat nutzen – bald Ablaufendes zuerst, passend zum Haushaltsprofil. Übernehmen als Rezept oder direkt einplanen.',
           'Haushaltsprofil in den Einstellungen: Ernährung, Unverträglichkeiten, was ihr mögt und nicht mögt, Kochzeit und Reste. Gilt für euch beide und hilft bald bei Rezeptvorschlägen.',
           'Erinnerung ans MHD: In den Einstellungen einschalten, dann meldet sich die App am Tag, bevor etwas abläuft (Uhrzeit wählbar). Kommt mit dem nächsten App-Update.',
@@ -436,6 +437,22 @@ export const de = {
   },
   recipes: {
     searchPlaceholder: 'Rezept oder Zutat suchen …',
+    /** Kategorien (Schlüssel aus domain/recipeCategories.ts) und Filter der Übersicht. */
+    categories: {
+      breakfast: 'Frühstück',
+      main: 'Hauptgericht',
+      pasta: 'Pasta',
+      soup: 'Suppe & Eintopf',
+      salad: 'Salat',
+      side: 'Beilage',
+      snack: 'Snack',
+      baking: 'Backen',
+      dessert: 'Dessert',
+    },
+    filterAll: 'Alle',
+    filterQuick: 'Schnell',
+    filterLabel: (label: string, count: number) => `${label} (${count})`,
+    noMatchesFilter: (label: string) => `Keine Rezepte in „${label}“.`,
     count: (n: number) => (n === 1 ? '1 Rezept' : `${n} Rezepte`),
     allThere: 'Alles da',
     servingsCount: (n: number) => (n === 1 ? '1 Portion' : `${n} Portionen`),
@@ -565,6 +582,7 @@ export const de = {
     titleLabel: 'Titel',
     servingsLabel: 'Portionen',
     durationLabel: 'Zeit (min)',
+    categoriesTitle: 'Kategorien',
     notesLabel: 'Notizen',
     ingredientsTitle: 'Zutaten',
     ingredientPlaceholder: 'Zutat hinzufügen, z. B. „Hackfleisch 500 g“',

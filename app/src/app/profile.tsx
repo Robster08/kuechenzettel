@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { SettingsSection } from '@/ui/SettingsSection';
+import { choiceChipProps } from '@/ui/choiceChip';
 
 type TextField = 'intolerances' | 'dislikes' | 'favorites';
 type TimeField = 'cookingTimeWeekdayMin' | 'cookingTimeWeekendMin';
@@ -31,17 +32,6 @@ export default function ProfileScreen() {
   const profile = useHouseholdProfile(actor.householdId);
 
   /** Gewählt in der Markenfarbe statt mit Häkchen – so ändert sich die Breite nicht (R6). */
-  function choiceChipProps(selected: boolean) {
-    return {
-      selected,
-      showSelectedCheck: false,
-      mode: selected ? ('flat' as const) : ('outlined' as const),
-      style: selected ? { backgroundColor: theme.colors.primaryContainer } : undefined,
-      textStyle: selected ? { color: theme.colors.onPrimaryContainer } : undefined,
-      accessibilityState: { selected },
-    };
-  }
-
   function change(changes: Partial<ProfileFields>) {
     if (!actor.householdId) return;
     updateHouseholdProfile(actor, changes);
@@ -55,7 +45,7 @@ export default function ProfileScreen() {
           return (
             <Chip
               key={minutes}
-              {...choiceChipProps(selected)}
+              {...choiceChipProps(theme, selected)}
               onPress={() => change({ [field]: selected ? null : minutes })}
             >
               {de.profile.cookingTime(minutes)}
@@ -83,7 +73,7 @@ export default function ProfileScreen() {
             return (
               <Chip
                 key={diet}
-                {...choiceChipProps(selected)}
+                {...choiceChipProps(theme, selected)}
                 onPress={() => change({ diet: selected ? null : diet })}
               >
                 {de.profile.diets[diet]}

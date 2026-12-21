@@ -1,17 +1,33 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { Button, FAB, Icon, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Button,
+  Chip,
+  FAB,
+  Icon,
+  Searchbar,
+  Text,
+  TouchableRipple,
+  useTheme,
+} from 'react-native-paper';
 
 import { useRecipes } from '@/db/recipes';
+import {
+  availableFilter,
+  filterOptions,
+  matchesFilter,
+  type RecipeFilter,
+} from '@/domain/recipeCategories';
 import { filterRecipes } from '@/domain/recipes';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
+import { choiceChipProps } from '@/ui/choiceChip';
 import { pantryStatusColors } from '@/ui/PantryStatusChip';
 
 /**
  * Rezepte-Übersicht (D2): alle Rezepte alphabetisch, je Rezept „Alles da“ bzw. „3 fehlen“ laut
- * Vorrat, Suche nach Titel oder Zutat. Antippen öffnet das Rezept, „Neues Rezept“ das Formular.
+ * Vorrat, Suche nach Titel oder Zutat und Filter nach Kategorie oder „Schnell“. Antippen öffnet das Rezept, „Neues Rezept“ das Formular.
  * Liest nur lokal.
  */
 export default function RecipesScreen() {
@@ -19,7 +35,20 @@ export default function RecipesScreen() {
   const { household } = useHousehold();
   const recipes = useRecipes(household?.id ?? '');
   const [search, setSearch] = useState('');
-  const filtered = useMemo(() => filterRecipes(recipes, search), [recipes, search]);
+  const [chosenFilter, setFilter] = useState<RecipeFilter>('all');
+  const options = useMemo(() => filterOptions(recipes), [recipes]);
+  // Passt kein Rezept mehr zum gewählten Filter (z. B. Kategorie entfernt), gilt „Alle“.
+  const filter = availableFilter(chosenFilter, options);
+  const filtered = useMemo(
+    () => filterRecipes(recipes, search).filter((r) => matchesFilter(r, filter)),
+    [recipes, search, filter],
+  );
+
+  function filterName(f: RecipeFilter): string {
+    if (f === 'all') return de.recipes.filterAll;
+    if (f === 'quick') return de.recipes.filterQuick;
+    return de.recipes.categories[f];
+  }
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.colors.background }]}>
@@ -40,6 +69,27 @@ export default function RecipesScreen() {
       >
         {de.suggest.open}
       </Button>
+      {options.length > 1 ? (
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+          >
+            {options.map((o) => (
+              <Chip
+                key={o.filter}
+                {...choiceChipProps(theme, o.filter === filter)}
+                onPress={() => setFilter(o.filter)}
+              >
+                {o.filter === 'all'
+                  ? de.recipes.filterAll
+                  : de.recipes.filterLabel(filterName(o.filter), o.count)}
+              </Chip>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <FlatList
         data={filtered}
         keyExtractor={(r) => r.id}
@@ -61,7 +111,11 @@ export default function RecipesScreen() {
             variant="bodyLarge"
             style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}
           >
-            {search.trim() ? de.recipes.noMatches(search.trim()) : de.recipes.empty}
+            {search.trim()
+              ? de.recipes.noMatches(search.trim())
+              : filter !== 'all'
+                ? de.recipes.noMatchesFilter(filterName(filter))
+                : de.recipes.empty}
           </Text>
         }
         renderItem={({ item: r }) => {
@@ -133,6 +187,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   search: { margin: 16, marginBottom: 4, borderRadius: 12 },
   suggest: { marginHorizontal: 16, marginTop: 8, marginBottom: 4 },
+  filters: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   // Platz unter dem letzten Rezept, damit der Knopf es nicht verdeckt.
   list: { paddingHorizontal: 16, paddingBottom: 96 },
   count: { paddingVertical: 8 },
