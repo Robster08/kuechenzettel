@@ -1,6 +1,6 @@
 # Roadmap – Küchenzettel
 
-> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung fertig. Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
+> Stand: Dezember 2026 – M0 und M1 fertig, M4 (Release-APK, Backup) vorgezogen; die App läuft im Parallelbetrieb auf beiden Handys. M2, M3 und M3b (Import aus Text, KI, Teilen) fertig, Backup-Wiederherstellung erprobt; V2 Essensplanung fertig; Redesign „Salbeigrün & Graphit“ (R0–R6) fertig, neues App-Symbol mit Build versionCode 5 (21.12.2026). Aufwand in **Abenden à ca. 2–3 Stunden** konzentrierter Arbeit mit Claude Code, inkl. Testen auf dem Handy. Schätzungen sind grob (±50 %); die größten Unsicherheiten sind markiert.
 
 ## Überblick
 
@@ -29,6 +29,7 @@ gantt
 | **M3 Rezepte** | Rezepte anlegen/bearbeiten, Übersicht mit Verfügbarkeit, Rezept → Liste | 4 Abende | MVP vollständig | ✅ erledigt |
 | **M4 Umstieg** | Feinschliff aus Alltagstest (1–2 Wochen parallel), Backup-Job, Release-APK | 2 Abende | **Bring abgeschaltet** | 🔶 vorgezogen: Release und Backup erledigt, Parallelbetrieb läuft |
 | **V2 Essensplanung** | Plan-Tab, Rezepte einplanen, Reste, „Fehlendes für die Woche“ | 4 Abende | Wochenplanung | ✅ erledigt |
+| **Redesign** | Neues Erscheinungsbild „Salbeigrün & Graphit“ für alle Ansichten (Briefing `docs/redesign.md`), neues App-Symbol | – (eingeschoben) | Einheitlicher, ruhigerer Stil | ✅ erledigt |
 | **V3 KI** | KI über Supabase Edge Functions, Haushaltsprofil, Rezeptvorschläge, Import aus Link, Import aus Foto, Vorrat per Foto | 8 Abende ⚠ | KI-Funktionen | später |
 | **V4 Komfort** | MHD-Benachrichtigungen (lokal), Push „Liste geändert“, Barcode-Scan, Widget | 6 Abende ⚠ | Komfort auf Alltagsniveau | später |
 
@@ -138,6 +139,13 @@ Schritte:
 4. „Fehlendes für die Woche“.
    - Stand: erledigt (20.12.2026). Einkaufswagen oben im Plan: Zutaten der geplanten Rezepte der angezeigten Woche ab heute (ohne Reste, Freitext, gelöschte Rezepte; mehrfach geplante Rezepte einmal) im bekannten Auswahlblatt, eine Zeile je Artikel mit den Spezifikationen aller Rezepte. Auf der Liste hängen sie sich wie bei „Rezept → Liste“ an („2 · Nudelauflauf; 1 · Linsencurry“). Regeln in `domain/mealPlan.ts` mit Tests.
    - Nachtrag (20.12.2026): Portionen anpassen. Regler im Rezept rechnet die Mengen um (nur die Zahl am Anfang, Brüche bleiben Brüche, gerundet wie beim Abmessen; das Rezept selbst bleibt unverändert); „Fehlende auf die Liste“ übernimmt die umgerechneten Mengen. Im Plan „Portionen“ je Eintrag („Lasagne · 6 P.“), „Fehlendes für die Woche“ rechnet damit um. Regeln in `domain/servings.ts` mit Tests.
+
+### Redesign „Salbeigrün & Graphit“ (eingeschoben)
+Neues Erscheinungsbild nach einem Mockup-Vorschlag; Briefing, Entscheidungen (E1–E7) und Arbeitspakete in `docs/redesign.md`. Nur Oberfläche: kein Schemawechsel, keine neue Geschäftslogik, keine neuen Bibliotheken. Je Paket Screenshots hell/dunkel im Emulator, Freigabe auf dem Handy, dann OTA.
+
+- Stand: erledigt (21.12.2026). R0 Designsystem (Tokens in `src/ui/theme.ts`, gedämpfte Bereichsfarben, Kontrast als Jest-Test ≥ 4,5 : 1), R1 Navigation und Rahmen, R2 Einkaufsliste, R3 Vorrat (Kennzahlen, „Zuerst verbrauchen“), R4 Rezepte, R5 Plan (Wochenleiste, „Fehlendes für die Woche“ als breiter Knopf), R6 Dialoge und Einstellungen; R7 entfiel (Schnellwahl gab es schon). Alles per OTA.
+- Offen: E4 (Wochenleiste im Plan) ist ein Versuch – auf dem Handy beurteilen, behalten oder zurückbauen.
+- Neues App-Symbol (Einkaufswagen mit Gabel auf Petrol, adaptives Android-Symbol mit Monochrom-Variante). Ändert die Runtime-Version (Fingerprint), kam deshalb mit einem neuen Build (versionCode 5, 21.12.2026) statt per OTA; Startbildschirm unverändert. Seit diesem Build hält eine `.easignore` den Upload zu EAS klein (≈ 3 MB statt ≈ 1,2 GB, der lokale `app/android`-Ordner wurde mitgeschickt).
 
 ### V3 – KI
 - ⚠ Prompt-Qualität (Vorschläge, die wirklich passen) und Zuordnung erkannter Zutaten zu Katalogartikeln brauchen Iterationen.

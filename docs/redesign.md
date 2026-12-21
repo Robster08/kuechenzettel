@@ -129,3 +129,6 @@ Eintrag in `releaseNotes`, dann Freigabe auf dem Handy abwarten.
 
 R0 und R1 zusammen umsetzen und dann **anhalten**: Freigabe auf dem Handy. Danach R2–R6 einzeln,
 jeweils mit Freigabe.
+
+**Stand (21.12.2026):** R0–R6 umgesetzt und per OTA veröffentlicht. Offen ist nur E4: die
+Wochenleiste im Plan auf dem Handy beurteilen.
