@@ -1,0 +1,58 @@
+# Was EAS Build NICHT hochladen soll. Ersetzt für EAS die .gitignore-Dateien
+# vollständig – deshalb stehen die Geheimnis-Muster aus .gitignore hier noch einmal.
+# Prüfen: in app/ `npx eas-cli build:inspect --platform android --profile production --stage archive --output <ordner>`
+
+# Umgebungsvariablen und Geheimnisse (wie .gitignore)
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+credentials*.json
+client_secret*.json
+
+# Datenbank-Dumps und Backups
+*.dump
+*.sql.gz
+backup*/
+repository.zip
+
+# Für den App-Build nicht nötig
+.claude/
+.github/
+docs/
+scripts/
+supabase/
+app/.claude/
+app/scripts/
+
+# Erzeugtes und Lokales (EAS führt prebuild und npm install selbst aus)
+node_modules/
+app/android/
+app/ios/
+app/.expo/
+app/dist/
+app/web-build/
+app/expo-env.d.ts
+.kotlin/
+*.tsbuildinfo
+.metro-health-check*
+*.orig.*
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
