@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { sharedContent, withSource } from '../sharedText';
+import { pageLink, sharedContent, withSource } from '../sharedText';
 
 describe('sharedContent', () => {
   it('gibt null zurück, wenn nichts geteilt wurde', () => {
@@ -92,5 +92,33 @@ describe('withSource', () => {
   it('lässt die Notizen ohne Link oder mit vorhandenem Link unverändert', () => {
     expect(withSource('Notiz', null)).toBe('Notiz');
     expect(withSource('Quelle: https://a.test', 'https://a.test')).toBe('Quelle: https://a.test');
+  });
+});
+
+describe('pageLink', () => {
+  const url = 'https://www.chefkoch.de/rezepte/1/Lasagne.html';
+
+  it.each([
+    ['nur der Link', `  ${url} `],
+    ['Titel und Link in zwei Zeilen', `Lasagne wie beim Italiener\n${url}`],
+    ['Titel und Link in einer Zeile', `Lasagne ${url}`],
+    [
+      'Werbesatz mit Link',
+      `Schau mal, dieses Rezept habe ich gefunden:\n"Lasagne"\n${url}\nViel Spaß!`,
+    ],
+    ['Punkt hinter dem Link', `Lecker: ${url}.`],
+    ['derselbe Link doppelt', `${url}\n${url}`],
+  ])('erkennt: %s', (_, text) => {
+    expect(pageLink(text)).toBe(url);
+  });
+
+  it('lässt Rezepttext mit Link beim Text-Import', () => {
+    expect(pageLink(`Pfannkuchen\n200 g Mehl\n2 Eier\n300 ml Milch\n${url}`)).toBeNull();
+    expect(pageLink(`${'Alles gut verrühren und backen. '.repeat(12)}${url}`)).toBeNull();
+  });
+
+  it('gibt null zurück ohne Link oder bei mehreren Links', () => {
+    expect(pageLink('200 g Mehl')).toBeNull();
+    expect(pageLink('https://a.test/x https://b.test/y')).toBeNull();
   });
 });

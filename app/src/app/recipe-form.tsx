@@ -30,7 +30,7 @@ import { RECIPE_CATEGORIES, toggleCategory } from '@/domain/recipeCategories';
 import { isEmptyRecipe } from '@/domain/recipeImport';
 import { draftFromParsed, parseRecipeText, type ParsedRecipe } from '@/domain/recipeText';
 import { isGermanPage, pageText, recipeAsText, recipeFromHtml } from '@/domain/recipeLink';
-import { onlyLink, withSource } from '@/domain/sharedText';
+import { pageLink, withSource } from '@/domain/sharedText';
 import { parseQuickInput, searchItems } from '@/domain/shopping';
 import { importRecipeWithAi } from '@/lib/ai';
 import { fetchRecipePage } from '@/lib/recipeLink';
@@ -159,10 +159,10 @@ export default function RecipeFormScreen() {
 
   /**
    * Text erkennen und ins Formular übernehmen; false, wenn darin nichts Brauchbares steht.
-   * Zuerst per KI (Edge Function); ohne Netz oder bei Fehlern mit dem einfachen Parser.
+   * Ein Link (auch mit Titel davor) → Seite abrufen. Sonst per KI (Edge Function); ohne Netz oder bei Fehlern mit dem einfachen Parser.
    */
   async function importText(text: string): Promise<boolean | string> {
-    const link = onlyLink(text);
+    const link = pageLink(text);
     if (link) return importLink(link);
     let parsed: ParsedRecipe;
     let fallback = false;

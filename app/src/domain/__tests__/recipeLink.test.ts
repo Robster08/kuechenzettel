@@ -10,7 +10,6 @@ import {
   recipeAsText,
   recipeFromHtml,
 } from '../recipeLink';
-import { onlyLink } from '../sharedText';
 
 function page(jsonLd: unknown, extra = ''): string {
   return `<html><head><title>Testseite</title>
@@ -176,20 +175,6 @@ describe('pageText', () => {
 
   it('kürzt lange Seiten', () => {
     expect(pageText(`<body>${'x '.repeat(20_000)}</body>`).length).toBe(MAX_PAGE_TEXT);
-  });
-});
-
-describe('onlyLink', () => {
-  it('erkennt einen einzelnen Link', () => {
-    expect(onlyLink('  https://www.chefkoch.de/rezepte/1/x.html ')).toBe(
-      'https://www.chefkoch.de/rezepte/1/x.html',
-    );
-  });
-
-  it('gibt null zurück bei Text mit Link oder mehreren Links', () => {
-    expect(onlyLink('Lecker! https://a.test/x')).toBeNull();
-    expect(onlyLink('https://a.test/x https://b.test/y')).toBeNull();
-    expect(onlyLink('200 g Mehl')).toBeNull();
   });
 });
 

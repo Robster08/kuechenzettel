@@ -4,6 +4,8 @@
  * `expo-share-intent`, die Weiterleitung `src/ui/ShareDialog.tsx`.
  */
 
+import { parseRecipeText } from './recipeText';
+
 export type SharedContent = {
   /** Text für den Import (Betreff vorangestellt, falls er nicht schon drinsteht). */
   text: string;
@@ -58,10 +60,21 @@ export function withSource(notes: string, url: string | null): string {
   return notes.trim() ? `${notes.trimEnd()}\n${line}` : line;
 }
 
-/** Der Link, wenn der Text nur aus einem einzigen Link besteht (zum Abrufen der Seite); sonst null. */
-export function onlyLink(text: string): string | null {
-  const trimmed = text.trim();
-  const links = trimmed.match(URL_PATTERN_ALL);
-  if (links?.length !== 1 || trimmed.replace(URL_PATTERN_ALL, '').trim() !== '') return null;
-  return links[0];
+/** Längerer Text neben dem Link ist eher das Rezept selbst als ein Titel. */
+const MAX_TEXT_BESIDE_LINK = 300;
+
+/**
+ * Link, dessen Seite das Rezept enthält; null, wenn das Rezept im Text selbst steht. Viele Apps
+ * teilen zum Link noch Titel oder Werbesatz (Chefkoch: „Titel + Link“) – das zählt als Link.
+ * Text mit mehreren Links, mit Zutaten oder von größerer Länge bleibt beim Text-Import.
+ */
+export function pageLink(text: string): string | null {
+  const links = new Set(
+    (text.match(URL_PATTERN_ALL) ?? []).map((link) => link.replace(/[.,;:!?)\]]+$/, '')),
+  );
+  if (links.size !== 1) return null;
+  const rest = text.replace(URL_PATTERN_ALL, '').trim();
+  if (rest.length > MAX_TEXT_BESIDE_LINK) return null;
+  if (parseRecipeText(rest).ingredients.length >= 2) return null;
+  return [...links][0];
 }

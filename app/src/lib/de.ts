@@ -276,6 +276,12 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
+        date: '22.12.2026',
+        items: [
+          'Rezept aus Link: Klappt jetzt auch, wenn die App zum Link noch den Titel mitschickt (z. B. Chefkoch).',
+        ],
+      },
+      {
         date: '21.12.2026',
         items: [
           'Rezept aus Link: Einen Link von Chefkoch & Co. an Küchenzettel teilen oder unter „Neues Rezept → Aus Link oder Text einfügen“ einfügen – Titel, Portionen, Zeit, Zutaten, Schritte und Kategorie werden übernommen. Englische Seiten übersetzt die KI.',
