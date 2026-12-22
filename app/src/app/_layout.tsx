@@ -98,6 +98,16 @@ function RootNavigator() {
             }}
           />
           <Stack.Screen
+            name="receipt"
+            options={{
+              headerShown: true,
+              title: de.receipt.title,
+              headerStyle: { backgroundColor: theme.colors.surface },
+              headerTintColor: theme.colors.onSurface,
+              headerShadowVisible: false,
+            }}
+          />
+          <Stack.Screen
             name="profile"
             options={{
               headerShown: true,

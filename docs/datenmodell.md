@@ -9,7 +9,7 @@
 3. **Deterministische IDs, wo es fachlich nur einen Datensatz geben darf.** Einkaufslisteneintrag und Vorratseintrag existieren je Artikel genau einmal. Ihre ID ist `uuidv5(household_id + item_id)`. Legen beide Geräte offline denselben Artikel auf die Liste, entsteht dieselbe ID – kein Duplikat, kein Sonderfall im Sync.
 4. **Nichts wird hart gelöscht** (für den Sync): `deleted_at` als Grabstein. Ein nächtlicher Job entfernt Grabsteine älter als 90 Tage.
 5. **Sync-Spalten in jeder Tabelle:** `created_at`, `updated_at` (vom Server per Trigger gesetzt, Grundlage für inkrementellen Abgleich), `updated_by`, `deleted_at`.
-6. **Keine Zähler, die parallel hochgezählt werden.** Kaufhäufigkeit wird aus einem nur-anhängenden Ereignis-Log (`purchase`) berechnet – das ist konfliktfrei.
+6. **Keine Zähler, die parallel hochgezählt werden.** Kaufhäufigkeit wird aus einem Ereignis-Log (`purchase`, eine Zeile je Kauf) berechnet – das ist konfliktfrei.
 
 ## 2. ER-Diagramm
 
@@ -102,6 +102,8 @@ erDiagram
         uuid item_id FK
         timestamptz purchased_at
         uuid purchased_by
+        text quantity
+        text receipt_names
     }
     RECIPE {
         uuid id PK
@@ -182,8 +184,10 @@ erDiagram
 - `note` (in der Oberfläche „Spezifikation“) ist Freitext; beim Hinzufügen aus Rezepten wird angehängt („200 g · Lasagne; 1 Bund · Salat“).
 
 ### Kauf (`purchase`)
-- Nur-anhängendes Log: Jedes Abhaken erzeugt eine Zeile, Rückgängig setzt `deleted_at`.
-- Speist Vorschläge (Häufigkeit), „zuletzt gekauft“ und spätere Auswertungen. Konfliktfrei, da nie geändert.
+- Log: Jedes Abhaken erzeugt eine Zeile, Rückgängig setzt `deleted_at`. Nachträglich geändert wird sie nur durch den Kassenbon (`quantity`, `receipt_names`).
+- Speist Vorschläge (Häufigkeit), „zuletzt gekauft“ und spätere Auswertungen.
+- `quantity` ist die gekaufte Menge als Freitext („2 × 500 g“, ≤ 120 Zeichen), nur bekannt, wenn ein Bon abgeglichen wurde. Sie gehört zum Kauf und ist **kein** Bestand – der Vorrat bleibt bei da/knapp/leer.
+- `receipt_names` sind die Produktnamen vom Bon, einer je Zeile (≤ 2000 Zeichen). Daraus lernt die App: Derselbe Name auf dem nächsten Bon gehört wieder zu diesem Artikel (der jüngste Kauf gewinnt). Nicht gespeichert werden Preise, Markt und Zahlungsdaten.
 
 ### Rezept (`recipe`, `recipe_ingredient`, `recipe_step`)
 - Zutaten verweisen immer auf einen Artikel – nur so funktioniert der Abgleich mit dem Vorrat. Die Menge (`quantity`) bleibt Freitext (kein Mengen-Tracking, Nicht-Ziel).
@@ -211,6 +215,9 @@ erDiagram
 |---|---|
 | Listeneintrag → `done` | `purchase` anlegen; wenn `item.track_in_pantry`: Vorratseintrag → `available` (anlegen falls fehlend, am Standard-Lagerort); vorherigen Status für Rückgängig merken. |
 | Rückgängig Abhaken | Listeneintrag → `open`; `purchase` als gelöscht markieren; Vorratsstatus zurücksetzen. |
+| Kassenbon übernehmen, Artikel schon abgehakt | `quantity` und `receipt_names` an den vorhandenen `purchase` (vom Einkaufstag bis 24 Stunden nach dem Bezahlen); derselbe Bon noch einmal ändert nur diese Zeile. |
+| Kassenbon übernehmen, nur auf dem Bon | `purchase` anlegen; offenen Listeneintrag → `done`; Vorratseintrag → `available` – beides nur, wenn es seit dem Kauf nicht geändert wurde. |
+| Kassenbon: abgehakt, aber nicht gekauft (nur mit Haken) | `purchase` als gelöscht markieren; Listeneintrag → `open`; Vorratseintrag → `empty`. |
 | Vorrat → `low`/`empty` | wenn `item.auto_add_to_list` und kein offener Listeneintrag: Listeneintrag → `open`, `source = pantry`. |
 | Vorrat → `available` | offenen Listeneintrag mit `source = pantry` → `removed`. |
 | Eintrag löschen (Wischen) | Listeneintrag → `removed` (kein Grabstein, da die ID je Artikel wiederverwendet wird). |
@@ -240,7 +247,7 @@ Die Regeln laufen **im Client**, nicht als Datenbank-Trigger: So greifen sie auc
 | Einkaufslisteneintrag | `shopping_item` |
 | offen / erledigt / entfernt | `open` / `done` / `removed` |
 | Spezifikation | `note` |
-| Kauf | `purchase` |
+| Kauf, gekaufte Menge, Namen auf dem Kassenbon | `purchase`, `quantity`, `receipt_names` |
 | Rezept, Zutat, Schritt | `recipe`, `recipe_ingredient`, `recipe_step` |
 | Planeintrag, Reste | `meal_plan_entry`, `leftovers_of_id` |
 | Haushaltsprofil | `household_profile` |

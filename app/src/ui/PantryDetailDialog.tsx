@@ -30,6 +30,8 @@ type Props = {
     bestBefore: string | null;
     autoAddToList: boolean;
   };
+  /** Letzter Kauf; die Menge ist nur mit Kassenbon bekannt. */
+  lastPurchase: { purchasedAt: string; quantity: string | null } | null;
   locations: { id: string; name: string }[];
   today: Date;
   onLocation: (locationId: string | null) => void;
@@ -46,6 +48,7 @@ type Props = {
  */
 export function PantryDetailDialog({
   entry,
+  lastPurchase,
   locations,
   today,
   onLocation,
@@ -77,6 +80,14 @@ export function PantryDetailDialog({
         <Dialog.Title>{entry.itemName}</Dialog.Title>
         <Dialog.ScrollArea style={styles.area}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+            {lastPurchase ? (
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {de.pantryDetails.lastPurchase(
+                  new Date(lastPurchase.purchasedAt).toLocaleDateString('de-DE'),
+                  lastPurchase.quantity,
+                )}
+              </Text>
+            ) : null}
             <Text variant="labelLarge">{de.pantryDetails.location}</Text>
             <View style={styles.wrap}>
               {locations.map((l) => (

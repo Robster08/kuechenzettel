@@ -437,6 +437,78 @@ export type CheckOffUndo = {
 const recentCheckOffs = new Map<string, { undo: CheckOffUndo; at: number }>();
 
 /**
+ * Gekauftes in den Vorrat: Eintrag → „da“ (anlegen, falls nötig); frische Ware bekommt ein
+ * geschätztes MHD ab dem Kauftag. Gibt zurück, was Rückgängig braucht.
+ */
+export function stockInTx(
+  tx: Transaction,
+  householdId: string,
+  row: {
+    itemId: string;
+    itemName: string;
+    trackInPantry: boolean;
+    defaultLocationId: string | null;
+  },
+  boughtOn: Date,
+  now: string,
+): Pick<CheckOffUndo, 'pantryItemId' | 'pantry' | 'previousBestBefore'> {
+  const pantryItemId = perItemId('pantry_item', householdId, row.itemId);
+  const [pantry] = tx
+    .select({
+      status: pantryItem.status,
+      deletedAt: pantryItem.deletedAt,
+      bestBefore: pantryItem.bestBefore,
+    })
+    .from(pantryItem)
+    .where(eq(pantryItem.id, pantryItemId))
+    .all();
+  const effect = pantryEffectOfCheckOff(row, pantry ?? null);
+  // Frische Ware bekommt ein geschätztes MHD, damit sie unter „Zuerst verbrauchen“ auftaucht.
+  const bestBefore = estimateBestBefore(row.itemName, boughtOn);
+  let previousBestBefore: string | null | undefined;
+
+  if (effect.kind === 'update') {
+    if (bestBefore && pantry) previousBestBefore = pantry.bestBefore;
+    updateWithOutbox(
+      tx,
+      pantryItem,
+      pantryItemId,
+      bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
+      now,
+    );
+  } else if (effect.kind === 'create' && pantry) {
+    // Gelöschter Eintrag mit derselben (deterministischen) ID → wiederbeleben.
+    updateWithOutbox(
+      tx,
+      pantryItem,
+      pantryItemId,
+      { status: 'available', locationId: effect.locationId, bestBefore, deletedAt: null },
+      now,
+    );
+  } else if (effect.kind === 'create') {
+    insertWithOutbox(
+      tx,
+      pantryItem,
+      [
+        {
+          id: pantryItemId,
+          householdId: householdId,
+          itemId: row.itemId,
+          locationId: effect.locationId,
+          status: 'available',
+          bestBefore,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      now,
+    );
+  }
+
+  return { pantryItemId, pantry: effect, previousBestBefore };
+}
+
+/**
  * Hakt einen Eintrag ab – in einer Transaktion: Eintrag → erledigt, Kauf protokollieren,
  * Vorrat → „da“ (anlegen, falls nötig). Gibt zurück, was Rückgängig braucht.
  */
@@ -483,60 +555,8 @@ export function checkOff(actor: Actor, shoppingItemId: string): CheckOffUndo | n
       now,
     );
 
-    const pantryItemId = perItemId('pantry_item', actor.householdId, row.itemId);
-    const [pantry] = tx
-      .select({
-        status: pantryItem.status,
-        deletedAt: pantryItem.deletedAt,
-        bestBefore: pantryItem.bestBefore,
-      })
-      .from(pantryItem)
-      .where(eq(pantryItem.id, pantryItemId))
-      .all();
-    const effect = pantryEffectOfCheckOff(row, pantry ?? null);
-    // Frische Ware bekommt ein geschätztes MHD, damit sie unter „Zuerst verbrauchen“ auftaucht.
-    const bestBefore = estimateBestBefore(row.itemName, new Date());
-    let previousBestBefore: string | null | undefined;
-
-    if (effect.kind === 'update') {
-      if (bestBefore && pantry) previousBestBefore = pantry.bestBefore;
-      updateWithOutbox(
-        tx,
-        pantryItem,
-        pantryItemId,
-        bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
-        now,
-      );
-    } else if (effect.kind === 'create' && pantry) {
-      // Gelöschter Eintrag mit derselben (deterministischen) ID → wiederbeleben.
-      updateWithOutbox(
-        tx,
-        pantryItem,
-        pantryItemId,
-        { status: 'available', locationId: effect.locationId, bestBefore, deletedAt: null },
-        now,
-      );
-    } else if (effect.kind === 'create') {
-      insertWithOutbox(
-        tx,
-        pantryItem,
-        [
-          {
-            id: pantryItemId,
-            householdId: actor.householdId,
-            itemId: row.itemId,
-            locationId: effect.locationId,
-            status: 'available',
-            bestBefore,
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
-        now,
-      );
-    }
-
-    return { shoppingItemId, purchaseId, pantryItemId, pantry: effect, previousBestBefore };
+    const stocked = stockInTx(tx, actor.householdId, row, new Date(), now);
+    return { shoppingItemId, purchaseId, ...stocked };
   });
   if (undo) recentCheckOffs.set(shoppingItemId, { undo, at: Date.now() });
   return undo;

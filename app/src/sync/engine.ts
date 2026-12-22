@@ -157,8 +157,15 @@ function applyRedirects(tx: Transaction, idMap: Map<string, string>): Set<number
 // Pull
 // ---------------------------------------------------------------------------
 
+/**
+ * Tabellen, die später Spalten bekommen haben. Ein Gerät mit älterer App hat deren Zeilen ohne die
+ * neuen Spalten gespeichert und den Cursor schon weitergesetzt – ein neuer Schlüssel holt sie nach
+ * dem App-Update einmal komplett neu.
+ */
+const CURSOR_SUFFIX: Record<string, string> = { purchase: '.v2' };
+
 const cursorKey = (householdId: string, table: string) =>
-  `kuechenzettel.syncCursor.${householdId}.${table}`;
+  `kuechenzettel.syncCursor.${householdId}.${table}${CURSOR_SUFFIX[table] ?? ''}`;
 
 /** Holt alle Tabellen des Haushalts ab ihrem Cursor (beim ersten Mal komplett). */
 export async function pull(householdId: string): Promise<void> {

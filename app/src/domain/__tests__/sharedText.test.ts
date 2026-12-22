@@ -17,6 +17,7 @@ describe('sharedContent', () => {
       url: 'https://example.com/rezept',
       linkOnly: false,
       image: null,
+      pdfUri: null,
     });
   });
 
@@ -26,6 +27,7 @@ describe('sharedContent', () => {
       url: 'https://www.instagram.com/p/abc123/',
       linkOnly: true,
       image: null,
+      pdfUri: null,
     });
   });
 
@@ -62,6 +64,7 @@ describe('sharedContent mit Bild', () => {
       url: null,
       linkOnly: false,
       image: { uri: 'file:///cache/b.png', mimeType: 'image/png' },
+      pdfUri: null,
     });
   });
 
@@ -76,8 +79,15 @@ describe('sharedContent mit Bild', () => {
 
   it('ignoriert andere Dateien', () => {
     expect(
-      sharedContent({ files: [{ path: 'file:///x.pdf', mimeType: 'application/pdf' }] }),
+      sharedContent({ files: [{ path: 'file:///x.zip', mimeType: 'application/zip' }] }),
     ).toBeNull();
+  });
+
+  it('nimmt ein PDF als Kassenbon', () => {
+    const result = sharedContent({
+      files: [{ path: 'file:///cache/bon.pdf', mimeType: 'application/pdf' }],
+    });
+    expect(result).toMatchObject({ pdfUri: 'file:///cache/bon.pdf', linkOnly: false, image: null });
   });
 });
 

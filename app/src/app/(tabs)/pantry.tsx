@@ -51,6 +51,7 @@ import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
 import { useExpiryDays, usePantryGrouping, type PantryGrouping } from '@/lib/preferences';
 import { CookWithDialog } from '@/ui/CookWithDialog';
+import { useLastPurchase } from '@/db/receipts';
 import { PantryDetailDialog } from '@/ui/PantryDetailDialog';
 import { PantryRow } from '@/ui/PantryRow';
 import { useSync } from '@/sync/SyncProvider';
@@ -86,6 +87,7 @@ export default function PantryScreen() {
   // Offene Detailansicht: nur die Id merken, der Eintrag selbst kommt live aus der Datenbank.
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const details = entries.find((e) => e.id === detailsId) ?? null;
+  const lastPurchase = useLastPurchase(householdId, details?.itemId ?? '');
   const { syncNow } = useSync();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -450,6 +452,7 @@ export default function PantryScreen() {
         <PantryDetailDialog
           key={details.id}
           entry={details}
+          lastPurchase={lastPurchase}
           locations={locations}
           today={today}
           onLocation={(locationId) => setPantryLocation(details.id, locationId)}

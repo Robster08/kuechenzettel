@@ -2,10 +2,10 @@ import { useSyncExternalStore } from 'react';
 
 import type { SharedContent } from '@/domain/sharedText';
 
-export type ShareTarget = 'recipe' | 'list';
+export type ShareTarget = 'recipe' | 'list' | 'receipt';
 
 /**
- * Übergabe eines geteilten Inhalts vom Teilen-Dialog an das Ziel (Rezeptformular oder Liste).
+ * Übergabe eines geteilten Inhalts vom Teilen-Dialog an das Ziel (Rezeptformular, Liste oder Kassenbon).
  * Bewusst kein Routen-Parameter: geteilte Texte können lang sein. Das Ziel holt den Inhalt ab
  * bzw. räumt ihn nach dem Import weg.
  */

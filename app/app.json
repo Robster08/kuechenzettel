@@ -32,7 +32,7 @@
       ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#296764" }],
       [
         "expo-share-intent",
-        { "androidIntentFilters": ["text/plain", "image/*"], "disableIOS": true }
+        { "androidIntentFilters": ["text/plain", "image/*", "application/pdf"], "disableIOS": true }
       ]
     ],
     "experiments": {

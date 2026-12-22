@@ -227,6 +227,14 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 - [ ] Mit KI: „Bild erzeugen“ aus Titel und Zutaten → Vorschau, gespeichert erst nach „Übernehmen“; „Neu erzeugen“ möglich.
 - [ ] Bilder sind auch offline sichtbar (auf dem Gerät zwischengespeichert).
 
+**K7 Kassenbon abgleichen**
+*Als Nutzer möchte ich nach dem Einkauf die tatsächlich gekauften Mengen festhalten, ohne sie abzutippen.*
+- [x] Digitalen Kassenbon (PDF, z. B. aus der Kaufland-App) an Küchenzettel teilen → Prüfansicht: abgehakt und auf dem Bon, nur auf dem Bon, abgehakt aber nicht auf dem Bon, unklar.
+- [x] Das PDF wird auf dem Handy gelesen; an die KI gehen nur Produktnamen und Artikelnamen – keine Preise, kein Markt, keine Zahlungsdaten.
+- [x] Einmal bestätigte Zuordnungen merkt sich die App; ohne KI werden unklare Produkte von Hand zugeordnet.
+- [x] Gespeichert wird erst nach Bestätigung; derselbe Bon zweimal geteilt legt nichts doppelt an.
+- [x] Die Menge steht beim Kauf („Zuletzt gekauft: 2 Stück am …“ in der Vorratsansicht), nicht als Bestand.
+
 ### V4 – Komfort
 
 **Z1 Barcode-Scan** – EAN scannen → Artikel über lokale Zuordnung oder Open Food Facts erkennen, Zuordnung merken.

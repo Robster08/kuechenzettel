@@ -6,6 +6,13 @@ import { useMemo, useSyncExternalStore } from 'react';
 type Query<T> = { all(): T[] };
 
 /**
+ * SQLite meldet jede geänderte Zeile einzeln. Ein Kassenbon oder der Abgleich danach ändert
+ * Hunderte auf einmal – ohne Zusammenfassen läse und zeichnete jede offene Ansicht ebenso oft neu
+ * und die App stünde minutenlang. So kurz, dass man es beim Antippen nicht merkt.
+ */
+const COALESCE_MS = 30;
+
+/**
  * Hält das Ergebnis einer Abfrage und liest neu, sobald sich eine der Tabellen ändert
  * (Schnittstelle von `useSyncExternalStore`: `subscribe` meldet Änderungen, `getSnapshot`
  * liefert den aktuellen Stand).
@@ -17,12 +24,19 @@ function createRowsStore<T>(query: Query<T>, tables: SQLiteTable[]) {
     subscribe(onChange: () => void) {
       // Neu lesen: Zwischen erstem Lesen und Abonnieren kann sich schon etwas geändert haben.
       rows = query.all();
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const subscription = addDatabaseChangeListener(({ tableName }) => {
-        if (!names.has(tableName)) return;
-        rows = query.all();
-        onChange();
+        if (timer !== undefined || !names.has(tableName)) return;
+        timer = setTimeout(() => {
+          timer = undefined;
+          rows = query.all();
+          onChange();
+        }, COALESCE_MS);
       });
-      return () => subscription.remove();
+      return () => {
+        clearTimeout(timer);
+        subscription.remove();
+      };
     },
     getSnapshot: () => rows,
   };

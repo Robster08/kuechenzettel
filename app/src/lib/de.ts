@@ -149,6 +149,8 @@ export const de = {
       days === 1 ? `MHD ${date} · morgen` : `MHD ${date} · in ${days} Tagen`,
   },
   pantryDetails: {
+    lastPurchase: (date: string, quantity: string | null) =>
+      quantity ? `Zuletzt gekauft: ${quantity} am ${date}` : `Zuletzt gekauft am ${date}`,
     location: 'Lagerort',
     noLocation: 'Ohne Lagerort',
     bestBefore: 'Mindesthaltbarkeit',
@@ -278,6 +280,7 @@ export const de = {
       {
         date: '22.12.2026',
         items: [
+          'Kassenbon abgleichen: Den digitalen Bon aus der Kaufland-App an Küchenzettel teilen – die App trägt die gekauften Mengen ein, ergänzt Spontankäufe im Vorrat und zeigt, was abgehakt war, aber nicht auf dem Bon steht. Kommt mit dem nächsten App-Update.',
           'Rezept aus Link: Klappt jetzt auch, wenn die App zum Link noch den Titel mitschickt (z. B. Chefkoch).',
           'Rezept-Import: Zutaten mit doppelten Klammern (z. B. „Öl (neutrales (z. B. Sonnenblumenöl))“) werden richtig erkannt.',
         ],
@@ -573,8 +576,42 @@ export const de = {
     showList: 'Als Liste anzeigen',
   },
   /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
+  receipt: {
+    title: 'Kassenbon',
+    loading: 'Kassenbon wird gelesen … ein großer Einkauf braucht bis zu einer halben Minute.',
+    failed:
+      'Diesen Bon kann die App nicht lesen. Bisher klappt es mit dem PDF aus der Kaufland-App (Bon öffnen → Teilen).',
+    summary: (date: string, count: number) => `Einkauf vom ${date} · ${count} Produkte`,
+    incomplete:
+      'Die gelesenen Beträge ergeben nicht die Summe auf dem Bon – es kann etwas fehlen. Bitte genau prüfen.',
+    withoutAi:
+      'Die KI war nicht (ganz) erreichbar. Unklare Produkte bitte selbst zuordnen – die App merkt sie sich.',
+    sectionUnclear: 'Bitte prüfen',
+    hintUnclear:
+      'Haken setzen, wenn der Vorschlag stimmt, sonst über den Stift den Artikel wählen. Ohne Haken wird die Zeile übersprungen.',
+    sectionChecked: 'Abgehakt und auf dem Bon',
+    sectionExtra: 'Nur auf dem Bon',
+    hintExtra: 'Kommt mit Haken in den Vorrat.',
+    sectionMissing: 'Abgehakt, aber nicht auf dem Bon',
+    hintMissing:
+      'Doch nicht gekauft? Mit Haken kommt es zurück auf die Liste, im Vorrat auf „leer“.',
+    newItem: 'neuer Artikel',
+    edit: (name: string) => `${name} zuordnen`,
+    confirm: (n: number) => (n === 0 ? 'Übernehmen' : `${n} übernehmen`),
+    saved: (n: number) => (n === 1 ? '1 Artikel übernommen.' : `${n} Artikel übernommen.`),
+    toList: 'Zur Einkaufsliste',
+    editTitle: 'Artikel zuordnen',
+    onReceiptAs: (name: string) => `Auf dem Bon: ${name}`,
+    itemLabel: 'Artikel',
+    quantityLabel: 'Menge',
+    cancel: 'Abbrechen',
+    apply: 'Übernehmen',
+  },
   share: {
     title: 'An Küchenzettel geteilt',
+    receiptQuestion:
+      'Ein PDF: Als Kassenbon vergleicht die App es mit dem Einkauf und trägt die Mengen ein. Gelesen wird es auf dem Handy; an die KI gehen nur Produkt- und Artikelnamen.',
+    asReceipt: 'Kassenbon abgleichen',
     question: 'Was soll damit passieren?',
     imageQuestion: 'Ein Bild – die KI liest das Rezept oder die Liste daraus. Was ist es?',
     linkOnly:

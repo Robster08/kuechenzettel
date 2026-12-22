@@ -112,6 +112,10 @@ export const purchase = sqliteTable(
     itemId: text('item_id').notNull(),
     purchasedAt: text('purchased_at').notNull(),
     purchasedBy: text('purchased_by'),
+    /** Gekaufte Menge laut Kassenbon („2 × 500 g“); null, wenn nur abgehakt. */
+    quantity: text('quantity'),
+    /** Namen auf dem Bon, einer je Zeile – daran erkennt der nächste Import den Artikel. */
+    receiptNames: text('receipt_names'),
     ...syncColumns,
   },
   (t) => [index('purchase_household_item_idx').on(t.householdId, t.itemId)],

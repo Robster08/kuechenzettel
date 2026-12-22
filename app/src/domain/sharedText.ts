@@ -15,6 +15,8 @@ export type SharedContent = {
   linkOnly: boolean;
   /** Geteiltes Bild (Screenshot, Foto): wird statt des Texts von der KI gelesen. */
   image: SharedImage | null;
+  /** Geteiltes PDF: digitaler Kassenbon (Kaufland-App). */
+  pdfUri: string | null;
 };
 
 export type SharedImage = { uri: string; mimeType: string };
@@ -28,7 +30,7 @@ const URL_PATTERN_ALL = /https?:\/\/[^\s<>"']+/gi;
 /**
  * Bereinigt, was eine andere App geteilt hat; null, wenn nichts Brauchbares dabei ist.
  * `title` ist der Betreff (Android `EXTRA_SUBJECT`), den manche Apps mitschicken. Von geteilten
- * Dateien zählt nur das erste Bild in einem lesbaren Format.
+ * Dateien zählt nur das erste PDF (Kassenbon), sonst das erste Bild in einem lesbaren Format.
  */
 export function sharedContent(input: {
   text?: string | null;
@@ -36,6 +38,8 @@ export function sharedContent(input: {
   title?: string | null;
   files?: { path: string; mimeType: string }[] | null;
 }): SharedContent | null {
+  const pdfUri =
+    input.files?.find((f) => f.mimeType.toLowerCase() === 'application/pdf')?.path ?? null;
   const file = input.files?.find((f) => IMAGE_TYPES.includes(f.mimeType.toLowerCase()));
   const image = file ? { uri: file.path, mimeType: file.mimeType.toLowerCase() } : null;
   const body = (input.text ?? '').trim();
@@ -43,13 +47,14 @@ export function sharedContent(input: {
   const text =
     title && !body.toLowerCase().includes(title.toLowerCase()) ? `${title}\n${body}` : body;
   const url = input.webUrl?.trim() || body.match(URL_PATTERN)?.[0] || null;
-  if (!text.trim() && !url && !image) return null;
+  if (!text.trim() && !url && !image && !pdfUri) return null;
   const withoutLinks = text.replace(URL_PATTERN_ALL, '').replace(/[\s\p{P}]/gu, '');
   return {
     text: text.trim() || (url ?? ''),
     url,
-    linkOnly: !image && withoutLinks === '',
+    linkOnly: !image && !pdfUri && withoutLinks === '',
     image,
+    pdfUri,
   };
 }
 
