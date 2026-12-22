@@ -52,11 +52,11 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({ root: { flex: 1 } });
 
-/** Startbildschirm erst ausblenden, wenn Sitzung und – falls angemeldet – Haushalt bekannt sind. */
+/** Startbildschirm erst ausblenden, wenn – falls angemeldet – der Haushalt bekannt ist. */
 function SplashScreenController() {
-  const { isLoading, session } = useAuth();
+  const { session } = useAuth();
   const { status } = useHousehold();
-  if (!isLoading && !(session && status === 'loading')) SplashScreen.hide();
+  if (!(session && status === 'loading')) SplashScreen.hide();
   return null;
 }
 

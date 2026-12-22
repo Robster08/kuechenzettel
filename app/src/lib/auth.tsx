@@ -5,7 +5,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { normalizeEmail, parseAuthCallback } from './authUrl';
 import { de } from './de';
-import { supabase, supabaseAnonKey, supabaseUrl } from './supabase';
+import { storedSession, supabase, supabaseAnonKey, supabaseUrl } from './supabase';
 
 /**
  * Rücksprung-Adresse für Magic Link und Google: `kuechenzettel://auth/callback`.
@@ -108,43 +108,26 @@ export function authErrorMessage(error: unknown): string {
 
 type AuthState = {
   session: Session | null;
-  /** true, bis die gespeicherte Sitzung gelesen ist (so lange bleibt der Startbildschirm). */
-  isLoading: boolean;
   signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 /**
- * Stellt die Sitzung bereit. Supabase speichert sie dauerhaft und erneuert das Token selbst;
- * ohne Netz bleibt die gespeicherte Sitzung erhalten, die App arbeitet lokal weiter.
+ * Stellt die Sitzung bereit. Supabase speichert sie dauerhaft und erneuert das Token selbst.
+ * Die App startet sofort mit der gespeicherten Sitzung und wartet nicht auf das Netz; abgemeldet
+ * ist man erst, wenn Supabase SIGNED_OUT meldet.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(Boolean(supabase));
+  const [session, setSession] = useState<Session | null>(storedSession);
 
   useEffect(() => {
     if (!supabase) return;
-    let active = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (active) setSession(data.session);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setIsLoading(false);
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // INITIAL_SESSION kommt ohne Sitzung, wenn das Token ohne Netz nicht erneuert werden konnte.
+      setSession(event === 'SIGNED_OUT' ? null : (next ?? storedSession()));
     });
-
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
+    return () => data.subscription.unsubscribe();
   }, []);
 
   async function signOut() {
@@ -152,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await client().auth.signOut({ scope: 'local' });
   }
 
-  return <AuthContext value={{ session, isLoading, signOut }}>{children}</AuthContext>;
+  return <AuthContext value={{ session, signOut }}>{children}</AuthContext>;
 }
 
 export function useAuth(): AuthState {
