@@ -122,8 +122,7 @@ Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert 
 
 Der Rezept-Import mit KI („Aus Text einfügen“) läuft über die Edge Function [`recipe-import`](supabase/functions/recipe-import). Sie nutzt Google Gemini über das private Google-Cloud-Projekt `kuechenzettel` (dasselbe wie für die Google-Anmeldung). Lokal braucht sie einen Gemini-API-Key:
 
-1. In der [Google Cloud Console](https://console.cloud.google.com) für das Projekt `kuechenzettel` die Abrechnung aktivieren (*Abrechnung* → Rechnungskonto verknüpfen). Pflicht: Apps für Nutzer in der EU dürfen laut Gemini-Bedingungen nur die kostenpflichtige Stufe nutzen; dafür werden die Texte dort nicht zum Training verwendet. Unter *Abrechnung → Budgets & Benachrichtigungen* ein Budget mit Warnung anlegen (z. B. 5 €) – Google warnt nur, es deckelt nicht hart.
-   In [Google AI Studio](https://aistudio.google.com) unter *API Keys* einen Schlüssel für das Projekt `kuechenzettel` erzeugen.
+1. In [Google AI Studio](https://aistudio.google.com) unter *API Keys* einen Schlüssel für das Projekt `kuechenzettel` erzeugen. Derzeit läuft es im kostenlosen Tarif: wenige Anfragen am Tag, und Google darf die Eingaben zum Training nutzen. Mit Abrechnung (*Set up billing*) entfällt beides; dann unter *Abrechnung → Budgets & Benachrichtigungen* ein Budget mit Warnung anlegen (Google warnt nur, es deckelt nicht hart). Hintergrund: `docs/architektur.md`.
 2. `supabase/functions/.env.example` nach `supabase/functions/.env` kopieren (macht `bootstrap.ps1`) und den Schlüssel bei `GEMINI_API_KEY=` eintragen. Die Datei ist per `.gitignore` ausgeschlossen – nie einchecken.
 3. Bei laufender Supabase im Hauptordner starten:
 
@@ -242,7 +241,7 @@ Entschlüsselte Dumps enthalten echte Haushaltsdaten: nie ins Repo, nach Gebrauc
 
 ### KI-Funktionen (Edge Functions)
 
-Einmalig den Gemini-API-Key als Secret im Supabase-Cloud-Projekt hinterlegen (eigener Schlüssel für die Produktion, im selben Google-Cloud-Projekt mit aktiver Abrechnung und Budget), danach die Funktion veröffentlichen – beides im Hauptordner, das Projekt ist bereits gelinkt:
+Einmalig den Gemini-API-Key als Secret im Supabase-Cloud-Projekt hinterlegen (eigener Schlüssel für die Produktion, im selben Google-Cloud-Projekt), danach die Funktion veröffentlichen – beides im Hauptordner, das Projekt ist bereits gelinkt:
 
 ```powershell
 npx supabase secrets set GEMINI_API_KEY=<schlüssel>

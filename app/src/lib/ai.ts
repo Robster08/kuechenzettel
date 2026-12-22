@@ -3,7 +3,6 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { parseAiList, type ParsedListItem } from '@/domain/listImport';
 import { parseAiRecipe } from '@/domain/recipeImport';
 import { parseAiSuggestions, type RecipeSuggestion } from '@/domain/recipeSuggest';
-import { parseAiReceipt, type ReceiptGuess } from '@/domain/receiptMatch';
 import type { ParsedRecipe } from '@/domain/recipeText';
 
 import { supabase } from './supabase';
@@ -60,54 +59,6 @@ export async function importListWithAi(
   const items = parseAiList(data?.list);
   if (!items) throw new Error('Unerwartete Antwort von recipe-import (Liste)');
   return items;
-}
-
-/** Ein Großeinkauf am Stück dauert fast 40 s; in Teilen parallel gefragt etwa ein Drittel davon. */
-const RECEIPT_BATCH = 20;
-
-/**
- * Produktnamen vom Kassenbon Artikeln zuordnen (kind 'receipt'). Mitgeschickt werden nur die Namen
- * und der Katalog, nicht das PDF: keine Preise, kein Markt, keine Zahlungsdaten. Wirft nie: Was
- * nicht geklappt hat, fehlt im Ergebnis (`complete` = false) und wird von Hand zugeordnet.
- */
-export async function matchReceiptWithAi(
-  receiptNames: string[],
-  catalogNames: string[],
-): Promise<{ guesses: Map<string, ReceiptGuess>; complete: boolean }> {
-  const batches: string[][] = [];
-  for (let i = 0; i < receiptNames.length; i += RECEIPT_BATCH) {
-    batches.push(receiptNames.slice(i, i + RECEIPT_BATCH));
-  }
-  const results = await Promise.allSettled(batches.map((b) => matchReceiptBatch(b, catalogNames)));
-  const guesses = new Map<string, ReceiptGuess>();
-  let complete = true;
-  for (const result of results) {
-    if (result.status === 'fulfilled') result.value.forEach((g, name) => guesses.set(name, g));
-    else {
-      complete = false;
-      console.warn('KI-Zuordnung fehlgeschlagen', result.reason);
-    }
-  }
-  return { guesses, complete };
-}
-
-async function matchReceiptBatch(
-  receiptNames: string[],
-  catalogNames: string[],
-): Promise<Map<string, ReceiptGuess>> {
-  if (!supabase) throw new Error('Supabase ist nicht eingerichtet');
-  const { data, error } = await supabase.functions.invoke<{ receipt?: unknown }>('recipe-import', {
-    body: {
-      text: receiptNames.map((name, i) => `${i + 1}. ${name}`).join('\n'),
-      catalog: catalogNames,
-      kind: 'receipt',
-    },
-    timeout: TIMEOUT_MS,
-  });
-  if (error) throw error;
-  const guesses = parseAiReceipt(data?.receipt, receiptNames);
-  if (!guesses) throw new Error('Unerwartete Antwort von recipe-import (Kassenbon)');
-  return guesses;
 }
 
 /** Warum „Was koche ich?“ nicht geklappt hat – für eine verständliche Meldung. */

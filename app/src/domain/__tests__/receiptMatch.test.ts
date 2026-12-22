@@ -4,7 +4,6 @@ import {
   joinReceiptNames,
   matchReceipt,
   notOnReceipt,
-  parseAiReceipt,
   purchaseForReceipt,
   purchasesFromEntries,
   purchaseWindow,
@@ -34,111 +33,56 @@ const bought = (over: Partial<BoughtItem>): BoughtItem => ({
   ...over,
 });
 
-describe('parseAiReceipt', () => {
-  it('ordnet über die Nummer zu und übergeht unbekannte Nummern', () => {
-    const guesses = parseAiReceipt(
-      {
-        items: [
-          { index: 2, name: ' Milch ', household: true },
-          { index: 1, name: 'Geschenkpapier', household: false },
-          { index: 9, name: 'Erfunden', household: true },
-        ],
-      },
-      ['Geschenkpapier', 'KLC H-Milch'],
-    );
-    expect([...(guesses ?? [])]).toEqual([
-      ['KLC H-Milch', { name: 'Milch', household: true }],
-      ['Geschenkpapier', { name: 'Geschenkpapier', household: false }],
-    ]);
-  });
-
-  it('lehnt eine falsche Form ab', () => {
-    expect(parseAiReceipt({ items: [{ name: 'Milch' }] }, ['Milch'])).toBeNull();
-    expect(parseAiReceipt(null, [])).toBeNull();
-  });
-});
-
 describe('matchReceipt', () => {
-  it('frühere Zuordnung schlägt die KI', () => {
-    const [e] = matchReceipt(
-      [line('Raclette Natur')],
+  const match = (names: string[], known = new Map<string, string>()) =>
+    matchReceipt(
+      names.map((n) => line(n)),
       catalog,
-      new Map([['Raclette Natur', 'raclette']]),
-      new Map([['Raclette Natur', { name: 'Milch', household: true }]]),
-    );
-    expect(e).toMatchObject({ itemId: 'raclette', name: 'Raclette-Käse', selected: true });
-  });
+      known,
+    ).map((e) => [e.itemId, e.name, e.selected]);
 
-  it('Vorschläge ohne Ähnlichkeit zum Bon-Namen sind nicht vorausgewählt', () => {
-    const guess = (name: string) => ({ name, household: true });
-    const entries = matchReceipt(
-      [line('Abk. Rot.Cuv.'), line('K.Magerquark'), line('Kräuter Schnittl. 20g'), line('KBio.Ei')],
-      catalog,
-      new Map(),
-      new Map([
-        ['Abk. Rot.Cuv.', guess('Milch')],
-        ['K.Magerquark', guess('Quark')],
-        ['Kräuter Schnittl. 20g', guess('Schnittlauch')],
-        ['KBio.Ei', guess('Ei')],
-      ]),
-    );
-    expect(entries.map((e) => [e.name, e.selected, e.doubtful])).toEqual([
-      ['Milch', false, true],
-      ['Quark', true, false],
-      ['Schnittlauch', true, false],
-      ['Ei', true, false],
+  it('frühere Zuordnung schlägt den Namen; ein gelöschter Artikel zählt nicht', () => {
+    expect(match(['Milch'], new Map([['Milch', 'raclette']]))).toEqual([
+      ['raclette', 'Raclette-Käse', true],
     ]);
+    expect(match(['Foo'], new Map([['Foo', 'weg']]))).toEqual([[null, 'Foo', false]]);
   });
 
-  it('Beiwörter machen ein anderes Produkt, Einzahl/Mehrzahl nicht', () => {
-    const entries = matchReceipt(
-      [line('getr.Zitrone'), line('Zitronen')],
-      catalog,
-      new Map(),
-      new Map([
-        ['getr.Zitrone', { name: 'getrocknete Zitrone', household: true }],
-        ['Zitronen', { name: 'Zitronen', household: true }],
-      ]),
-    );
-    expect(entries.map((e) => [e.itemId, e.name])).toEqual([
-      [null, 'Getrocknete Zitrone'],
-      ['zitrone', 'Zitrone'],
-    ]);
-  });
-
-  it('eine Zuordnung zu einem gelöschten Artikel zählt nicht', () => {
-    const [e] = matchReceipt([line('Foo')], catalog, new Map([['Foo', 'weg']]), new Map());
-    expect(e).toMatchObject({ itemId: null, name: '', selected: false });
-  });
-
-  it('KI: Katalogartikel, neuer Artikel, nichts für den Haushalt, unklar', () => {
-    const entries = matchReceipt(
-      [line('KLC H-Milch'), line('LM Dinkelmehl'), line('Geschenkpapier'), line('Abc')],
-      catalog,
-      new Map(),
-      new Map([
-        ['KLC H-Milch', { name: 'Milch', household: true }],
-        ['LM Dinkelmehl', { name: 'Dinkelmehl', household: true }],
-        ['Geschenkpapier', { name: 'Geschenkpapier', household: false }],
-        ['Abc', { name: '', household: true }],
-      ]),
-    );
-    expect(entries.map((e) => [e.itemId, e.name, e.selected])).toEqual([
+  it('gleicher Name: Eigenmarke, Packungsgröße und Mehrzahl stören nicht', () => {
+    expect(match(['Zitronen 400g KBio', 'K.Milch', 'KBio.Milch'])).toEqual([
+      ['zitrone', 'Zitrone', true],
       ['milch', 'Milch', true],
-      [null, 'Dinkelmehl', true],
-      [null, 'Geschenkpapier', false],
-      [null, '', false],
+      ['milch', 'Milch', true],
     ]);
   });
 
-  it('ohne KI: Eigenmarke und Packungsgröße stören nicht', () => {
-    const entries = matchReceipt(
-      [line('Zitronen 400g KBio'), line('K.Milch'), line('KBio.Milch'), line('Kabeljau')],
-      catalog,
-      new Map(),
-      new Map(),
-    );
-    expect(entries.map((e) => e.itemId)).toEqual(['zitrone', 'milch', 'milch', null]);
+  it('steckt ein Artikel im Namen, ist er nur ein Vorschlag', () => {
+    expect(match(['KLC H-Milch', 'getr.Zitronen', 'getrocknete Zitrone'])).toEqual([
+      ['milch', 'Milch', false],
+      ['zitrone', 'Zitrone', false],
+      ['zitrone', 'Zitrone', false],
+    ]);
+  });
+
+  it('Teile zusammengesetzter Wörter zählen nicht', () => {
+    expect(match(['K.Buttermilch 500g', 'Milchreis'])).toEqual([
+      [null, 'Buttermilch', false],
+      [null, 'Milchreis', false],
+    ]);
+  });
+
+  it('der längste enthaltene Artikel gewinnt', () => {
+    const more = [...catalog, { id: 'kokos', name: 'Kokosmilch', nameNormalized: 'kokosmilch' }];
+    expect(matchReceipt([line('Bio Kokosmilch Do.')], more, new Map())[0].itemId).toBe('kokos');
+  });
+
+  it('Unbekanntes wird als neuer Artikel ohne Marke und Größe vorgeschlagen', () => {
+    expect(match(['K.Schlagsahne', 'Rosinenbrötchen', 'Rosmarin 20g', '500g'])).toEqual([
+      [null, 'Schlagsahne', false],
+      [null, 'Rosinenbrötchen', false],
+      [null, 'Rosmarin', false],
+      [null, '500g', false],
+    ]);
   });
 });
 

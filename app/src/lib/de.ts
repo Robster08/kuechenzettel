@@ -280,7 +280,8 @@ export const de = {
       {
         date: '22.12.2026',
         items: [
-          'Kassenbon abgleichen: Den digitalen Bon aus der Kaufland-App an Küchenzettel teilen – die App trägt die gekauften Mengen ein, ergänzt Spontankäufe im Vorrat und zeigt, was abgehakt war, aber nicht auf dem Bon steht. Kommt mit dem nächsten App-Update.',
+          'Kassenbon abgleichen: Den digitalen Bon aus der Kaufland-App an Küchenzettel teilen – die App trägt die gekauften Mengen ein, ergänzt Spontankäufe im Vorrat und zeigt, was abgehakt war, aber nicht auf dem Bon steht. Beim ersten Bon bestätigt ihr die Zuordnung, danach merkt sie sich die App. Kommt mit dem nächsten App-Update.',
+          'Ohne Netz startet die App jetzt immer mit eurer Liste – vorher konnte nach längerer Pause die Anmeldeseite erscheinen.',
           'Rezept aus Link: Klappt jetzt auch, wenn die App zum Link noch den Titel mitschickt (z. B. Chefkoch).',
           'Rezept-Import: Zutaten mit doppelten Klammern (z. B. „Öl (neutrales (z. B. Sonnenblumenöl))“) werden richtig erkannt.',
         ],
@@ -578,17 +579,15 @@ export const de = {
   /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
   receipt: {
     title: 'Kassenbon',
-    loading: 'Kassenbon wird gelesen … ein großer Einkauf braucht bis zu einer halben Minute.',
+    loading: 'Kassenbon wird gelesen …',
     failed:
       'Diesen Bon kann die App nicht lesen. Bisher klappt es mit dem PDF aus der Kaufland-App (Bon öffnen → Teilen).',
     summary: (date: string, count: number) => `Einkauf vom ${date} · ${count} Produkte`,
     incomplete:
       'Die gelesenen Beträge ergeben nicht die Summe auf dem Bon – es kann etwas fehlen. Bitte genau prüfen.',
-    withoutAi:
-      'Die KI war nicht (ganz) erreichbar. Unklare Produkte bitte selbst zuordnen – die App merkt sie sich.',
     sectionUnclear: 'Bitte prüfen',
     hintUnclear:
-      'Haken setzen, wenn der Vorschlag stimmt, sonst über den Stift den Artikel wählen. Ohne Haken wird die Zeile übersprungen.',
+      'Haken setzen, wenn der Vorschlag stimmt, sonst über den Stift ändern – die App merkt es sich für den nächsten Bon. Ohne Haken wird die Zeile übersprungen.',
     sectionChecked: 'Abgehakt und auf dem Bon',
     sectionExtra: 'Nur auf dem Bon',
     hintExtra: 'Kommt mit Haken in den Vorrat.',
@@ -610,7 +609,7 @@ export const de = {
   share: {
     title: 'An Küchenzettel geteilt',
     receiptQuestion:
-      'Ein PDF: Als Kassenbon vergleicht die App es mit dem Einkauf und trägt die Mengen ein. Gelesen wird es auf dem Handy; an die KI gehen nur Produkt- und Artikelnamen.',
+      'Ein PDF: Als Kassenbon vergleicht die App es mit dem Einkauf und trägt die Mengen ein. Der Bon bleibt auf dem Handy.',
     asReceipt: 'Kassenbon abgleichen',
     question: 'Was soll damit passieren?',
     imageQuestion: 'Ein Bild – die KI liest das Rezept oder die Liste daraus. Was ist es?',

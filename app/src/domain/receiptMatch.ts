@@ -9,95 +9,72 @@ import { resolveIngredient } from './recipeText';
 
 type CatalogItem = { id: string; name: string; nameNormalized: string };
 
-/** Vorschlag der KI zu einem Bon-Namen; `name` leer = unklar. */
-export type ReceiptGuess = { name: string; household: boolean };
-
 /** Eine Zeile der Prüfansicht. */
 export type ReceiptEntry = ReceiptLine & {
-  /** Katalogartikel; null = neuer Artikel mit `name` (leer = noch nicht zugeordnet). */
+  /** Katalogartikel; null = neuer Artikel mit `name` vom Bon. */
   itemId: string | null;
   name: string;
   selected: boolean;
-  /** Vorschlag der KI, der dem Bon-Namen nicht ähnelt: erst ansehen, dann übernehmen. */
+  /** Nur ein Vorschlag: erst ansehen, dann übernehmen. */
   doubtful?: boolean;
 };
 
-const MAX_NAME = 80;
 const MAX_QUANTITY = 120;
 /** Grenze der Spalte `purchase.receipt_names`. */
 const MAX_RECEIPT_NAMES = 2000;
-
-/** Antwort der Edge Function (kind 'receipt') prüfen; null, wenn die Form nicht stimmt. */
-export function parseAiReceipt(
-  value: unknown,
-  receiptNames: string[],
-): Map<string, ReceiptGuess> | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const raw = (value as Record<string, unknown>).items;
-  if (!Array.isArray(raw)) return null;
-  const guesses = new Map<string, ReceiptGuess>();
-  for (const entry of raw as unknown[]) {
-    if (typeof entry !== 'object' || entry === null) return null;
-    const { index, name, household } = entry as Record<string, unknown>;
-    if (typeof index !== 'number' || typeof name !== 'string') return null;
-    const receiptName = receiptNames[index - 1];
-    if (receiptName === undefined || name.trim().length > MAX_NAME) continue;
-    guesses.set(receiptName, { name: name.trim(), household: household !== false });
-  }
-  return guesses;
-}
 
 /** Eigenmarken von Kaufland am Anfang („K.“, „KLC “, „KBio.“) und Packungsgrößen am Ende. */
 const BRAND = /^(?:K\.(?:Prem\.)?|K(?:LC|Bio|Gold|Pur)[. ])\s*/;
 const PACK_AND_AFTER = /\s*(?:\d+\s?x\s?)?\d+(?:,\d+)?\s?(?:kg|g|ml|l)(?![a-zäöüß0-9]).*$/i;
 
 /**
- * Haben Bon-Name und Vorschlag ein Stück Text gemeinsam (vier Buchstaben, bei kurzen Namen den
- * ganzen)? „Magerquark“ → „Quark“ ja, „Abk. Rot.Cuv.“ → „Apfelsaft“ nein. Gerade das
- * Ersatzmodell der KI rät bei Kürzeln – und eine falsche Zuordnung würde sich die App merken.
+ * Längster Artikelname, der als eigenes Wort im Bon-Namen steht („Gurken St“ → Gurke). Teile
+ * zusammengesetzter Wörter zählen nicht: Fleischsalat ist kein Salat. Auch so nur ein Vorschlag –
+ * „Kartoffel Gnocchi“ sind keine Kartoffeln.
  */
-function looksAlike(receiptName: string, name: string): boolean {
-  const on = normalizeItemName(receiptName);
-  const guess = normalizeItemName(name);
-  const length = Math.min(4, guess.length);
-  for (let i = 0; i + length <= guess.length; i++) {
-    if (on.includes(guess.slice(i, i + length))) return true;
+function containedItem(receiptName: string, catalog: CatalogItem[]): CatalogItem | undefined {
+  const words = (text: string) => ` ${normalizeItemName(text).replace(/[^a-zäöüß]+/g, ' ')} `;
+  const on = words(receiptName);
+  let best: CatalogItem | undefined;
+  for (const item of catalog) {
+    // Einzahl und Mehrzahl gelten gleich: „Kartoffeln“ ↔ „Kartoffel“.
+    const singular = words(item.name).trim().replace(/n$/, '');
+    if (singular.length < 3 || !(on.includes(` ${singular} `) || on.includes(` ${singular}n `))) {
+      continue;
+    }
+    if (!best || item.nameNormalized.length > best.nameNormalized.length) best = item;
   }
-  return false;
+  return best;
 }
 
 /**
- * Zuordnung in dieser Reihenfolge: Artikel vom letzten Bon mit demselben Namen (`known`) → KI →
- * gleicher Name im Katalog. Vorausgewählt ist nur, was glaubhaft zugeordnet ist und zum Haushalt
- * gehört; der Rest wartet darauf, dass jemand ihn ansieht.
+ * Zuordnung in dieser Reihenfolge: Artikel vom letzten Bon mit demselben Namen (`known`) → gleicher
+ * Name im Katalog → Artikel als Wort im Bon-Namen → neuer Artikel mit dem Namen vom Bon.
+ * Vorausgewählt sind nur die ersten beiden; den Rest bestätigt jemand, denn die App merkt es sich.
  */
 export function matchReceipt(
   lines: ReceiptLine[],
   catalog: CatalogItem[],
   known: Map<string, string>,
-  guesses: Map<string, ReceiptGuess>,
 ): ReceiptEntry[] {
   const byId = new Map(catalog.map((i) => [i.id, i]));
   return lines.map((line) => {
-    const remembered = byId.get(known.get(line.receiptName) ?? '');
-    if (remembered) {
-      return { ...line, itemId: remembered.id, name: remembered.name, selected: true };
-    }
-    const guess = guesses.get(line.receiptName);
-    if (guess?.name) {
-      // Anders als im Rezept ist ein Beiwort hier ein anderes Produkt: „getrocknete Tomaten“ sind
-      // keine „Tomaten“. Nur ein Treffer ohne weggelassene Wörter zählt.
-      const resolved = resolveIngredient(guess.name, catalog);
-      const itemId = resolved.extra ? null : resolved.itemId;
-      const name = itemId ? resolved.name : displayItemName(guess.name);
-      const doubtful = !looksAlike(line.receiptName, name);
-      return { ...line, itemId, name, selected: guess.household && !doubtful, doubtful };
-    }
     const plain = line.receiptName.replace(BRAND, '').replace(PACK_AND_AFTER, '').trim();
+    // Anders als im Rezept ist ein Beiwort hier ein anderes Produkt: „getrocknete Tomaten“ sind
+    // keine „Tomaten“. Nur ein Treffer ohne weggelassene Wörter (`extra`) ist sicher.
     const resolved = resolveIngredient(plain, catalog);
-    return resolved.itemId
-      ? { ...line, itemId: resolved.itemId, name: resolved.name, selected: true }
-      : { ...line, itemId: null, name: '', selected: false };
+    const sure =
+      byId.get(known.get(line.receiptName) ?? '') ??
+      (resolved.extra ? undefined : byId.get(resolved.itemId ?? ''));
+    if (sure) return { ...line, itemId: sure.id, name: sure.name, selected: true };
+    const guess = containedItem(line.receiptName, catalog);
+    return {
+      ...line,
+      itemId: guess?.id ?? null,
+      name: guess?.name ?? displayItemName(plain || line.receiptName),
+      selected: false,
+      doubtful: true,
+    };
   });
 }
 

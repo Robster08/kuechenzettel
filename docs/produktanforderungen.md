@@ -230,8 +230,8 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 **K7 Kassenbon abgleichen**
 *Als Nutzer möchte ich nach dem Einkauf die tatsächlich gekauften Mengen festhalten, ohne sie abzutippen.*
 - [x] Digitalen Kassenbon (PDF, z. B. aus der Kaufland-App) an Küchenzettel teilen → Prüfansicht: abgehakt und auf dem Bon, nur auf dem Bon, abgehakt aber nicht auf dem Bon, unklar.
-- [x] Das PDF wird auf dem Handy gelesen; an die KI gehen nur Produktnamen und Artikelnamen – keine Preise, kein Markt, keine Zahlungsdaten.
-- [x] Einmal bestätigte Zuordnungen merkt sich die App; ohne KI werden unklare Produkte von Hand zugeordnet.
+- [x] Das PDF wird auf dem Handy gelesen und ohne KI ausgewertet. Preise, Markt und Zahlungsdaten werden nicht gespeichert.
+- [x] Die App schlägt je Produkt einen Artikel vor (gleicher Name oder als Wort enthalten, sonst neuer Artikel); unsichere Vorschläge müssen bestätigt werden. Bestätigtes merkt sie sich für den nächsten Bon.
 - [x] Gespeichert wird erst nach Bestätigung; derselbe Bon zweimal geteilt legt nichts doppelt an.
 - [x] Die Menge steht beim Kauf („Zuletzt gekauft: 2 Stück am …“ in der Vorratsansicht), nicht als Bestand.
 

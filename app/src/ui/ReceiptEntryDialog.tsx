@@ -33,7 +33,6 @@ export function ReceiptEntryDialog({ entry, catalog, onSave, onDismiss }: Props)
           <TextInput
             mode="outlined"
             dense
-            autoFocus={!entry.name}
             label={de.receipt.itemLabel}
             value={name}
             onChangeText={setName}
