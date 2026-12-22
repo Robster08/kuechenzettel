@@ -173,6 +173,8 @@ describe('parseIngredientLine', () => {
     ['2x Eier', 'Eier', '2'],
     ['Eier Größe M', 'Eier Größe M', ''],
     ['3 Lauchstangen', 'Lauchstangen', '3'],
+    ['6 EL Öl (neutrales (z.B. Sonnenblumenöl))', 'Öl', '6 EL, neutrales (z.B. Sonnenblumenöl)'],
+    ['200 g Mehl )', 'Mehl', '200 g'],
   ])('%s → %s / %s', (line, name, quantity) => {
     expect(parseIngredientLine(line)).toEqual([{ name, quantity, optional: false }]);
   });

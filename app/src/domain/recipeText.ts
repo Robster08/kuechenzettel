@@ -281,10 +281,13 @@ export function parseIngredientLine(line: string): ParsedIngredient[] {
     }
   }
 
-  text = text.replace(/\(([^)]*)\)/g, (_, inner: string) => {
+  // Auch mit Klammer in der Klammer (Chefkoch: „Öl (neutrales (z.B. Sonnenblumenöl))“).
+  text = text.replace(/\(((?:[^()]|\([^()]*\))*)\)/g, (_, inner: string) => {
     if (inner.trim()) extras.unshift(inner.trim());
     return ' ';
   });
+  // Übrig gebliebene einzelne Klammern gehören nicht in den Artikelnamen.
+  text = squash(text.replace(/[()]/g, ' '));
   const comma = /\s*(?:,|\s[–-]\s)\s*/.exec(text);
   if (comma) {
     const rest = text.slice(comma.index + comma[0].length).trim();

@@ -279,6 +279,7 @@ export const de = {
         date: '22.12.2026',
         items: [
           'Rezept aus Link: Klappt jetzt auch, wenn die App zum Link noch den Titel mitschickt (z. B. Chefkoch).',
+          'Rezept-Import: Zutaten mit doppelten Klammern (z. B. „Öl (neutrales (z. B. Sonnenblumenöl))“) werden richtig erkannt.',
         ],
       },
       {
