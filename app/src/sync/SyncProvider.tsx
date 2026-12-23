@@ -50,7 +50,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const [online, setOnline] = useState(true);
   const [failures, setFailures] = useState(0);
-  const { pending } = useOutboxCounts();
+  const { pending } = useOutboxCounts(householdId ?? '');
   const runRef = useRef<(mode: Mode) => Promise<void>>(async () => {});
 
   useEffect(() => {

@@ -1,7 +1,8 @@
 /** Sync-Engine auf einer echten SQLite-Datenbank gegen einen nachgebauten Server. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { category, item, pantryItem, purchase, recipe, shoppingItem } from '@/db/schema';
+import { db } from '@/db/client';
+import { category, item, outbox, pantryItem, purchase, recipe, shoppingItem } from '@/db/schema';
 import { addItemToList, addTextToList, checkOff, setShoppingNote } from '@/db/shopping';
 import { perItemId } from '@/domain/ids';
 import { FakeServer } from '@/testing/fakeServer';
@@ -259,7 +260,7 @@ describe('Derselbe neue Artikel auf beiden Geräten', () => {
     expect(outboxEntries()).toEqual([]);
     expect(rowsOf(item).map((r) => r.id)).toEqual([SERVER_ITEM]);
     // Die eigenen Änderungen haben den Zusammenschluss überstanden, lokal wie auf dem Server.
-    const listed = { id: listId(SERVER_ITEM), state: 'done', note: '2 Dosen' };
+    const listed = { id: listId(SERVER_ITEM), state: 'done', note: '1 Dose; 2 Dosen' };
     const stocked = { id: stockId(SERVER_ITEM), status: 'available' };
     expect(rowsOf(shoppingItem)).toMatchObject([{ ...listed, itemId: SERVER_ITEM }]);
     expect(rowsOf(pantryItem)).toMatchObject([{ ...stocked, itemId: SERVER_ITEM }]);
@@ -269,26 +270,116 @@ describe('Derselbe neue Artikel auf beiden Geräten', () => {
   });
 });
 
-/**
- * Bekannte Lücken aus dem Review vom 23.12.2026: So soll es sein, so ist es noch nicht. `it.failing`
- * wird rot, sobald die Lücke behoben ist – dann `failing` entfernen.
- */
-describe('Bekannte Lücken', () => {
-  it.failing('sendet nach einem vorübergehenden Serverfehler erneut', async () => {
-    givenItem('Milch');
-    mockServer.rejectWith = () => ({ code: '40P01', message: 'deadlock detected' });
-    await enqueueSync(HH, 'push');
-    mockServer.rejectWith = null;
-    await enqueueSync(HH, 'push');
-    expect(mockServer.table('item').size).toBe(1);
+describe('Mengen gleichzeitig ergänzen', () => {
+  /** „Milch“ kennen beide Geräte schon; das andere setzt sie mit `note` auf die Liste. */
+  async function givenSharedMilk() {
+    const milk = givenItem('Milch');
+    await enqueueSync(HH, 'full');
+    return milk;
+  }
+  const otherAdds = (milk: string, note: string | null) =>
+    mockServer.write('shopping_item', {
+      id: listId(milk),
+      household_id: HH,
+      item_id: milk,
+      state: 'open',
+      note,
+      source: 'manual',
+    });
+  const notes = (milk: string) => [
+    rowOf(shoppingItem, listId(milk))?.note,
+    mockServer.table('shopping_item').get(listId(milk))?.note,
+  ];
+
+  it('behält beide, wenn beide den Artikel neu auf die Liste setzen', async () => {
+    const milk = await givenSharedMilk();
+    otherAdds(milk, '1 l');
+    addItemToList(actor, milk, '2 l');
+    await enqueueSync(HH, 'full');
+    expect(notes(milk)).toEqual(['1 l; 2 l', '1 l; 2 l']);
   });
 
-  it.failing('verliert nichts, wenn sich zwischendurch ein anderer Haushalt anmeldet', async () => {
+  it('behält beide, wenn beide einen offenen Eintrag ergänzen', async () => {
+    const milk = await givenSharedMilk();
+    addItemToList(actor, milk, '1 l');
+    await enqueueSync(HH, 'full');
+    otherAdds(milk, '1 l; 2 l');
+    addItemToList(actor, milk, '3 l');
+    await enqueueSync(HH, 'full');
+    expect(notes(milk)).toEqual(['1 l; 2 l; 3 l', '1 l; 2 l; 3 l']);
+  });
+
+  it('löscht die Menge des anderen nicht durch Hinzufügen ohne Menge', async () => {
+    const milk = await givenSharedMilk();
+    otherAdds(milk, '1 l');
+    addItemToList(actor, milk, null);
+    await enqueueSync(HH, 'full');
+    expect(notes(milk)).toEqual(['1 l', '1 l']);
+  });
+
+  it('nimmt nach dem Abhaken nur die neue Menge', async () => {
+    const milk = await givenSharedMilk();
+    addItemToList(actor, milk, '1 l');
+    checkOff(actor, listId(milk));
+    addItemToList(actor, milk, '2 l');
+    await enqueueSync(HH, 'full');
+    expect(notes(milk)).toEqual(['2 l', '2 l']);
+  });
+
+  it('überschreibt weiterhin, wenn jemand die Menge von Hand ändert', async () => {
+    const milk = await givenSharedMilk();
+    addItemToList(actor, milk, '1 l');
+    setShoppingNote(listId(milk), '5 l');
+    await enqueueSync(HH, 'full');
+    expect(notes(milk)).toEqual(['5 l', '5 l']);
+  });
+
+  it('zeigt eine noch nicht gesendete Ergänzung auch nach dem Abholen', async () => {
+    const milk = await givenSharedMilk();
+    otherAdds(milk, '1 l');
+    beforePullOf('shopping_item', () => addItemToList(actor, milk, '2 l'));
+    await enqueueSync(HH, 'full');
+    expect(outboxEntries()).toHaveLength(1);
+    expect(rowOf(shoppingItem, listId(milk))?.note).toBe('1 l; 2 l');
+  });
+});
+
+describe('Nichts geht verloren', () => {
+  it('sendet nach einem vorübergehenden Serverfehler alles erneut', async () => {
     const milk = givenItem('Milch');
+    addItemToList(actor, milk, '1 l');
+    mockServer.transientError = { code: '40P01', message: 'deadlock detected' };
+    await expect(enqueueSync(HH, 'push')).rejects.toMatchObject({ code: '40P01' });
+    expect(outboxEntries()).toMatchObject([{ error: null }, { error: null }]);
+    mockServer.transientError = null;
+    await enqueueSync(HH, 'push');
+    expect(mockServer.table('shopping_item').size).toBe(1);
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it('hält Änderungen zurück, solange ein anderer Haushalt angemeldet ist', async () => {
     const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const milk = givenItem('Milch');
+    addItemToList(actor, milk, null);
+    checkOff(actor, listId(milk));
+    const own = outboxEntries().length;
+    expect(outboxEntries().every((e) => e.householdId === HH)).toBe(true);
+
     mockServer.household = other;
+    const theirs = givenItem('Reis', { householdId: other });
     await enqueueSync(other, 'push');
+    expect([...mockServer.table('item').keys()]).toEqual([theirs]);
+    expect(outboxEntries()).toHaveLength(own);
+
     mockServer.household = HH;
+    await enqueueSync(HH, 'push');
+    expect([...mockServer.table('item').keys()]).toEqual([theirs, milk]);
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it('sendet auch Einträge, die eine ältere App ohne Haushalt geschrieben hat', async () => {
+    const milk = givenItem('Milch');
+    db.update(outbox).set({ householdId: null }).run();
     await enqueueSync(HH, 'push');
     expect([...mockServer.table('item').keys()]).toEqual([milk]);
   });

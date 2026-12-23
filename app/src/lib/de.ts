@@ -183,6 +183,10 @@ export const de = {
     signOut: 'Abmelden',
     signOutConfirmTitle: 'Abmelden?',
     signOutConfirmText: 'Du kannst dich jederzeit wieder anmelden.',
+    signOutPendingText: (count: number) =>
+      count === 1
+        ? '1 Änderung ist noch nicht übertragen. Sie bleibt auf diesem Handy und wird erst gesendet, wenn du dich hier wieder anmeldest.'
+        : `${count} Änderungen sind noch nicht übertragen. Sie bleiben auf diesem Handy und werden erst gesendet, wenn du dich hier wieder anmeldest.`,
     cancel: 'Abbrechen',
     errors: {
       invalidEmail: 'Bitte eine gültige E-Mail-Adresse eingeben.',
@@ -280,6 +284,8 @@ export const de = {
       {
         date: '23.12.2026',
         items: [
+          'Mengen: Setzt ihr beide gleichzeitig denselben Artikel auf die Liste, bleiben beide Mengen erhalten („1 l; 2 l“).',
+          'Abmelden: Die App sagt euch vorher, wenn noch Änderungen nicht übertragen sind.',
           'Abgleich: Legt ihr beide gleichzeitig denselben neuen Artikel an, bleibt der Abgleich nicht mehr hängen.',
           'Kassenbon teilen: Der Bildschirm bleibt nach dem Teilen aus der Kaufland-App nicht mehr leer.',
           'Kassenbon: Die KI ordnet abgekürzte Produktnamen zu, ihr müsst nur noch wenige bestätigen.',

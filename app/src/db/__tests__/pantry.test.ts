@@ -8,6 +8,7 @@ import {
   givenGroup,
   givenItem,
   listId,
+  outboxEntries,
   outboxVersusDb,
   rowOf,
   rowsOf,
@@ -63,6 +64,8 @@ describe('Status und Einkaufsliste (C3)', () => {
     const rice = givenStock('Reis');
     changePantryStatus(actor, stockId(rice), 'empty');
     expect(rowOf(shoppingItem, listId(rice))).toMatchObject({ state: 'open', source: 'pantry' });
+    // Hat das andere Gerät gerade eine Menge eingetragen, bleibt sie stehen.
+    expect(outboxEntries().at(-1)?.fields).toMatchObject({ note_append: null });
     changePantryStatus(actor, stockId(rice), 'available');
     expect(rowOf(shoppingItem, listId(rice))?.state).toBe('removed');
   });

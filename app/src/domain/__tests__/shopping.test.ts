@@ -12,6 +12,7 @@ import {
   editDistance,
   groupByCategory,
   importUndoChange,
+  noteAfterAdd,
   pantryEffectOfCheckOff,
   parseQuickInput,
   searchItems,
@@ -118,6 +119,14 @@ describe('appendNote', () => {
     expect(appendNote('2 l', null)).toBe('2 l');
     expect(appendNote('200 g', 'Lasagne')).toBe('200 g; Lasagne');
     expect(appendNote('200 g; Lasagne', 'Lasagne')).toBe('200 g; Lasagne');
+    expect(appendNote('1 l', '1 l; 2 l;')).toBe('1 l; 2 l');
+  });
+
+  it('ergänzt nur offene Einträge', () => {
+    expect(noteAfterAdd({ state: 'open', note: '1 l' }, '2 l')).toBe('1 l; 2 l');
+    expect(noteAfterAdd({ state: 'done', note: '1 l' }, '2 l')).toBe('2 l');
+    expect(noteAfterAdd({ state: 'done', note: '1 l' }, null)).toBeNull();
+    expect(noteAfterAdd(null, '2 l')).toBe('2 l');
   });
 });
 

@@ -48,7 +48,7 @@ export default function SettingsScreen() {
   const { session, signOut } = useAuth();
   const { household } = useHousehold();
   const catalog = useCatalogCounts(household?.id ?? '');
-  const outboxCounts = useOutboxCounts();
+  const outboxCounts = useOutboxCounts(household?.id ?? '');
   const profile = useHouseholdProfile(household?.id ?? '');
   const [showAddedBy, setShowAddedBy] = useShowAddedBy();
   const [shoppingView, setShoppingView] = useShoppingView();
@@ -82,7 +82,12 @@ export default function SettingsScreen() {
   }
 
   function confirmSignOut() {
-    Alert.alert(de.auth.signOutConfirmTitle, de.auth.signOutConfirmText, [
+    // Nicht Übertragenes bleibt auf dem Gerät und geht erst nach erneuter Anmeldung raus.
+    const text =
+      outboxCounts.pending > 0
+        ? de.auth.signOutPendingText(outboxCounts.pending)
+        : de.auth.signOutConfirmText;
+    Alert.alert(de.auth.signOutConfirmTitle, text, [
       { text: de.auth.cancel, style: 'cancel' },
       { text: de.auth.signOut, style: 'destructive', onPress: () => void signOut() },
     ]);

@@ -398,11 +398,12 @@ function addInTx(
       shoppingItem,
       [{ id, householdId: actor.householdId, itemId, ...opened, createdAt: now, updatedAt: now }],
       now,
+      { appendNote: note },
     );
   } else if (decision.kind === 'reopen') {
-    updateWithOutbox(tx, shoppingItem, id, opened, now);
+    updateWithOutbox(tx, shoppingItem, id, opened, now, { appendNote: note });
   } else if (decision.noteChanged) {
-    updateWithOutbox(tx, shoppingItem, id, { note: decision.note }, now);
+    updateWithOutbox(tx, shoppingItem, id, { note: decision.note }, now, { appendNote: note });
   }
 
   return {

@@ -445,10 +445,8 @@ function addIngredientsInTx(
       .from(shoppingItem)
       .where(eq(shoppingItem.id, id))
       .all();
-    const change = recipeListChange(
-      existing ?? null,
-      recipeNote(scaleQuantity(row.quantity, factor), head.title),
-    );
+    const note = recipeNote(scaleQuantity(row.quantity, factor), head.title);
+    const change = recipeListChange(existing ?? null, note);
     if (change.kind === 'create') {
       insertWithOutbox(
         tx,
@@ -468,6 +466,7 @@ function addIngredientsInTx(
           },
         ],
         now,
+        { appendNote: note },
       );
     } else if (change.kind === 'update') {
       const reopened = change.changes.state === 'open';
@@ -484,6 +483,7 @@ function addIngredientsInTx(
             : {}),
         },
         now,
+        'note' in change.changes ? { appendNote: note } : {},
       );
     }
     done.add(row.itemId);

@@ -11,6 +11,7 @@ import { insertWithOutbox } from '@/db/outbox';
 import { category, item, outbox, storageLocation, syncedTables } from '@/db/schema';
 import { newId, perItemId } from '@/domain/ids';
 import { normalizeItemName } from '@/domain/names';
+import { mergePending } from '@/sync/logic';
 
 export const HH = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const actor = { householdId: HH, userId: 'person-1' };
@@ -114,7 +115,7 @@ export function outboxVersusDb(): { fromOutbox: unknown; local: unknown } {
   const replayed = new Map<string, Record<string, unknown>>();
   for (const entry of outboxEntries()) {
     const key = `${entry.tableName}/${entry.rowId}`;
-    replayed.set(key, { ...replayed.get(key), ...entry.fields });
+    replayed.set(key, mergePending(replayed.get(key) ?? {}, [entry.fields]));
   }
   const fromOutbox: Record<string, Record<string, unknown>> = {};
   const local: Record<string, Record<string, unknown>> = {};

@@ -116,12 +116,29 @@ export function editDistance(a: string, b: string): number {
 // Hinzufügen
 // ---------------------------------------------------------------------------
 
-/** Hängt eine Spezifikation an („200 g“ + „Lasagne“ → „200 g; Lasagne“), ohne Doppelte. */
+/**
+ * Hängt eine Spezifikation an („200 g“ + „Lasagne“ → „200 g; Lasagne“). Teile, die schon dastehen,
+ * kommen nicht doppelt dazu. Dieselbe Regel gilt auf dem Server (`resolve_note_append`).
+ */
 export function appendNote(existing: string | null, addition: string | null): string | null {
   if (!addition) return existing;
   if (!existing) return addition;
   const parts = existing.split(';').map((p) => p.trim());
-  return parts.includes(addition.trim()) ? existing : `${existing}; ${addition}`;
+  let merged = existing;
+  for (const part of addition.split(';').map((p) => p.trim())) {
+    if (part === '' || parts.includes(part)) continue;
+    parts.push(part);
+    merged += `; ${part}`;
+  }
+  return merged;
+}
+
+/** Spezifikation nach dem Hinzufügen: Offenes wird ergänzt, sonst zählt nur die neue Menge. */
+export function noteAfterAdd(
+  existing: { state: unknown; note: string | null } | null,
+  addition: string | null,
+): string | null {
+  return existing?.state === 'open' ? appendNote(existing.note, addition) : addition || null;
 }
 
 export type AddDecision =

@@ -169,6 +169,8 @@ describe('Zutaten auf die Liste', () => {
       source: 'manual',
       recipeId: null,
     });
+    const patch = outboxEntries().findLast((e) => e.rowId === listId(meat))!;
+    expect(patch.fields).toEqual({ id: listId(meat), note_append: '500 g · Lasagne' });
   });
 
   it('öffnet Erledigtes neu, ohne Reste vom letzten Mal', () => {

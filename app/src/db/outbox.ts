@@ -1,4 +1,4 @@
-import { eq, getTableColumns, getTableName } from 'drizzle-orm';
+import { and, eq, getTableColumns, getTableName, isNull, or } from 'drizzle-orm';
 import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import type { Transaction } from './client';
@@ -6,6 +6,30 @@ import { outbox } from './schema';
 
 /** Spalten, die der Server selbst setzt (Trigger) – gehören nicht in einen Patch. */
 const SERVER_OWNED = new Set(['updated_at', 'updated_by']);
+
+/**
+ * Menge ergänzen statt überschreiben: Im Patch steht `note_append` statt `note`, der Server hängt
+ * sie an einen offenen Eintrag an. So bleibt erhalten, was das andere Gerät gleichzeitig ergänzt.
+ */
+export type PatchOptions = { appendNote?: string | null };
+
+function withAppend(
+  fields: Record<string, unknown>,
+  { appendNote }: PatchOptions,
+): Record<string, unknown> {
+  if (appendNote === undefined) return fields;
+  const { note: _note, ...rest } = fields;
+  return { ...rest, note_append: appendNote };
+}
+
+/** Noch zu sendende Einträge dieses Haushalts (nicht abgelehnt). */
+export function pendingFor(householdId: string) {
+  return and(ownedBy(householdId), isNull(outbox.error));
+}
+
+export function ownedBy(householdId: string) {
+  return or(eq(outbox.householdId, householdId), isNull(outbox.householdId));
+}
 
 /** Höchstens so viele Zeilen je INSERT, damit SQLite nicht an die Grenze für Parameter stößt. */
 const CHUNK_SIZE = 50;
@@ -31,22 +55,34 @@ export function toPatchFields(
  * Ändert eine Zeile lokal und schreibt einen Patch mit genau den geänderten Feldern in die Outbox.
  * Setzt lokal `updatedAt` – der Server vergibt beim Abgleich seinen eigenen Zeitstempel.
  */
-export function updateWithOutbox<TTable extends SQLiteTable & { id: AnySQLiteColumn }>(
+export function updateWithOutbox<
+  TTable extends SQLiteTable & { id: AnySQLiteColumn; householdId: AnySQLiteColumn },
+>(
   tx: Transaction,
   table: TTable,
   id: string,
   changes: Partial<TTable['$inferInsert']>,
   clientTime: string,
+  options: PatchOptions = {},
 ): void {
+  const row = tx
+    .select({ householdId: table.householdId })
+    .from(table as SQLiteTable)
+    .where(eq(table.id, id))
+    .get();
   tx.update(table)
     .set({ ...changes, updatedAt: clientTime } as never)
     .where(eq(table.id, id))
     .run();
   tx.insert(outbox)
     .values({
+      householdId: (row?.householdId as string | undefined) ?? null,
       tableName: getTableName(table),
       rowId: id,
-      fields: { id, ...toPatchFields(table, changes as Record<string, unknown>) },
+      fields: withAppend(
+        { id, ...toPatchFields(table, changes as Record<string, unknown>) },
+        options,
+      ),
       clientTime,
     })
     .run();
@@ -61,6 +97,7 @@ export function insertWithOutbox<TTable extends SQLiteTable>(
   table: TTable,
   rows: TTable['$inferInsert'][],
   clientTime: string,
+  options: PatchOptions = {},
 ): void {
   const tableName = getTableName(table);
   for (let start = 0; start < rows.length; start += CHUNK_SIZE) {
@@ -73,7 +110,13 @@ export function insertWithOutbox<TTable extends SQLiteTable>(
       .values(
         chunk.map((row) => {
           const fields = toPatchFields(table, row as Record<string, unknown>);
-          return { tableName, rowId: String(fields.id), fields, clientTime };
+          return {
+            householdId: String(fields.household_id),
+            tableName,
+            rowId: String(fields.id),
+            fields: withAppend(fields, options),
+            clientTime,
+          };
         }),
       )
       .run();

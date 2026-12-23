@@ -232,9 +232,10 @@ function applyListEffect(
         },
       ],
       now,
+      { appendNote: null }, // Menge des anderen Geräts nicht löschen
     );
   } else if (list.kind === 'add') {
-    updateWithOutbox(tx, shoppingItem, shoppingItemId, opened, now);
+    updateWithOutbox(tx, shoppingItem, shoppingItemId, opened, now, { appendNote: null });
   } else if (list.kind === 'remove') {
     updateWithOutbox(tx, shoppingItem, shoppingItemId, { state: 'removed' }, now);
   }

@@ -1,9 +1,9 @@
 /**
  * Nachgebauter Supabase-Server für Tests der Sync-Engine: `sync_push` (Ändern, sonst Anlegen,
- * ID-Umleitung, fremder Haushalt) und die Abfragen des Pulls. Das echte SQL prüft
+ * Menge ergänzen, ID-Umleitung, fremder Haushalt) und die Abfragen des Pulls. Das echte SQL prüft
  * supabase/tests/database/sync.test.sql.
  */
-import type { PushPatch, PushResponse } from '@/sync/logic';
+import { mergePending, type PushPatch, type PushResponse } from '@/sync/logic';
 
 type Row = Record<string, unknown> & { id: string; updated_at: string };
 type Result = { data: unknown; error: unknown };
@@ -17,7 +17,9 @@ export class FakeServer {
   /** Haushalt der angemeldeten Person (RLS). */
   household: string;
   offline = false;
-  /** Lehnt einzelne Patches ab, z. B. mit einem vorübergehenden Fehler. */
+  /** Vorübergehender Fehler (Deadlock …): `sync_push` bricht ab, nichts wird übernommen. */
+  transientError: { code: string; message: string } | null = null;
+  /** Lehnt einzelne Patches ab. */
   rejectWith: ((patch: PushPatch) => { code: string; message: string } | null) | null = null;
   private clock = Date.UTC(2026, 11, 10, 12);
 
@@ -66,7 +68,7 @@ export class FakeServer {
       if (!existing && fields.item_id && !this.table('item').has(String(fields.item_id))) {
         return reject('23503', 'Artikel fehlt');
       }
-      this.write(table, fields);
+      this.write(table, mergePending(existing ?? {}, [fields]));
     });
     return response;
   }
@@ -81,7 +83,9 @@ export class FakeServer {
       );
     return {
       rpc: (_name: string, { patches }: { patches: PushPatch[] }) =>
-        answer(() => this.push(patches)),
+        this.transientError
+          ? Promise.resolve({ data: null, error: this.transientError })
+          : answer(() => this.push(patches)),
       from: (table: string) => {
         let rows = [...this.table(table).values()];
         let since: string | null = null;

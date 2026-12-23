@@ -208,6 +208,11 @@ export const householdProfile = sqliteTable('household_profile', {
  */
 export const outbox = sqliteTable('outbox', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  /**
+   * Haushalt der geänderten Zeile: Gesendet wird nur, was zum angemeldeten Haushalt gehört.
+   * null = vor dem 23.12.2026 geschrieben, gilt für den angemeldeten Haushalt.
+   */
+  householdId: text('household_id'),
   tableName: text('table_name').notNull(),
   rowId: text('row_id').notNull(),
   fields: text('fields', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),

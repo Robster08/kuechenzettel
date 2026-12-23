@@ -5,6 +5,7 @@
 import { getTableColumns, type Table } from 'drizzle-orm';
 
 import { perItemId } from '@/domain/ids';
+import { noteAfterAdd } from '@/domain/shopping';
 
 /** Ein Outbox-Eintrag, wie ihn die Sync-Engine liest. */
 export type OutboxEntry = {
@@ -77,9 +78,22 @@ export function mergePending(
   serverRow: Record<string, unknown>,
   pendingFields: Record<string, unknown>[],
 ): Record<string, unknown> {
-  return pendingFields.reduce<Record<string, unknown>>((row, fields) => ({ ...row, ...fields }), {
-    ...serverRow,
-  });
+  return pendingFields.reduce<Record<string, unknown>>(
+    (row, { note_append: addition, ...fields }) => ({
+      ...row,
+      ...fields,
+      // Wie auf dem Server: an einen offenen Eintrag anhängen, sonst setzen.
+      ...(addition === undefined
+        ? {}
+        : {
+            note: noteAfterAdd(
+              { state: row.state, note: (row.note as string | null) ?? null },
+              addition as string | null,
+            ),
+          }),
+    }),
+    { ...serverRow },
+  );
 }
 
 /**
@@ -140,9 +154,9 @@ const REDIRECTABLE_FIELDS = ['id', 'item_id'];
  * Schreibt einen Outbox-Eintrag auf die neuen IDs um.
  * Gibt `null` zurück, wenn der Eintrag nicht betroffen ist.
  *
- * Ein umgeleiteter Listeneintrag landet auf dem Eintrag des anderen Geräts. Eine leere
- * Spezifikation wird dabei weggelassen, damit sie dessen Menge nicht überschreibt
- * („1 Dose“ + leer → „1 Dose“). Zwei gefüllte: die zuletzt angekommene gewinnt.
+ * Ein umgeleiteter Listeneintrag landet auf dem Eintrag des anderen Geräts; die Menge ergänzt der
+ * Server (`note_append`). Eine leere `note` (Patches älterer App-Versionen) wird weggelassen, damit
+ * sie dessen Menge nicht überschreibt.
  */
 export function rewriteEntry(entry: OutboxEntry, map: Map<string, string>): OutboxEntry | null {
   const rowId = map.get(entry.rowId) ?? entry.rowId;

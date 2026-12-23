@@ -6,6 +6,7 @@ import { and, asc, eq, getTableColumns, inArray, isNull } from 'drizzle-orm';
 import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import { db, type Transaction } from '@/db/client';
+import { pendingFor } from '@/db/outbox';
 import { outbox, syncedTables, type SyncedTableName } from '@/db/schema';
 import { de } from '@/lib/de';
 import { supabase } from '@/lib/supabase';
@@ -54,10 +55,12 @@ function client() {
 // ---------------------------------------------------------------------------
 
 /**
- * Schiebt die Outbox in Paketen zum Server. Netzfehler lassen die Outbox unverändert.
+ * Schiebt die Outbox des Haushalts in Paketen zum Server. Netzfehler und vorübergehende Fehler des
+ * Servers (Deadlock, Überlast) lassen sie unverändert – der nächste Versuch sendet sie erneut.
+ * Änderungen eines anderen Haushalts bleiben liegen, bis dort wieder jemand angemeldet ist.
  * Gibt zurück, ob der Server Artikel umgeleitet hat – dann muss alles neu abgeholt werden.
  */
-export async function push(): Promise<boolean> {
+export async function push(householdId: string): Promise<boolean> {
   let redirected = false;
   for (;;) {
     const entries = db
@@ -68,7 +71,7 @@ export async function push(): Promise<boolean> {
         fields: outbox.fields,
       })
       .from(outbox)
-      .where(isNull(outbox.error))
+      .where(pendingFor(householdId))
       .orderBy(asc(outbox.id))
       .limit(PUSH_BATCH_SIZE)
       .all();
@@ -262,7 +265,7 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 export function enqueueSync(householdId: string, mode: 'push' | 'full'): Promise<void> {
   const run = queue.then(async () => {
-    const redirected = await push();
+    const redirected = await push(householdId);
     // Nach einer Umleitung fehlen lokal übersprungene Zeilen – Cursor vergessen, alles neu holen.
     if (redirected) resetCursors(householdId);
     if (mode === 'full' || redirected) await pull(householdId);
