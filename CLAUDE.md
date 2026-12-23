@@ -39,6 +39,7 @@ docs/       Konzept
 ## Architektur-Regeln (nicht verletzen)
 - **Offline zuerst:** Die UI liest nur aus der lokalen SQLite-DB. Schreiben = lokale Transaktion + Patches in die Outbox; der Sync gleicht mit Supabase ab.
 - **Geschäftsregeln im Client** (`app/src/domain`), nicht als DB-Trigger. Jede Regel hat Jest-Tests.
+- **Datenbank- und Sync-Code** (`app/src/db`, `app/src/sync`) wird auf echtem SQLite getestet (`node:sqlite`, Helfer in `app/src/testing`). In den `db`-Tests muss nach jedem Test `outboxVersusDb()` aufgehen: Jede lokale Änderung steht auch in der Outbox.
 - **Deterministische IDs** für `shopping_item` und `pantry_item`: `perItemId()` aus `app/src/domain/ids.ts`. Den Namensraum dort nie ändern.
 - **Nie hart löschen** in synchronisierten Tabellen: `deleted_at` setzen. `shopping_item` wird nicht gelöscht, sondern `state = 'removed'`.
 - **RLS auf jeder Tabelle**, Zugriff über `household_id in (select public.my_household_ids())`. Neue Tabellen in der Migration in die Schleifen für Trigger/RLS/Realtime aufnehmen und im pgTAP-Test abdecken.

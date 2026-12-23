@@ -121,12 +121,18 @@ function applyRedirects(tx: Transaction, idMap: Map<string, string>): Set<number
           .where(eq(columns.id, from))
           .run();
       }
-      if (columns.itemId) {
-        tx.update(table)
-          .set({ itemId: to } as never)
-          .where(eq(columns.itemId, from))
-          .run();
-      }
+    }
+  }
+  // Verweise erst danach: Ist der Eintrag des anderen Geräts schon da, musste der eigene oben weg –
+  // sonst stünden kurz zwei Einträge für denselben Artikel in der Tabelle (UNIQUE-Fehler).
+  for (const [from, to] of idMap) {
+    for (const table of Object.values(syncedTables) as SQLiteTable[]) {
+      const columns = getTableColumns(table) as Record<string, AnySQLiteColumn>;
+      if (!columns.itemId) continue;
+      tx.update(table)
+        .set({ itemId: to } as never)
+        .where(eq(columns.itemId, from))
+        .run();
     }
   }
 

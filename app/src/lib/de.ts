@@ -280,6 +280,7 @@ export const de = {
       {
         date: '23.12.2026',
         items: [
+          'Abgleich: Legt ihr beide gleichzeitig denselben neuen Artikel an, bleibt der Abgleich nicht mehr hängen.',
           'Kassenbon teilen: Der Bildschirm bleibt nach dem Teilen aus der Kaufland-App nicht mehr leer.',
           'Kassenbon: Die KI ordnet abgekürzte Produktnamen zu, ihr müsst nur noch wenige bestätigen.',
         ],
