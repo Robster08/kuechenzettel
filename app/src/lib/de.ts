@@ -278,6 +278,13 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
+        date: '23.12.2026',
+        items: [
+          'Kassenbon teilen: Der Bildschirm bleibt nach dem Teilen aus der Kaufland-App nicht mehr leer.',
+          'Kassenbon: Die KI ordnet abgekürzte Produktnamen zu, ihr müsst nur noch wenige bestätigen.',
+        ],
+      },
+      {
         date: '22.12.2026',
         items: [
           'Kassenbon abgleichen: Den digitalen Bon aus der Kaufland-App an Küchenzettel teilen – die App trägt die gekauften Mengen ein, ergänzt Spontankäufe im Vorrat und zeigt, was abgehakt war, aber nicht auf dem Bon steht. Beim ersten Bon bestätigt ihr die Zuordnung, danach merkt sie sich die App. Kommt mit dem nächsten App-Update.',

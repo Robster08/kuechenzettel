@@ -30,6 +30,7 @@
       "expo-font",
       "expo-web-browser",
       ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#296764" }],
+      "./plugins/withShareActivity",
       [
         "expo-share-intent",
         { "androidIntentFilters": ["text/plain", "image/*", "application/pdf"], "disableIOS": true }

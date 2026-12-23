@@ -213,7 +213,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 - **„Liste geändert“-Push**: Expo Push Service; Auslöser per Supabase Database Webhook → kleine Edge Function; Push-Tokens in Tabelle `device`.
 - **Widget**: `react-native-android-widget` (Expo-Config-Plugin); liest aus derselben SQLite-Datei; Abhaken im Widget schreibt in die Outbox.
 - **Barcode**: `expo-camera` Barcode-Scanner; Fallback-Lookup Open Food Facts.
-- **Share-Intent** (Rezept-Link aus Browser teilen): `expo-share-intent`.
+- **Share-Intent** (Rezept-Link aus Browser, Kassenbon-PDF aus der Kaufland-App teilen): `expo-share-intent`. Entgegen nimmt Geteiltes eine unsichtbare `ShareActivity` (Config-Plugin `app/plugins/withShareActivity.js`), die es an die MainActivity weiterreicht. Ohne sie läuft die Oberfläche doppelt, wenn die andere App uns mit `startActivityForResult` startet (leerer Bildschirm oder Absturz).
 
 ## 8. Build, Verteilung, Betrieb
 
