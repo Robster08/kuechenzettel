@@ -8,7 +8,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
-  # GitHub Actions monatlich gesammelt aktualisieren.
+  # GitHub Actions monatlich gesammelt aktualisieren. Sie sind auf einen Commit festgelegt (Version
+  # im Kommentar dahinter), weil ein Tag nachträglich auf anderen Code zeigen kann und der
+  # Backup-Job den Datenbankzugang kennt. Dependabot aktualisiert Commit und Kommentar zusammen.
   - package-ecosystem: github-actions
     directory: /
     schedule:

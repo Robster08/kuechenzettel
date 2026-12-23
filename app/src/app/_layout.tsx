@@ -11,12 +11,16 @@ import { de } from '@/lib/de';
 import { useExpiryNotifications } from '@/lib/expiryNotifications';
 import { HouseholdProvider, useHousehold } from '@/lib/household';
 import { SyncProvider } from '@/sync/SyncProvider';
+import { CrashScreen } from '@/ui/CrashScreen';
 import { ShareDialog } from '@/ui/ShareDialog';
 import { darkTheme, lightTheme } from '@/ui/theme';
 
 // Startbildschirm stehen lassen, bis feststeht, ob eine Sitzung gespeichert ist – sonst blitzt kurz
 // die Anmeldung auf, obwohl man angemeldet ist.
 SplashScreen.preventAutoHideAsync();
+
+/** Expo Router zeigt diese Seite, wenn beim Zeichnen des Layouts oder eines Screens etwas abstürzt. */
+export { CrashScreen as ErrorBoundary };
 
 /**
  * Wurzel-Layout: stellt das eigene Material-3-Theme (`ui/theme.ts`, hell/dunkel nach System) und die Sitzung bereit.

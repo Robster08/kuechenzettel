@@ -36,6 +36,7 @@ import { ReceiptEntryDialog } from '@/ui/ReceiptEntryDialog';
 type State =
   | { step: 'loading' }
   | { step: 'failed' }
+  | { step: 'error' }
   | { step: 'saved'; count: number }
   | { step: 'review'; receipt: Receipt; bought: BoughtItem[]; withoutAi: boolean };
 
@@ -60,6 +61,7 @@ export default function ReceiptScreen() {
   const [state, setState] = useState<State>({ step: 'loading' });
   const [entries, setEntries] = useState<ReceiptEntry[]>([]);
   const [putBack, setPutBack] = useState<Set<string>>(new Set());
+  const [saveFailed, setSaveFailed] = useState(false);
   const [editing, setEditing] = useState<ReceiptEntry | null>(null);
 
   // Einmal auswerten, sobald der Katalog geladen ist.
@@ -67,7 +69,7 @@ export default function ReceiptScreen() {
   useEffect(() => {
     if (!loaded || started.current) return;
     started.current = true;
-    void (async () => {
+    async function evaluate() {
       const receipt = shared?.pdfUri ? await readReceipt(shared.pdfUri) : null;
       if (!receipt) return setState({ step: 'failed' });
       const known = knownReceiptNames(householdId);
@@ -82,7 +84,12 @@ export default function ReceiptScreen() {
         bought: boughtAround(householdId, receipt.purchasedAt),
         withoutAi: !complete,
       });
-    })();
+    }
+    // Ohne diesen Fang bliebe bei einem unerwarteten Fehler die Ladeanzeige für immer stehen.
+    evaluate().catch((e: unknown) => {
+      console.warn('Kassenbon-Abgleich fehlgeschlagen', e instanceof Error ? e.name : 'unbekannt');
+      setState({ step: 'error' });
+    });
   }, [loaded, shared, householdId, catalog]);
 
   const bought = state.step === 'review' ? state.bought : null;
@@ -128,11 +135,11 @@ export default function ReceiptScreen() {
       </View>
     );
   }
-  if (state.step === 'failed' || state.step === 'saved') {
+  if (state.step !== 'review') {
     return (
       <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
         <Text variant="bodyLarge" style={styles.message}>
-          {state.step === 'failed' ? de.receipt.failed : de.receipt.saved(state.count)}
+          {state.step === 'saved' ? de.receipt.saved(state.count) : de.receipt[state.step]}
         </Text>
         <Button mode="contained" onPress={() => router.dismissTo('/')}>
           {de.receipt.toList}
@@ -159,12 +166,19 @@ export default function ReceiptScreen() {
   }
 
   function save() {
-    saveReceipt(
-      { householdId, userId: session?.user.id ?? '' },
-      receipt.purchasedAt,
-      purchases,
-      returned,
-    );
+    try {
+      // Eine Transaktion: Bei einem Fehler ist nichts davon gespeichert.
+      saveReceipt(
+        { householdId, userId: session?.user.id ?? '' },
+        receipt.purchasedAt,
+        purchases,
+        returned,
+      );
+    } catch (e) {
+      console.warn('Kassenbon nicht gespeichert', e instanceof Error ? e.name : 'unbekannt');
+      setSaveFailed(true);
+      return;
+    }
     setState({ step: 'saved', count });
   }
 
@@ -252,6 +266,7 @@ export default function ReceiptScreen() {
         stickySectionHeadersEnabled={false}
       />
       <Surface elevation={2} style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+        {saveFailed ? <HelperText type="error">{de.receipt.saveFailed}</HelperText> : null}
         <Button mode="contained" disabled={count === 0} onPress={save}>
           {de.receipt.confirm(count)}
         </Button>

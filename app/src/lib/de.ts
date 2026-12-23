@@ -286,6 +286,7 @@ export const de = {
         items: [
           'Mengen: Setzt ihr beide gleichzeitig denselben Artikel auf die Liste, bleiben beide Mengen erhalten („1 l; 2 l“).',
           'Abmelden: Die App sagt euch vorher, wenn noch Änderungen nicht übertragen sind.',
+          'Fehler: Stürzt etwas ab, erscheint eine Meldung mit „Neu laden“ statt eines leeren Bildschirms. Auch beim Kassenbon werden Fehler jetzt angezeigt.',
           'Abgleich: Legt ihr beide gleichzeitig denselben neuen Artikel an, bleibt der Abgleich nicht mehr hängen.',
           'Kassenbon teilen: Der Bildschirm bleibt nach dem Teilen aus der Kaufland-App nicht mehr leer.',
           'Kassenbon: Die KI ordnet abgekürzte Produktnamen zu, ihr müsst nur noch wenige bestätigen.',
@@ -596,6 +597,10 @@ export const de = {
     loading: 'Kassenbon wird gelesen … ein großer Einkauf braucht bis zu einer halben Minute.',
     failed:
       'Diesen Bon kann die App nicht lesen. Bisher klappt es mit dem PDF aus der Kaufland-App (Bon öffnen → Teilen).',
+    error:
+      'Beim Abgleichen ist etwas schiefgegangen, gespeichert wurde nichts. Bitte den Bon noch einmal teilen.',
+    saveFailed:
+      'Speichern hat nicht geklappt, es wurde nichts übernommen. Bitte noch einmal versuchen.',
     summary: (date: string, count: number) => `Einkauf vom ${date} · ${count} Produkte`,
     incomplete:
       'Die gelesenen Beträge ergeben nicht die Summe auf dem Bon – es kann etwas fehlen. Bitte genau prüfen.',
@@ -693,6 +698,11 @@ export const de = {
     discardText: 'Die Änderungen sind noch nicht gespeichert.',
     discard: 'Verwerfen',
     keepEditing: 'Weiter bearbeiten',
+  },
+  crash: {
+    title: 'Da ist etwas schiefgegangen',
+    text: 'Eure Listen und Vorräte sind auf dem Handy gespeichert. Lade die App neu, dann geht es weiter.',
+    reload: 'Neu laden',
   },
   database: {
     migrationFailed: 'Die lokale Datenbank konnte nicht vorbereitet werden.',

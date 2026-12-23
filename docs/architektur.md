@@ -222,4 +222,4 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 - **EAS Update** für JS-Änderungen ohne neue Installation – der Normalfall bei kleinen Fixes.
 - **Umgebungen**: lokal (Supabase CLI in Docker) und produktiv. Keine Staging-Umgebung – bei zwei Nutzern nicht wirtschaftlich; stattdessen Migrationen lokal testen.
 - **Supabase Free Tier pausiert Projekte nach 7 Tagen Inaktivität** – bei täglicher Nutzung kein Thema, sonst hält der nächtliche Backup-Job das Projekt aktiv.
-- **Monitoring**: Sentry (Free Tier) für App-Abstürze ab M4 (entschieden); Supabase-Logs für die Edge Functions.
+- **Monitoring**: Stürzt beim Zeichnen etwas ab, zeigt die App eine Fehlerseite mit „Neu laden“ (`src/ui/CrashScreen.tsx`, `ErrorBoundary` im Wurzel-Layout). Sentry für Absturzberichte ist nicht eingebunden (bei Bedarf später); Supabase-Logs für die Edge Functions.
