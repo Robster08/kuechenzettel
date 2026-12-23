@@ -579,12 +579,14 @@ export const de = {
   /** Teilen aus anderen Apps (Android-Teilen-Menü, M3b Schritt 3). */
   receipt: {
     title: 'Kassenbon',
-    loading: 'Kassenbon wird gelesen …',
+    loading: 'Kassenbon wird gelesen … ein großer Einkauf braucht bis zu einer halben Minute.',
     failed:
       'Diesen Bon kann die App nicht lesen. Bisher klappt es mit dem PDF aus der Kaufland-App (Bon öffnen → Teilen).',
     summary: (date: string, count: number) => `Einkauf vom ${date} · ${count} Produkte`,
     incomplete:
       'Die gelesenen Beträge ergeben nicht die Summe auf dem Bon – es kann etwas fehlen. Bitte genau prüfen.',
+    withoutAi:
+      'Die KI war nicht (ganz) erreichbar, deshalb ist mehr zu prüfen. Was ihr bestätigt, merkt sich die App.',
     sectionUnclear: 'Bitte prüfen',
     hintUnclear:
       'Haken setzen, wenn der Vorschlag stimmt, sonst über den Stift ändern – die App merkt es sich für den nächsten Bon. Ohne Haken wird die Zeile übersprungen.',
@@ -609,7 +611,7 @@ export const de = {
   share: {
     title: 'An Küchenzettel geteilt',
     receiptQuestion:
-      'Ein PDF: Als Kassenbon vergleicht die App es mit dem Einkauf und trägt die Mengen ein. Der Bon bleibt auf dem Handy.',
+      'Ein PDF: Als Kassenbon vergleicht die App es mit dem Einkauf und trägt die Mengen ein. Gelesen wird es auf dem Handy; an die KI gehen nur Produkt- und Artikelnamen.',
     asReceipt: 'Kassenbon abgleichen',
     question: 'Was soll damit passieren?',
     imageQuestion: 'Ein Bild – die KI liest das Rezept oder die Liste daraus. Was ist es?',

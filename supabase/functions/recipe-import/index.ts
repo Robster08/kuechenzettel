@@ -1,6 +1,7 @@
 // Import mit KI (M3b Schritt 2): Text oder Bild (Screenshot, M3b Schritt 3) + Artikelnamen des
 // Katalogs → strukturierter Entwurf.
 // kind 'recipe' (Standard) → Rezept fürs Formular; kind 'list' → Artikel für die Einkaufsliste.
+// kind 'receipt' → Produktnamen vom Kassenbon den Artikeln des Katalogs zuordnen (nur Text).
 // Gespeichert wird nichts – die App zeigt nur einen Vorschlag, der Nutzer prüft und bestätigt.
 // Aufruf nur mit gültiger Anmeldung (verify_jwt der Plattform + withSupabase).
 // KI: Google Gemini (Interactions API) über das Google-Cloud-Projekt des Haushalts.
@@ -19,11 +20,26 @@ import {
   MAX_NAME,
   MAX_OUTPUT_TOKENS,
   MAX_TEXT,
+  RECEIPT_SCHEMA,
+  RECEIPT_SYSTEM_PROMPT,
   RECIPE_SCHEMA,
   SYSTEM_PROMPT,
 } from './prompt.ts';
 
+const PROMPTS: Record<ImportKind, string> = {
+  recipe: SYSTEM_PROMPT,
+  list: LIST_SYSTEM_PROMPT,
+  receipt: RECEIPT_SYSTEM_PROMPT,
+};
+const SCHEMAS = { recipe: RECIPE_SCHEMA, list: LIST_SCHEMA, receipt: RECEIPT_SCHEMA };
+
 const MODEL = Deno.env.get('RECIPE_IMPORT_MODEL') ?? 'gemini-3.5-flash-lite';
+/** Bon-Kürzel auflösen braucht das größere Modell; Flash-Lite rät daneben. */
+const RECEIPT_MODEL = Deno.env.get('RECEIPT_MODEL') || 'gemini-3.8-flash';
+/** Ein Paket der App (40 Namen) braucht rund 1000 Zeichen. */
+const MAX_RECEIPT_TEXT = 4000;
+/** Gemessen etwa 13 s. Dauert es viel länger, ordnet die App lieber ohne KI zu. */
+const RECEIPT_TIMEOUT_MS = 40_000;
 
 /** Supabase-Secret, lokal in supabase/functions/.env. Fehlt er, antwortet die Funktion mit 503. */
 const apiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
@@ -72,18 +88,19 @@ export default {
       catalog?: unknown;
       kind?: unknown;
     };
-    if (rawKind !== undefined && rawKind !== 'recipe' && rawKind !== 'list') {
+    const kind = (rawKind ?? 'recipe') as ImportKind;
+    if (typeof kind !== 'string' || !Object.hasOwn(PROMPTS, kind)) {
       return fail(400, 'invalid_kind');
     }
-    const kind: ImportKind = rawKind ?? 'recipe';
     // Entweder Text oder ein Bild (Screenshot); ohne Bild gilt die alte Grenze für den Body.
     const picture = parseImage(image);
-    if (picture === 'invalid') return fail(400, 'invalid_image');
+    if (picture === 'invalid' || (picture && kind === 'receipt')) return fail(400, 'invalid_image');
     if (!picture && raw.length > MAX_BODY) return fail(413, 'body_too_large');
     if (!picture && (typeof text !== 'string' || text.trim() === '')) {
       return fail(400, 'text_missing');
     }
-    if (typeof text === 'string' && text.length > MAX_TEXT) return fail(413, 'text_too_long');
+    const maxText = kind === 'receipt' ? MAX_RECEIPT_TEXT : MAX_TEXT;
+    if (typeof text === 'string' && text.length > maxText) return fail(413, 'text_too_long');
     const names = Array.isArray(catalog)
       ? catalog
         .filter((n): n is string => typeof n === 'string' && n.length <= MAX_NAME)
@@ -91,25 +108,26 @@ export default {
       : [];
 
     try {
+      const isReceipt = kind === 'receipt';
       const interaction = await gemini.interactions.create({
-        model: MODEL,
-        system_instruction: kind === 'list' ? LIST_SYSTEM_PROMPT : SYSTEM_PROMPT,
+        model: isReceipt ? RECEIPT_MODEL : MODEL,
+        system_instruction: PROMPTS[kind],
         input: picture
           ? [
             { type: 'text', text: buildUserMessage(null, names, kind) },
             { type: 'image', data: picture.data, mime_type: picture.mimeType },
           ]
           : buildUserMessage(text as string, names, kind),
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: kind === 'list' ? LIST_SCHEMA : RECIPE_SCHEMA,
-        },
+        response_format: { type: 'text', mime_type: 'application/json', schema: SCHEMAS[kind] },
         // Kaum Nachdenken nötig: schneller und günstiger (Denk-Tokens kosten wie Ausgabe).
-        generation_config: { thinking_level: 'minimal', max_output_tokens: MAX_OUTPUT_TOKENS },
+        // 'minimal' kennt das Bon-Modell nicht, 'low' ist dort die kleinste Stufe.
+        generation_config: {
+          thinking_level: isReceipt ? 'low' : 'minimal',
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+        },
         // Nichts bei Google aufbewahren – die Antwort wird nur einmal gebraucht.
         store: false,
-      });
+      }, isReceipt ? { timeout: RECEIPT_TIMEOUT_MS, maxRetries: 0 } : undefined);
 
       if (interaction.status !== 'completed') {
         console.error('Gemini-Antwort unvollständig', interaction.status);
@@ -118,11 +136,12 @@ export default {
       const json = interaction.output_text;
       if (!json) return fail(502, 'no_output');
       const result = JSON.parse(json);
-      return Response.json(kind === 'list' ? { list: result } : { recipe: result });
+      return Response.json({ [kind]: result });
     } catch (error) {
       const status = (error as { status?: unknown }).status;
       if (status === 429) return fail(429, 'rate_limited');
-      if (status === 400 || status === 401 || status === 403) {
+      // 402: Guthaben im Google-Projekt aufgebraucht (Vorauszahlung in AI Studio).
+      if (status !== undefined && [400, 401, 402, 403].includes(status as number)) {
         console.error(
           'Gemini lehnt die Anfrage ab (Key, Abrechnung oder Modell prüfen)',
           status,

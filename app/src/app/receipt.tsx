@@ -21,9 +21,11 @@ import {
   matchReceipt,
   notOnReceipt,
   purchasesFromEntries,
+  unknownNames,
   type BoughtItem,
   type ReceiptEntry,
 } from '@/domain/receiptMatch';
+import { matchReceiptWithAi } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useHousehold } from '@/lib/household';
@@ -35,14 +37,14 @@ type State =
   | { step: 'loading' }
   | { step: 'failed' }
   | { step: 'saved'; count: number }
-  | { step: 'review'; receipt: Receipt; bought: BoughtItem[] };
+  | { step: 'review'; receipt: Receipt; bought: BoughtItem[]; withoutAi: boolean };
 
 type Row =
   | { kind: 'entry'; key: string; entry: ReceiptEntry }
   | { kind: 'missing'; key: string; item: BoughtItem };
 
 /**
- * Kassenbon abgleichen: PDF lesen (auf dem Gerät), Namen zuordnen (frühere Bons, Katalog), dann
+ * Kassenbon abgleichen: PDF lesen (auf dem Gerät), Namen zuordnen (frühere Bons, Katalog, sonst KI), dann
  * prüfen. Drei Abschnitte: abgehakt und auf dem Bon, nur auf dem Bon, abgehakt aber nicht auf dem
  * Bon. Gespeichert wird erst mit „Übernehmen“.
  */
@@ -68,11 +70,17 @@ export default function ReceiptScreen() {
     void (async () => {
       const receipt = shared?.pdfUri ? await readReceipt(shared.pdfUri) : null;
       if (!receipt) return setState({ step: 'failed' });
-      setEntries(matchReceipt(receipt.lines, catalog, knownReceiptNames(householdId)));
+      const known = knownReceiptNames(householdId);
+      const { guesses, complete } = await matchReceiptWithAi(
+        unknownNames(receipt.lines, catalog, known),
+        catalog.map((i) => i.name),
+      );
+      setEntries(matchReceipt(receipt.lines, catalog, known, guesses));
       setState({
         step: 'review',
         receipt,
         bought: boughtAround(householdId, receipt.purchasedAt),
+        withoutAi: !complete,
       });
     })();
   }, [loaded, shared, householdId, catalog]);
@@ -133,7 +141,7 @@ export default function ReceiptScreen() {
     );
   }
 
-  const { receipt } = state;
+  const { receipt, withoutAi } = state;
   const purchases = purchasesFromEntries(entries);
   const returned = missing.filter((m) => putBack.has(m.purchaseId));
   const count = purchases.length + returned.length;
@@ -233,6 +241,11 @@ export default function ReceiptScreen() {
                 {de.receipt.incomplete}
               </HelperText>
             )}
+            {withoutAi ? (
+              <HelperText type="info" padding="none">
+                {de.receipt.withoutAi}
+              </HelperText>
+            ) : null}
           </View>
         }
         contentContainerStyle={styles.list}

@@ -4,9 +4,11 @@ import {
   joinReceiptNames,
   matchReceipt,
   notOnReceipt,
+  parseAiReceipt,
   purchaseForReceipt,
   purchasesFromEntries,
   purchaseWindow,
+  unknownNames,
   type BoughtItem,
   type ReceiptEntry,
 } from '../receiptMatch';
@@ -82,6 +84,61 @@ describe('matchReceipt', () => {
       [null, 'Rosinenbrötchen', false],
       [null, 'Rosmarin', false],
       [null, '500g', false],
+    ]);
+  });
+});
+
+describe('parseAiReceipt', () => {
+  it('ordnet über die Nummer zu; Unbekanntes und Leeres fällt weg', () => {
+    const items = [
+      { i: 2, n: ' Milch ' },
+      { i: 1, n: 'Geschenkpapier', once: true },
+      { i: 3, n: '' },
+      { i: 9, n: 'Erfunden' },
+    ];
+    expect([...(parseAiReceipt({ items }, ['Papier', 'KLC H-Milch', 'Abc']) ?? [])]).toEqual([
+      ['KLC H-Milch', { name: 'Milch', once: false }],
+      ['Papier', { name: 'Geschenkpapier', once: true }],
+    ]);
+  });
+
+  it('lehnt eine falsche Form ab', () => {
+    expect(parseAiReceipt({ items: [{ n: 'Milch' }] }, ['Milch'])).toBeNull();
+    expect(parseAiReceipt(null, [])).toBeNull();
+  });
+});
+
+describe('Zuordnung mit KI', () => {
+  it('gefragt wird nur nach Unklarem', () => {
+    const lines = ['K.Milch', 'Raclette Natur', 'KLC H-Milch', 'Abc'].map((n) => line(n));
+    expect(unknownNames(lines, catalog, new Map([['Raclette Natur', 'raclette']]))).toEqual([
+      'KLC H-Milch',
+      'Abc',
+    ]);
+  });
+
+  it('ähnliche Vorschläge sind vorausgewählt, geratene und einmalige nicht', () => {
+    const guess = (name: string, once = false) => ({ name, once });
+    const entries = matchReceipt(
+      ['KLC H-Milch', 'LM Dinkelm.', 'Abk. Rot.Cuv.', 'Tragetasche', 'getr.Zitr.'].map((n) =>
+        line(n),
+      ),
+      catalog,
+      new Map(),
+      new Map([
+        ['KLC H-Milch', guess('Milch')],
+        ['LM Dinkelm.', guess('Dinkelmehl')],
+        ['Abk. Rot.Cuv.', guess('Milch')],
+        ['Tragetasche', guess('Tragetasche', true)],
+        ['getr.Zitr.', guess('getrocknete Zitrone')],
+      ]),
+    );
+    expect(entries.map((e) => [e.itemId, e.name, e.selected, e.doubtful])).toEqual([
+      ['milch', 'Milch', true, false],
+      [null, 'Dinkelmehl', true, false],
+      ['milch', 'Milch', false, true],
+      [null, 'Tragetasche', false, false],
+      [null, 'Getrocknete Zitrone', true, false],
     ]);
   });
 });

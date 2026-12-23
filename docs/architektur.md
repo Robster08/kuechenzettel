@@ -47,7 +47,7 @@ flowchart LR
 | Sync-Engine | eigener, kleiner TS-Code (~400 Zeilen, gut testbar) | Outbox hochladen, Änderungen abholen, Realtime-Hinweise verarbeiten |
 | Supabase | Postgres, Auth, Realtime, Storage | Quelle der Wahrheit, Zugriffsschutz per RLS |
 | KI-Funktionen | Supabase Edge Functions (Deno, TypeScript), `@google/genai`, in `supabase/functions/` | KI: Rezept-Import (ab M3b), später Rezeptvorschläge, Foto-Erkennung. **Nicht** im MVP-Pfad. |
-| Google Gemini API | Flash-Lite (Rezept-Import, Kategorie raten), größere Flash-Modelle (Vorschläge, Fotos – wenn Flash-Lite nicht reicht); über das private Google-Cloud-Projekt, kostenloser Tarif | Nur aus den Edge Functions aufgerufen |
+| Google Gemini API | Flash-Lite (Rezept-Import, Kategorie raten), größere Flash-Modelle (Vorschläge, Fotos – wenn Flash-Lite nicht reicht); über das private Google-Cloud-Projekt mit Abrechnung (Vorauszahlung) | Nur aus den Edge Functions aufgerufen |
 
 **Wichtig:** Liste, Vorrat und Rezepte brauchen keinen Server-Code; die App spricht direkt mit Supabase. Edge Functions kommen nur für KI dazu (entschieden 16.12.2026 statt eines eigenen FastAPI-Backends auf Cloud Run – keine zweite Plattform, Anmeldung und Secrets bei Supabase). Fällt die KI aus, funktioniert alles andere weiter.
 
@@ -187,7 +187,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 - **Automatischer Test**, dass jede Tabelle RLS aktiviert hat und ein Nutzer aus Haushalt B keine Daten aus Haushalt A sieht (pgTAP oder pytest gegen lokale Supabase).
 - **Storage**: Buckets `recipe-photos` und `pantry-photos` privat; Regeln erlauben Zugriff nur auf Pfade `<eigene household_id>/…`; Anzeige über signierte URLs.
 - **Keys**: In der App nur Supabase-URL und `anon`-Key (öffentlich gedacht, durch RLS geschützt). Gemini-API-Key nur als Supabase-Secret (`supabase secrets set`), lokal in `supabase/functions/.env` (nicht eingecheckt).
-- **Schutz der KI-Funktionen**: nur angemeldete Nutzer; Größenlimit für Eingaben (Text ≤ 20 000 Zeichen); später Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); im kostenlosen Tarif begrenzt Google die Anfragen selbst.
+- **Schutz der KI-Funktionen**: nur angemeldete Nutzer; Größenlimit für Eingaben (Text ≤ 20 000 Zeichen); später Ratenlimit je Nutzer (z. B. 30 KI-Aufrufe/Tag, in Postgres gezählt); Größenlimit für Fotos (Client verkleinert auf ≤ 1600 px); Ausgabenlimit 5 €/Monat in Google AI Studio (greift mit etwa 10 Minuten Verzögerung).
 - **KI-Ergebnisse** werden nie direkt gespeichert: Die Edge Function liefert Vorschläge, die App schreibt erst nach Bestätigung über den normalen Sync-Pfad.
 - **Backups**: Free Tier bietet keine verlässlichen eigenen Backups → nächtlicher GitHub-Actions-Job (`.github/workflows/backup.yml`) mit `supabase db dump`, mit age verschlüsselt (nur der öffentliche Schlüssel liegt in GitHub), als Artefakt im – öffentlichen – Repo `kuechenzettel`, 30 Tage aufbewahrt (entschieden). Zusätzlich JSON-Export in der App.
 
@@ -204,8 +204,8 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 
 - Antworten über strukturierte Ausgabe (JSON-Schema) und in der App nochmals geprüft; bei ungültiger Antwort Fehler, die App fällt dann auf die einfache Erkennung zurück.
 - Grenzen der Edge Functions (Free Tier): 150 s Laufzeit, 2 s CPU (Warten auf die KI zählt nicht), 256 MB.
-- Kostenschätzung (nur mit Abrechnung, derzeit 0 €): Import mit Gemini 3.5 Flash-Lite (0,30 $/2,50 $ je 1 Mio. Tokens Ein-/Ausgabe) ~0,2–0,3 Cent; Vorschläge/Fotos mit größeren Modellen ~1–3 Cent → bei ~100 Aufrufen/Monat deutlich unter 5 €.
-- **Anbieter: Google Gemini** (entschieden 16.12.2026 statt Claude: läuft über das bestehende private Google-Cloud-Projekt, kein weiteres Konto). Tarif: **kostenlos** (entschieden 23.12.2026; bis dahin nahm diese Doku irrtümlich aktive Abrechnung an). Folgen: Google darf Ein- und Ausgaben zum Training nutzen – das betrifft Rezepttexte, Screenshots, Artikelnamen und bei „Was koche ich?“ Vorrat und Haushaltsprofil; das größere Modell erlaubt nur 20 Anfragen am Tag, danach antwortet Flash-Lite. Offener Punkt: Die Gemini-Bedingungen sehen für Apps mit Nutzern in der EU die kostenpflichtige Stufe vor; dort werden Eingaben nicht zum Training genutzt. Anfragen mit `store: false`, damit Google die Antwort nicht aufbewahrt.
+- Kostenschätzung: Import mit Gemini 3.5 Flash-Lite (0,30 $/2,50 $ je 1 Mio. Tokens Ein-/Ausgabe) ~0,2–0,3 Cent; Vorschläge/Fotos mit größeren Modellen ~1–3 Cent → bei ~100 Aufrufen/Monat deutlich unter 5 €.
+- **Anbieter: Google Gemini** (entschieden 16.12.2026 statt Claude: läuft über das bestehende private Google-Cloud-Projekt, kein weiteres Konto). Tarif: **bezahlt** seit 23.12.2026 (Tier 1, Guthaben per Vorauszahlung, Ausgabenlimit 5 €/Monat). Die Gemini-Bedingungen sehen das für Apps mit Nutzern in der EU vor, und Eingaben werden dort nicht zum Training genutzt. Bis dahin lief der Key unbemerkt im kostenlosen Tarif. Ist das Guthaben aufgebraucht, lehnt Google jede Anfrage mit 402 ab – die App arbeitet dann ohne KI weiter. Anfragen mit `store: false`, damit Google die Antwort nicht aufbewahrt.
 
 ## 7. Spätere Bausteine
 

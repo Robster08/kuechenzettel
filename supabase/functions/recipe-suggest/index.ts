@@ -167,7 +167,8 @@ export default {
         return Response.json({ suggestions: result.suggestions.slice(0, 3) });
       } catch (error) {
         const status = (error as { status?: unknown }).status;
-        if (status === 400 || status === 401 || status === 403) {
+        // 402: Guthaben im Google-Projekt aufgebraucht (Vorauszahlung in AI Studio).
+        if (status !== undefined && [400, 401, 402, 403].includes(status as number)) {
           console.error(
             'Gemini lehnt die Anfrage ab (Key, Abrechnung oder Modell prüfen)',
             model,

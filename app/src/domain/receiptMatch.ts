@@ -9,6 +9,9 @@ import { resolveIngredient } from './recipeText';
 
 type CatalogItem = { id: string; name: string; nameNormalized: string };
 
+/** Vorschlag der KI zu einem Bon-Namen; `once` = nichts, was man regelmäßig nachkauft. */
+export type ReceiptGuess = { name: string; once: boolean };
+
 /** Eine Zeile der Prüfansicht. */
 export type ReceiptEntry = ReceiptLine & {
   /** Katalogartikel; null = neuer Artikel mit `name` vom Bon. */
@@ -19,18 +22,41 @@ export type ReceiptEntry = ReceiptLine & {
   doubtful?: boolean;
 };
 
+const MAX_NAME = 80;
 const MAX_QUANTITY = 120;
 /** Grenze der Spalte `purchase.receipt_names`. */
 const MAX_RECEIPT_NAMES = 2000;
+
+/** Antwort der Edge Function (kind 'receipt') prüfen; null, wenn die Form nicht stimmt. */
+export function parseAiReceipt(
+  value: unknown,
+  receiptNames: string[],
+): Map<string, ReceiptGuess> | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const raw = (value as Record<string, unknown>).items;
+  if (!Array.isArray(raw)) return null;
+  const guesses = new Map<string, ReceiptGuess>();
+  for (const entry of raw as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) return null;
+    const { i, n, once } = entry as Record<string, unknown>;
+    if (typeof i !== 'number' || typeof n !== 'string') return null;
+    const receiptName = receiptNames[i - 1];
+    const name = n.trim();
+    // Leer = die KI weiß es nicht; dann gilt die Zuordnung ohne KI.
+    if (receiptName === undefined || !name || name.length > MAX_NAME) continue;
+    guesses.set(receiptName, { name, once: once === true });
+  }
+  return guesses;
+}
 
 /** Eigenmarken von Kaufland am Anfang („K.“, „KLC “, „KBio.“) und Packungsgrößen am Ende. */
 const BRAND = /^(?:K\.(?:Prem\.)?|K(?:LC|Bio|Gold|Pur)[. ])\s*/;
 const PACK_AND_AFTER = /\s*(?:\d+\s?x\s?)?\d+(?:,\d+)?\s?(?:kg|g|ml|l)(?![a-zäöüß0-9]).*$/i;
 
 /**
- * Längster Artikelname, der als eigenes Wort im Bon-Namen steht („Gurken St“ → Gurke). Teile
+ * Längster Artikelname, der als eigenes Wort im Bon-Namen steht („Limetten St“ → Limette). Teile
  * zusammengesetzter Wörter zählen nicht: Fleischsalat ist kein Salat. Auch so nur ein Vorschlag –
- * „Kartoffel Gnocchi“ sind keine Kartoffeln.
+ * „Karotten Kuchen“ sind keine Karotten.
  */
 function containedItem(receiptName: string, catalog: CatalogItem[]): CatalogItem | undefined {
   const words = (text: string) => ` ${normalizeItemName(text).replace(/[^a-zäöüß]+/g, ' ')} `;
@@ -48,30 +74,75 @@ function containedItem(receiptName: string, catalog: CatalogItem[]): CatalogItem
 }
 
 /**
- * Zuordnung in dieser Reihenfolge: Artikel vom letzten Bon mit demselben Namen (`known`) → gleicher
- * Name im Katalog → Artikel als Wort im Bon-Namen → neuer Artikel mit dem Namen vom Bon.
- * Vorausgewählt sind nur die ersten beiden; den Rest bestätigt jemand, denn die App merkt es sich.
+ * Haben Bon-Name und Vorschlag ein Stück Text gemeinsam (vier Buchstaben, bei kurzen Namen den
+ * ganzen)? „Magerquark“ → „Quark“ ja, „Abk. Rot.Cuv.“ → „Apfelsaft“ nein. Bei Kürzeln rät die KI –
+ * und eine falsche Zuordnung würde sich die App merken.
+ */
+function looksAlike(receiptName: string, name: string): boolean {
+  const on = normalizeItemName(receiptName);
+  const guess = normalizeItemName(name);
+  const length = Math.min(4, guess.length);
+  for (let i = 0; i + length <= guess.length; i++) {
+    if (on.includes(guess.slice(i, i + length))) return true;
+  }
+  return false;
+}
+
+/** Bon-Name ohne Eigenmarke und Packungsgröße. */
+function plainName(receiptName: string): string {
+  return receiptName.replace(BRAND, '').replace(PACK_AND_AFTER, '').trim() || receiptName;
+}
+
+/**
+ * Katalogartikel mit genau diesem Namen. Anders als im Rezept ist ein Beiwort hier ein anderes
+ * Produkt: „getrocknete Tomaten“ sind keine „Tomaten“.
+ */
+function exactItem(name: string, catalog: CatalogItem[]): CatalogItem | undefined {
+  const resolved = resolveIngredient(name, catalog);
+  return resolved.extra ? undefined : catalog.find((i) => i.id === resolved.itemId);
+}
+
+/** Ohne KI sicher: Artikel vom letzten Bon mit demselben Namen (`known`), sonst gleicher Name. */
+function sureItem(receiptName: string, catalog: CatalogItem[], known: Map<string, string>) {
+  const id = known.get(receiptName);
+  return catalog.find((i) => i.id === id) ?? exactItem(plainName(receiptName), catalog);
+}
+
+/** Bon-Namen, die ohne KI unklar sind – nur nach ihnen wird gefragt (jede Zeile kostet Geld). */
+export function unknownNames(
+  lines: ReceiptLine[],
+  catalog: CatalogItem[],
+  known: Map<string, string>,
+): string[] {
+  return lines.map((l) => l.receiptName).filter((n) => !sureItem(n, catalog, known));
+}
+
+/**
+ * Zuordnung in dieser Reihenfolge: sicher ohne KI (`sureItem`) → Vorschlag der KI → Artikel als
+ * Wort im Bon-Namen → neuer Artikel mit dem Namen vom Bon. Vorausgewählt ist, was sicher ist oder
+ * von der KI kommt und dem Bon-Namen ähnelt; den Rest bestätigt jemand, denn die App merkt es sich.
  */
 export function matchReceipt(
   lines: ReceiptLine[],
   catalog: CatalogItem[],
   known: Map<string, string>,
+  guesses: Map<string, ReceiptGuess> = new Map(),
 ): ReceiptEntry[] {
-  const byId = new Map(catalog.map((i) => [i.id, i]));
   return lines.map((line) => {
-    const plain = line.receiptName.replace(BRAND, '').replace(PACK_AND_AFTER, '').trim();
-    // Anders als im Rezept ist ein Beiwort hier ein anderes Produkt: „getrocknete Tomaten“ sind
-    // keine „Tomaten“. Nur ein Treffer ohne weggelassene Wörter (`extra`) ist sicher.
-    const resolved = resolveIngredient(plain, catalog);
-    const sure =
-      byId.get(known.get(line.receiptName) ?? '') ??
-      (resolved.extra ? undefined : byId.get(resolved.itemId ?? ''));
+    const sure = sureItem(line.receiptName, catalog, known);
     if (sure) return { ...line, itemId: sure.id, name: sure.name, selected: true };
-    const guess = containedItem(line.receiptName, catalog);
+    const ai = guesses.get(line.receiptName);
+    if (ai) {
+      const item = exactItem(ai.name, catalog);
+      const name = item?.name ?? displayItemName(ai.name);
+      const doubtful = !looksAlike(line.receiptName, name);
+      return { ...line, itemId: item?.id ?? null, name, selected: !ai.once && !doubtful, doubtful };
+    }
+    const contained = containedItem(line.receiptName, catalog);
     return {
       ...line,
-      itemId: guess?.id ?? null,
-      name: guess?.name ?? displayItemName(plain || line.receiptName),
+      itemId: contained?.id ?? null,
+      name: contained?.name ?? displayItemName(plainName(line.receiptName)),
       selected: false,
       doubtful: true,
     };

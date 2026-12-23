@@ -122,7 +122,7 @@ Das baut die App einmalig (dauert beim ersten Mal 10–20 Minuten), installiert 
 
 Der Rezept-Import mit KI („Aus Text einfügen“) läuft über die Edge Function [`recipe-import`](supabase/functions/recipe-import). Sie nutzt Google Gemini über das private Google-Cloud-Projekt `kuechenzettel` (dasselbe wie für die Google-Anmeldung). Lokal braucht sie einen Gemini-API-Key:
 
-1. In [Google AI Studio](https://aistudio.google.com) unter *API Keys* einen Schlüssel für das Projekt `kuechenzettel` erzeugen. Derzeit läuft es im kostenlosen Tarif: wenige Anfragen am Tag, und Google darf die Eingaben zum Training nutzen. Mit Abrechnung (*Set up billing*) entfällt beides; dann unter *Abrechnung → Budgets & Benachrichtigungen* ein Budget mit Warnung anlegen (Google warnt nur, es deckelt nicht hart). Hintergrund: `docs/architektur.md`.
+1. In [Google AI Studio](https://aistudio.google.com) unter *API Keys* einen Schlüssel für das Projekt `kuechenzettel` erzeugen. Dort auch die Abrechnung einrichten (*Set up billing*), Guthaben aufladen und ein monatliches Ausgabenlimit setzen (z. B. 5 €). Pflicht: Apps für Nutzer in der EU sollen laut Gemini-Bedingungen den bezahlten Tarif nutzen; dort werden die Eingaben nicht zum Training verwendet. Ohne Guthaben antwortet die KI nicht (Fehler 402). Hintergrund: `docs/architektur.md`.
 2. `supabase/functions/.env.example` nach `supabase/functions/.env` kopieren (macht `bootstrap.ps1`) und den Schlüssel bei `GEMINI_API_KEY=` eintragen. Die Datei ist per `.gitignore` ausgeschlossen – nie einchecken.
 3. Bei laufender Supabase im Hauptordner starten:
 
