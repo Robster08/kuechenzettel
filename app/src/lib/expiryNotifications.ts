@@ -13,8 +13,10 @@ import { AppState, Platform } from 'react-native';
 import {
   firstReminderDay,
   planExpiryReminders,
+  remainingReminderItems,
   updateReminded,
   type PlannedReminder,
+  type ReminderItem,
   type ReminderKey,
 } from '@/domain/expiryReminders';
 import { usePantryItems } from '@/db/pantry';
@@ -73,8 +75,58 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
+const content = (items: ReminderItem[], at: number) => ({
+  title: de.reminders.title(items.length),
+  body: de.reminders.body(items),
+  data: { url: PANTRY_URL, at, keys: items.map((i) => i.key) },
+});
+
+/**
+ * Nimmt fällige Erinnerungen zurück, deren Artikel nicht mehr da sind – ob schon angezeigt oder
+ * von Android noch nicht zugestellt. Sind andere Artikel darin noch da, bleibt sie gekürzt stehen.
+ */
+async function withdrawOutdated(entries: PlanInput['entries'], now: Date): Promise<void> {
+  const update = async (request: Notifications.NotificationRequest, shown: boolean) => {
+    const { at, keys, url } = request.content.data ?? {};
+    if (url !== PANTRY_URL || typeof at !== 'number' || !Array.isArray(keys)) return;
+    if (at > now.getTime()) return; // Künftiges plant `reschedule` neu.
+    const items = remainingReminderItems(keys as ReminderKey[], entries, now);
+    if (items === null) return;
+    if (!shown) await Notifications.cancelScheduledNotificationAsync(request.identifier);
+    if (items.length === 0) {
+      if (shown) await Notifications.dismissNotificationAsync(request.identifier);
+      return;
+    }
+    // Gleiche Kennung: ersetzt die angezeigte Meldung.
+    await Notifications.scheduleNotificationAsync({
+      identifier: request.identifier,
+      content: content(items, at),
+      trigger: { channelId: CHANNEL_ID },
+    });
+  };
+  // Zuerst die wartenden: Wird eine währenddessen zugestellt, steht sie danach bei den angezeigten.
+  for (const request of await Notifications.getAllScheduledNotificationsAsync()) {
+    await update(request, false);
+  }
+  for (const { request } of await Notifications.getPresentedNotificationsAsync()) {
+    await update(request, true);
+  }
+}
+
+/** Läufe nacheinander: Überlappende könnten sonst veraltete Erinnerungen stehen lassen. */
+let queue: Promise<void> = Promise.resolve();
+
+export function syncReminders(input: PlanInput): Promise<void> {
+  const run = queue.then(() => reschedule(input));
+  queue = run.catch(() => {
+    lastPlan = '';
+  });
+  return queue;
+}
+
 async function reschedule({ entries, enabled, hour }: PlanInput): Promise<void> {
   const now = new Date();
+  await withdrawOutdated(entries, now);
   const planned = readJson<PlannedReminder[]>(KEY_PLANNED, []);
   const reminded = updateReminded(readJson<ReminderKey[]>(KEY_REMINDED, []), planned, now);
   localStorage.setItem(KEY_REMINDED, JSON.stringify(reminded));
@@ -99,11 +151,7 @@ async function reschedule({ entries, enabled, hour }: PlanInput): Promise<void> 
     const [y, m, d] = reminder.date.split('-').map(Number);
     const at = new Date(y, m - 1, d, hour, 0).getTime();
     await Notifications.scheduleNotificationAsync({
-      content: {
-        title: de.reminders.title(reminder.items.length),
-        body: de.reminders.body(reminder.items),
-        data: { url: PANTRY_URL, at },
-      },
+      content: content(reminder.items, at),
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: at,
@@ -123,13 +171,12 @@ export function useExpiryNotifications(householdId: string): void {
   useEffect(() => {
     // Kurz warten: Abhaken und Sync ändern oft mehrere Einträge hintereinander.
     const timer = setTimeout(() => {
-      reschedule({ entries, enabled, hour }).catch(() => {
-        lastPlan = '';
-      });
+      void syncReminders({ entries, enabled, hour });
     }, 1000);
     const sub = AppState.addEventListener('change', (state) => {
-      // Neuer Tag seit dem letzten Öffnen: „heute“/„morgen“ verschiebt sich.
-      if (state === 'active') reschedule({ entries, enabled, hour }).catch(() => undefined);
+      // Beim Öffnen: Neuer Tag, „heute“/„morgen“ verschiebt sich. Beim Verlassen: Wer die App
+      // gleich nach einer Änderung schließt, wartet die Sekunde oben nicht ab.
+      if (state !== 'inactive') void syncReminders({ entries, enabled, hour });
     });
     return () => {
       clearTimeout(timer);

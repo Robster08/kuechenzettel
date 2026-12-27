@@ -282,6 +282,12 @@ export const de = {
     close: 'Schließen',
     entries: [
       {
+        date: '27.12.2026',
+        items: [
+          'MHD: Was leer oder nicht mehr im Vorrat ist, wird nicht mehr als ablaufend gemeldet – weder unter „Zuerst verbrauchen“ noch als Benachrichtigung. Schon angezeigte Benachrichtigungen verschwinden.',
+        ],
+      },
+      {
         date: '23.12.2026',
         items: [
           'Mengen: Setzt ihr beide gleichzeitig denselben Artikel auf die Liste, bleiben beide Mengen erhalten („1 l; 2 l“).',

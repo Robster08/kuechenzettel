@@ -96,6 +96,18 @@ export function expiryState(
   return days <= thresholdDays ? 'soon' : null;
 }
 
+/**
+ * Ablauf-Hinweis eines Vorratseintrags. Leere Einträge haben keinen: Was nicht mehr da ist, kann
+ * nicht ablaufen – das MHD bleibt aber gespeichert, damit Rückgängig es wieder zeigt.
+ */
+export function entryExpiry(
+  entry: Pick<PantryEntry, 'status' | 'bestBefore'>,
+  today: Date,
+  thresholdDays: number,
+): ExpiryState {
+  return entry.status === 'empty' ? null : expiryState(entry.bestBefore, today, thresholdDays);
+}
+
 /** Übersicht „Läuft bald ab“: abgelaufene und bald ablaufende Einträge, frühestes MHD zuerst. */
 export function expiringEntries<T extends PantryEntry>(
   entries: T[],
@@ -103,7 +115,7 @@ export function expiringEntries<T extends PantryEntry>(
   thresholdDays: number,
 ): T[] {
   return entries
-    .filter((e) => expiryState(e.bestBefore, today, thresholdDays) !== null)
+    .filter((e) => entryExpiry(e, today, thresholdDays) !== null)
     .sort(
       (a, b) =>
         (a.bestBefore ?? '').localeCompare(b.bestBefore ?? '') ||
@@ -115,7 +127,7 @@ export function expiringEntries<T extends PantryEntry>(
 export type PantryCounts = {
   /** Alle geführten Einträge. */
   tracked: number;
-  /** Abgelaufen oder läuft innerhalb der Warnfrist ab. */
+  /** Noch da und abgelaufen oder läuft innerhalb der Warnfrist ab. */
   expiring: number;
   /** Knapp oder leer – was nachgekauft werden sollte. */
   short: number;
@@ -128,8 +140,7 @@ export function pantryCounts(
 ): PantryCounts {
   return {
     tracked: entries.length,
-    expiring: entries.filter((e) => expiryState(e.bestBefore, today, thresholdDays) !== null)
-      .length,
+    expiring: entries.filter((e) => entryExpiry(e, today, thresholdDays) !== null).length,
     short: entries.filter((e) => e.status !== 'available').length,
   };
 }

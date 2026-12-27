@@ -297,6 +297,22 @@ describe('Läuft bald ab', () => {
   });
 });
 
+describe('Leere Einträge und MHD', () => {
+  const today = new Date(2026, 11, 14);
+  const entries = (['available', 'low', 'empty'] as const).map((status) => ({
+    id: status,
+    itemName: status,
+    status,
+    bestBefore: '2026-12-13',
+    locationId: null,
+  }));
+
+  it('meldet nur, was noch da oder knapp ist', () => {
+    expect(expiringEntries(entries, today, 3).map((e) => e.id)).toEqual(['available', 'low']);
+    expect(pantryCounts(entries, today, 3).expiring).toBe(2);
+  });
+});
+
 describe('Lagerorte verwalten', () => {
   const locations = [
     { id: 'k', name: 'Kühlschrank', sortOrder: 0 },

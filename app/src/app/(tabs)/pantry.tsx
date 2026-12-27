@@ -20,7 +20,7 @@ import { normalizeItemName } from '@/domain/names';
 import {
   daysUntil,
   expiringEntries,
-  expiryState,
+  entryExpiry,
   filterPantry,
   formatBestBefore,
   groupByLocation,
@@ -126,11 +126,12 @@ export default function PantryScreen() {
   const [cookWithOpen, setCookWithOpen] = useState(false);
   const card = theme.colors.elevation.level1;
 
-  /** MHD-Text und Hervorhebung einer Zeile. */
-  function describeBestBefore(bestBefore: string | null) {
-    if (!bestBefore) return { text: undefined, tone: undefined };
+  /** MHD-Text und Hervorhebung einer Zeile (leere Einträge: kein MHD, es ist ja nichts mehr da). */
+  function describeBestBefore(entry: { status: PantryStatus; bestBefore: string | null }) {
+    const { bestBefore } = entry;
+    if (!bestBefore || entry.status === 'empty') return { text: undefined, tone: undefined };
     const date = formatBestBefore(bestBefore, today);
-    const state = expiryState(bestBefore, today, expiryDays);
+    const state = entryExpiry(entry, today, expiryDays);
     const days = daysUntil(bestBefore, today) ?? 0;
     if (state === 'expired') return { text: de.pantry.expiredSince(date), tone: state };
     if (state === 'soon') {
@@ -331,7 +332,7 @@ export default function PantryScreen() {
                     </Text>
                   </View>
                   {expiring.map((entry) => {
-                    const info = describeBestBefore(entry.bestBefore);
+                    const info = describeBestBefore(entry);
                     const color =
                       info.tone === 'expired' ? theme.colors.error : theme.colors.tertiary;
                     return (
@@ -405,7 +406,7 @@ export default function PantryScreen() {
         )}
         renderSectionFooter={() => <View style={styles.sectionGap} />}
         renderItem={({ item: entry, index, section }) => {
-          const info = describeBestBefore(entry.bestBefore);
+          const info = describeBestBefore(entry);
           // Jede Gruppe als Karte: erste und letzte Zeile runden die Ecken.
           return (
             <View

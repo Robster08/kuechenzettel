@@ -9,7 +9,7 @@
  * nächsten Neuplanen noch ein „heute“.
  */
 import { addDays } from './mealPlan';
-import { toIsoDate, type PantryEntry } from './pantry';
+import { daysUntil, toIsoDate, type PantryEntry } from './pantry';
 
 /** So weit im Voraus wird geplant; die App plant bei jeder Vorratsänderung neu. */
 export const REMINDER_HORIZON_DAYS = 14;
@@ -19,12 +19,20 @@ export type ReminderKey = string;
 export type ReminderItem = { key: ReminderKey; name: string; daysLeft: 0 | 1 };
 export type ExpiryReminder = { date: string; items: ReminderItem[] };
 
+type ReminderEntry = Pick<PantryEntry, 'id' | 'itemName' | 'status' | 'bestBefore'>;
+
+/** Schlüssel eines Eintrags, an den erinnert werden kann; null ohne MHD oder wenn er leer ist. */
+function reminderKey(entry: ReminderEntry): ReminderKey | null {
+  const bestBefore = /^\d{4}-\d{2}-\d{2}/.exec(entry.bestBefore ?? '')?.[0];
+  return bestBefore && entry.status !== 'empty' ? `${entry.id}|${bestBefore}` : null;
+}
+
 /**
  * Erinnerungen ab `firstDay` (JJJJ-MM-TT): heute, wenn die Uhrzeit der Erinnerung noch kommt,
  * sonst morgen. Ergebnis nach Datum sortiert, je Tag „heute“ vor „morgen“, dann alphabetisch.
  */
 export function planExpiryReminders(
-  entries: Pick<PantryEntry, 'id' | 'itemName' | 'status' | 'bestBefore'>[],
+  entries: ReminderEntry[],
   firstDay: string,
   alreadyReminded: ReadonlySet<ReminderKey> = new Set(),
   horizonDays = REMINDER_HORIZON_DAYS,
@@ -32,10 +40,9 @@ export function planExpiryReminders(
   const lastDay = addDays(firstDay, horizonDays - 1);
   const byDay = new Map<string, ReminderItem[]>();
   for (const entry of entries) {
-    const bestBefore = /^\d{4}-\d{2}-\d{2}/.exec(entry.bestBefore ?? '')?.[0];
-    if (!bestBefore || entry.status === 'empty') continue;
-    const key = `${entry.id}|${bestBefore}`;
-    if (alreadyReminded.has(key)) continue;
+    const key = reminderKey(entry);
+    if (!key || alreadyReminded.has(key)) continue;
+    const bestBefore = key.slice(-10);
     const dayBefore = addDays(bestBefore, -1);
     let date: string;
     if (dayBefore >= firstDay) date = dayBefore;
@@ -52,6 +59,32 @@ export function planExpiryReminders(
       date,
       items: items.sort((a, b) => a.daysLeft - b.daysLeft || a.name.localeCompare(b.name, 'de')),
     }));
+}
+
+/**
+ * Was von einer fälligen Benachrichtigung noch stimmt: `null` = alles, sie bleibt unverändert.
+ * Sonst die übrigen Artikel (leer = Benachrichtigung zurücknehmen). Weg fällt, was nicht mehr im
+ * Vorrat oder leer ist oder ein anderes MHD hat. Muss sie ohnehin neu geschrieben werden, fällt
+ * auch Abgelaufenes heraus – „heute“ oder „morgen“ stimmte dafür nicht mehr.
+ */
+export function remainingReminderItems(
+  keys: ReminderKey[],
+  entries: ReminderEntry[],
+  today: Date,
+): ReminderItem[] | null {
+  const inStock = new Map<ReminderKey, ReminderEntry>();
+  for (const entry of entries) {
+    const key = reminderKey(entry);
+    if (key) inStock.set(key, entry);
+  }
+  if (keys.every((key) => inStock.has(key))) return null;
+  return keys.flatMap((key) => {
+    const entry = inStock.get(key);
+    const days = entry?.bestBefore ? daysUntil(entry.bestBefore, today) : null;
+    return entry && (days === 0 || days === 1)
+      ? [{ key, name: entry.itemName, daysLeft: days }]
+      : [];
+  });
 }
 
 /** Erster Tag, an dem noch erinnert werden kann: heute, falls die Uhrzeit noch nicht vorbei ist. */

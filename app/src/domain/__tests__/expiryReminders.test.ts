@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { firstReminderDay, planExpiryReminders, updateReminded } from '../expiryReminders';
+import {
+  firstReminderDay,
+  planExpiryReminders,
+  remainingReminderItems,
+  updateReminded,
+} from '../expiryReminders';
 import type { PantryStatus } from '../shopping';
 
 const entry = (
@@ -70,6 +75,29 @@ describe('MHD-Erinnerungen planen', () => {
     expect(firstReminderDay(new Date(2026, 11, 21, 7, 59), 8)).toBe('2026-12-21');
     expect(firstReminderDay(new Date(2026, 11, 21, 8, 0), 8)).toBe('2026-12-22');
     expect(firstReminderDay(new Date(2026, 11, 31, 20, 0), 18)).toBe('2027-01-01');
+  });
+});
+
+describe('Fällige Erinnerung an den Vorrat anpassen', () => {
+  const today = new Date(2026, 11, 23, 9);
+  const keys = ['gurke|2026-12-24', 'milch|2026-12-23'];
+
+  it('lässt sie unverändert, solange alles noch da ist', () => {
+    const entries = [entry('Gurke', '2026-12-24', 'low'), entry('Milch', '2026-12-23')];
+    expect(remainingReminderItems(keys, entries, today)).toBeNull();
+  });
+
+  it('kürzt um Leeres, Entferntes und Einträge mit anderem MHD', () => {
+    const milk = [{ key: 'milch|2026-12-23', name: 'Milch', daysLeft: 0 }];
+    const left = (...entries: ReturnType<typeof entry>[]) =>
+      remainingReminderItems(keys, [...entries, entry('Milch', '2026-12-23')], today);
+    expect(left(entry('Gurke', '2026-12-24', 'empty'))).toEqual(milk);
+    expect(left()).toEqual(milk);
+    expect(left(entry('Gurke', '2026-12-30'))).toEqual(milk);
+  });
+
+  it('bleibt leer, wenn nichts mehr da ist', () => {
+    expect(remainingReminderItems(keys, [], today)).toEqual([]);
   });
 });
 
