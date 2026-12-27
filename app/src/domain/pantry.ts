@@ -62,6 +62,16 @@ export function groupByStatus<T extends PantryEntry>(
   return groupEntries(entries, (e) => e.status, groups, '');
 }
 
+/**
+ * Was der Vorrat ohne Suche zeigt: Aufgebrauchtes, das nicht nachgekauft wird (C3), fällt weg.
+ * Der Eintrag bleibt gespeichert – die Suche findet ihn, und der nächste Kauf bringt ihn zurück.
+ */
+export function visiblePantry<T extends { status: PantryStatus; autoAddToList: boolean }>(
+  entries: T[],
+): T[] {
+  return entries.filter((e) => e.status !== 'empty' || e.autoAddToList);
+}
+
 /** Filter über dem Vorrat (C1): Name enthält den Suchtext (ohne Groß-/Kleinschreibung, Umlaute egal). */
 export function filterPantry<T extends PantryEntry>(entries: T[], query: string): T[] {
   const q = normalizeItemName(query);

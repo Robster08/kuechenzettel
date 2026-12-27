@@ -27,6 +27,7 @@ import {
   groupByStatus,
   nextPantryStatus,
   pantryCounts,
+  visiblePantry,
 } from '@/domain/pantry';
 import { recipesForExpiring } from '@/domain/recipes';
 import { parseQuickInput, searchItems, type PantryStatus } from '@/domain/shopping';
@@ -42,7 +43,6 @@ import {
   usePantryItems,
   useStorageLocations,
   type PantryAddResult,
-  type PantryChange,
 } from '@/db/pantry';
 import { useRecipes } from '@/db/recipes';
 import { useSearchableItems, type Actor } from '@/db/shopping';
@@ -56,8 +56,12 @@ import { PantryDetailDialog } from '@/ui/PantryDetailDialog';
 import { PantryRow } from '@/ui/PantryRow';
 import { useSync } from '@/sync/SyncProvider';
 
-/** Hinweis unten; nach einer Änderung an der Liste mit „Rückgängig“. */
-type Notice = { text: string; change?: PantryChange; untrackedItemId?: string };
+/** Hinweis unten, evtl. mit „Rückgängig“ und „Nicht nachkaufen“ (`restock`: für diesen Artikel). */
+type Notice = {
+  text: string;
+  undo?: () => void;
+  restock?: { itemId: string; itemName: string };
+};
 
 /**
  * Vorrat: was zuhause ist, nach Lagerort oder Status gruppiert, mit Status-Chip und MHD.
@@ -108,7 +112,12 @@ export default function PantryScreen() {
   const hasExactMatch = suggestions.some(
     (s) => s.nameNormalized === normalizeItemName(parsed.name),
   );
-  const filtered = useMemo(() => filterPantry(entries, search ?? ''), [entries, search]);
+  // Aufgebrauchtes, das nicht nachgekauft wird, zeigt nur die Suche.
+  const visible = useMemo(() => visiblePantry(entries), [entries]);
+  const filtered = useMemo(
+    () => (search?.trim() ? filterPantry(entries, search) : visible),
+    [entries, visible, search],
+  );
   const sections = useMemo(
     () =>
       grouping === 'status'
@@ -119,7 +128,7 @@ export default function PantryScreen() {
   // Beim Suchen kein Ablauf-Hinweis und keine Kennzahlen – dann zählt nur, was zum Suchtext passt.
   const searching = !!search?.trim();
   const expiring = searching ? [] : expiringEntries(entries, today, expiryDays);
-  const counts = pantryCounts(entries, today, expiryDays);
+  const counts = pantryCounts(visible, today, expiryDays);
   const recipes = useRecipes(householdId);
   // Rezepte, die bald Ablaufendes verbrauchen (billig genug für jedes Rendern).
   const cookWith = recipesForExpiring(recipes, expiring);
@@ -159,26 +168,45 @@ export default function PantryScreen() {
     setNotice({ text });
   }
 
-  /** Status setzen; landet der Artikel dabei auf der Liste oder fliegt runter, mit Rückgängig. */
-  function onChangeStatus(pantryItemId: string, status: PantryStatus) {
-    const change = changePantryStatus(actor, pantryItemId, status);
-    if (!change || change.list.kind === 'none') {
+  /**
+   * Status setzen, mit Rückgängig, sobald sich mehr ändert als der Chip: Der Artikel landet auf der
+   * Liste (dann auch „Nicht nachkaufen“), fliegt runter oder verschwindet als aufgebraucht.
+   */
+  function onChangeStatus(
+    entry: { id: string; autoAddToList: boolean; onListId: string | null },
+    status: PantryStatus,
+  ) {
+    const change = changePantryStatus(actor, entry.id, status);
+    if (!change) return setNotice(null);
+    const { itemId, itemName, list } = change;
+    const undo = () => undoPantryChange(change);
+    const restock = { itemId, itemName };
+    if (list.kind === 'add') {
+      setNotice({ text: de.pantry.putOnList(itemName), undo, restock });
+    } else if (list.kind === 'remove') {
+      setNotice({ text: de.pantry.takenOffList(itemName), undo });
+    } else if (status === 'empty' && !entry.autoAddToList) {
+      setNotice({ text: de.pantry.usedUp(itemName), undo });
+    } else if (status === 'empty' && entry.onListId !== null) {
+      // Meist schon bei „knapp“ auf die Liste gekommen.
+      setNotice({ text: de.pantry.stillOnList(itemName), undo, restock });
+    } else {
       setNotice(null);
-      return;
     }
+  }
+
+  function onDontRestock({ itemId, itemName }: { itemId: string; itemName: string }) {
+    setAutoAddToList(actor, itemId, false);
     setNotice({
-      text:
-        change.list.kind === 'add'
-          ? de.pantry.putOnList(change.itemName)
-          : de.pantry.takenOffList(change.itemName),
-      change,
+      text: de.pantry.notRestocked(itemName),
+      undo: () => setAutoAddToList(actor, itemId, true),
     });
   }
 
   function onUntrack(itemId: string, itemName: string) {
     setDetailsId(null);
     setTrackInPantry(itemId, false);
-    setNotice({ text: de.pantry.untracked(itemName), untrackedItemId: itemId });
+    setNotice({ text: de.pantry.untracked(itemName), undo: () => setTrackInPantry(itemId, true) });
   }
 
   /** Enter übergibt den Text des Ereignisses (siehe Einkaufsliste: React-Zustand hinkt evtl. nach). */
@@ -275,7 +303,7 @@ export default function PantryScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
         ListHeaderComponent={
-          entries.length > 0 && !searching ? (
+          visible.length > 0 && !searching ? (
             <View style={styles.header}>
               <View style={styles.counts}>
                 {(
@@ -423,8 +451,8 @@ export default function PantryScreen() {
                 descriptionTone={info.tone}
                 status={entry.status}
                 onList={entry.onListId !== null}
-                onTapStatus={() => onChangeStatus(entry.id, nextPantryStatus(entry.status))}
-                onSwipeEmpty={() => onChangeStatus(entry.id, 'empty')}
+                onTapStatus={() => onChangeStatus(entry, nextPantryStatus(entry.status))}
+                onSwipeEmpty={() => onChangeStatus(entry, 'empty')}
                 onLongPress={() => setDetailsId(entry.id)}
               />
             </View>
@@ -458,7 +486,7 @@ export default function PantryScreen() {
           today={today}
           onLocation={(locationId) => setPantryLocation(details.id, locationId)}
           onBestBefore={(bestBefore) => setPantryBestBefore(details.id, bestBefore)}
-          onAutoAddToList={(value) => setAutoAddToList(details.itemId, value)}
+          onAutoAddToList={(value) => setAutoAddToList(actor, details.itemId, value)}
           onUntrack={() => onUntrack(details.itemId, details.itemName)}
           onDismiss={() => setDetailsId(null)}
         />
@@ -468,19 +496,26 @@ export default function PantryScreen() {
         visible={notice !== null}
         onDismiss={() => setNotice(null)}
         duration={5000}
-        action={
-          notice?.change || notice?.untrackedItemId
-            ? {
-                label: de.pantry.undo,
-                onPress: () => {
-                  if (notice.change) undoPantryChange(notice.change);
-                  if (notice.untrackedItemId) setTrackInPantry(notice.untrackedItemId, true);
-                },
-              }
-            : undefined
-        }
+        action={notice?.undo ? { label: de.pantry.undo, onPress: notice.undo } : undefined}
       >
-        {notice?.text}
+        {notice?.restock ? (
+          <View>
+            <Text variant="bodyMedium" style={{ color: theme.colors.inverseOnSurface }}>
+              {notice.text}
+            </Text>
+            <Button
+              compact
+              mode="text"
+              textColor={theme.colors.inversePrimary}
+              style={styles.noticeButton}
+              onPress={() => notice.restock && onDontRestock(notice.restock)}
+            >
+              {de.pantry.dontRestock}
+            </Button>
+          </View>
+        ) : (
+          notice?.text
+        )}
       </Snackbar>
     </KeyboardAvoidingView>
   );
@@ -523,5 +558,6 @@ const styles = StyleSheet.create({
   emptyContainer: { flexGrow: 1, justifyContent: 'center' },
   empty: { textAlign: 'center', padding: 24 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noticeButton: { alignSelf: 'flex-start', marginLeft: -8 },
   expiring: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
 });

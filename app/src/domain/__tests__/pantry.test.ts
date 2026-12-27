@@ -17,6 +17,7 @@ import {
   nextSortOrder,
   pantryCounts,
   parseBestBefore,
+  visiblePantry,
   type ShoppingSnapshot,
 } from '../pantry';
 
@@ -360,5 +361,16 @@ describe('pantryCounts', () => {
 
   it('ist für einen leeren Vorrat überall null', () => {
     expect(pantryCounts([], today, 3)).toEqual({ tracked: 0, expiring: 0, short: 0 });
+  });
+});
+
+describe('visiblePantry', () => {
+  it('blendet nur Aufgebrauchtes aus, das nicht nachgekauft wird', () => {
+    const entries = [
+      { id: 'milch', status: 'empty' as const, autoAddToList: true },
+      { id: 'filet', status: 'empty' as const, autoAddToList: false },
+      { id: 'safran', status: 'low' as const, autoAddToList: false },
+    ];
+    expect(visiblePantry(entries).map((e) => e.id)).toEqual(['milch', 'safran']);
   });
 });

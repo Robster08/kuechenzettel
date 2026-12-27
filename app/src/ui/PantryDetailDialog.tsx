@@ -150,14 +150,14 @@ export function PantryDetailDialog({
             <Divider />
             <List.Item
               style={styles.switchRow}
-              title={de.pantryDetails.neverAutoAdd}
-              description={de.pantryDetails.neverAutoAddHint}
-              descriptionNumberOfLines={2}
+              title={de.pantryDetails.dontRestock}
+              description={de.pantryDetails.dontRestockHint}
+              descriptionNumberOfLines={4}
               onPress={() => onAutoAddToList(!entry.autoAddToList)}
               right={() => (
                 <Switch
                   value={!entry.autoAddToList}
-                  onValueChange={(never) => onAutoAddToList(!never)}
+                  onValueChange={(off) => onAutoAddToList(!off)}
                 />
               )}
             />

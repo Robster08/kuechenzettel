@@ -172,7 +172,7 @@ erDiagram
 - Zentrale Entität: Liste, Vorrat, Rezepte und Käufe verweisen darauf.
 - `name_normalized` = klein geschrieben, Umlaute vereinheitlicht, getrimmt; eindeutig je Haushalt (Teilindex auf nicht gelöschte). Verhindert „Milch“ und „milch“ als zwei Artikel. Legen zwei Geräte offline gleichzeitig denselben *neuen* Artikel an, löst der Server das beim Hochladen auf: Der zweite Insert wird auf den bestehenden Artikel umgeleitet (Details in `architektur.md`).
 - Singular/Plural („Tomate“/„Tomaten“) wird *nicht* automatisch zusammengeführt; ein „Artikel zusammenführen“ gibt es bisher nicht.
-- `track_in_pantry = false` für Dinge wie Geschenkpapier; `auto_add_to_list = false` für Dinge, die man im Vorrat sehen, aber nicht automatisch nachkaufen will.
+- `track_in_pantry = false` für Dinge wie Geschenkpapier; `auto_add_to_list = false` („Nicht nachkaufen“) für Dinge, die man nicht automatisch nachkaufen will; sind sie leer, blendet der Vorrat sie aus.
 
 ### Vorratseintrag (`pantry_item`)
 - Höchstens einer je Artikel, mit einem Lagerort und einem MHD (`best_before`). Bei mehreren Packungen pflegt man das früheste Datum von Hand; ein Nachkauf ersetzt es (siehe Abschnitt 4).
@@ -219,6 +219,7 @@ erDiagram
 | Kassenbon übernehmen, nur auf dem Bon | `purchase` anlegen; offenen Listeneintrag → `done`; Vorratseintrag → `available`, MHD wie beim Abhaken – beides nur, wenn es seit dem Kauf nicht geändert wurde. |
 | Kassenbon: abgehakt, aber nicht gekauft (nur mit Haken) | `purchase` als gelöscht markieren; erledigten Listeneintrag → `open`; Vorratseintrag `available` → `empty` ohne MHD. |
 | Vorrat → `low`/`empty` | wenn `item.auto_add_to_list` und kein offener Listeneintrag: Listeneintrag → `open`, `source = pantry`. |
+| „Nicht nachkaufen“ | `item.auto_add_to_list = false`; offenen Listeneintrag mit `source = pantry` → `removed`. Wieder an: wie Vorrat → `low`/`empty`, falls knapp oder leer. |
 | Vorrat → `available` | offenen Listeneintrag mit `source = pantry` → `removed`. |
 | Eintrag löschen (Wischen) | Listeneintrag → `removed` (kein Grabstein, da die ID je Artikel wiederverwendet wird). |
 | Rezept → Liste | je ausgewählter Zutat: Listeneintrag → `open`, `source = recipe`, Spezifikation anhängen. |

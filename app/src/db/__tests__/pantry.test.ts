@@ -82,11 +82,35 @@ describe('Status und Einkaufsliste (C3)', () => {
     });
   });
 
-  it('beachtet „Nie automatisch auf die Liste“', () => {
+  it('beachtet „Nicht nachkaufen“', () => {
     const rice = givenStock('Reis');
-    setAutoAddToList(rice, false);
+    setAutoAddToList(actor, rice, false);
     changePantryStatus(actor, stockId(rice), 'empty');
     expect(rowsOf(shoppingItem)).toEqual([]);
+  });
+
+  it('nimmt mit „Nicht nachkaufen“ von der Liste, was der Vorrat draufgesetzt hat', () => {
+    const filet = givenStock('Rinderfilet');
+    changePantryStatus(actor, stockId(filet), 'empty');
+    setAutoAddToList(actor, filet, false);
+    expect(rowOf(shoppingItem, listId(filet))?.state).toBe('removed');
+    expect(rowOf(pantryItem, stockId(filet))?.status).toBe('empty');
+
+    setAutoAddToList(actor, filet, true); // Rückgängig
+    expect(rowOf(shoppingItem, listId(filet))).toMatchObject({ state: 'open', source: 'pantry' });
+  });
+
+  it('lässt bei „Nicht nachkaufen“ von Hand Eingetragenes stehen und merkt es sich beim Kauf', () => {
+    const filet = givenStock('Rinderfilet');
+    addItemToList(actor, filet, '500 g');
+    changePantryStatus(actor, stockId(filet), 'empty');
+    setAutoAddToList(actor, filet, false);
+    expect(rowOf(shoppingItem, listId(filet))).toMatchObject({ state: 'open', note: '500 g' });
+
+    checkOff(actor, listId(filet));
+    expect(rowOf(pantryItem, stockId(filet))?.status).toBe('available');
+    changePantryStatus(actor, stockId(filet), 'empty');
+    expect(rowOf(shoppingItem, listId(filet))?.state).toBe('done');
   });
 
   it('ändert nichts bei unbekanntem Eintrag', () => {

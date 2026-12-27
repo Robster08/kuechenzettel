@@ -97,6 +97,7 @@ export function useStorageLocations(householdId: string) {
 /** Alles, was Rückgängig braucht, um eine Statusänderung samt Listen-Effekt zurückzunehmen. */
 export type PantryChange = {
   pantryItemId: string;
+  itemId: string;
   previousStatus: PantryStatus;
   shoppingItemId: string;
   list: ListEffect;
@@ -152,6 +153,7 @@ function changeStatusInTx(
   const { shoppingItemId, list } = applyListEffect(tx, actor, row.itemId, status, now);
   return {
     pantryItemId,
+    itemId: row.itemId,
     previousStatus: row.status,
     shoppingItemId,
     list,
@@ -284,10 +286,27 @@ export function setPantryBestBefore(pantryItemId: string, bestBefore: string | n
   });
 }
 
-/** „Nie automatisch auf die Liste“ ist die Umkehrung von `autoAddToList`. */
-export function setAutoAddToList(itemId: string, autoAddToList: boolean): void {
+/**
+ * Artikel automatisch nachkaufen oder nicht („Nicht nachkaufen“) – die Liste zieht sofort mit:
+ * aus → ein vom Vorrat angelegter, offener Eintrag verschwindet; an → Knappes und Leeres kommt drauf.
+ */
+export function setAutoAddToList(actor: Actor, itemId: string, autoAddToList: boolean): void {
   db.transaction((tx) => {
-    updateWithOutbox(tx, item, itemId, { autoAddToList }, new Date().toISOString());
+    const now = new Date().toISOString();
+    updateWithOutbox(tx, item, itemId, { autoAddToList }, now);
+    const [pantry] = tx
+      .select({ status: pantryItem.status })
+      .from(pantryItem)
+      .where(
+        and(
+          eq(pantryItem.id, perItemId('pantry_item', actor.householdId, itemId)),
+          isNull(pantryItem.deletedAt),
+        ),
+      )
+      .all();
+    // Nicht nachkaufen wirkt auf die Liste wie „ist da“: nur automatisch Angelegtes fällt weg.
+    if (pantry)
+      applyListEffect(tx, actor, itemId, autoAddToList ? pantry.status : 'available', now);
   });
 }
 

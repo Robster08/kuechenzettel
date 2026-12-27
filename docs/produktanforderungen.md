@@ -131,7 +131,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 *Als Nutzer möchte ich, dass knappe und leere Artikel automatisch auf der Einkaufsliste landen.*
 - [ ] Wechsel auf `knapp` oder `leer` legt einen offenen Listeneintrag an (Quelle „Vorrat“), sofern keiner offen ist.
 - [ ] Wechsel zurück auf `da` entfernt einen automatisch angelegten, noch offenen Eintrag wieder; manuell angelegte bleiben.
-- [ ] Pro Artikel abschaltbar („nie automatisch auf die Liste“, z. B. für Gewürze, die man nur beim Rezept braucht). (S)
+- [x] Pro Artikel abschaltbar („Nicht nachkaufen“, z. B. Rinderfilet): direkt im Hinweis nach dem Statuswechsel oder in der Detailansicht. Ein automatisch angelegter Listeneintrag verschwindet dabei; Aufgebrauchtes blendet der Vorrat aus, bis es wieder gekauft wird (die Suche findet es). (S)
 
 **C4 (M) MHD und „läuft bald ab“**
 *Als Nutzer möchte ich ein MHD hinterlegen und sehen, was bald abläuft.*

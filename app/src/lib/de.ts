@@ -114,6 +114,10 @@ export const de = {
     statusHint: 'Antippen schaltet weiter: da, knapp, leer',
     statusLabel: (status: string) => `Status: ${status}`,
     putOnList: (name: string) => `„${name}“ steht jetzt auf der Einkaufsliste.`,
+    stillOnList: (name: string) => `„${name}“ steht schon auf der Einkaufsliste.`,
+    usedUp: (name: string) => `„${name}“ ist aufgebraucht und wird nicht nachgekauft.`,
+    dontRestock: 'Nicht nachkaufen',
+    notRestocked: (name: string) => `„${name}“ wird nicht mehr automatisch nachgekauft.`,
     takenOffList: (name: string) => `„${name}“ ist wieder da – von der Liste genommen.`,
     onList: 'Steht auf der Einkaufsliste',
     swipeEmpty: 'leer',
@@ -159,8 +163,9 @@ export const de = {
     dateLabel: 'Datum (TT.MM.JJ)',
     invalidDate: 'Bitte ein Datum wie 16.12. oder 16.12.27 eingeben.',
     setDate: 'Übernehmen',
-    neverAutoAdd: 'Nie automatisch auf die Liste',
-    neverAutoAddHint: 'Auch wenn er knapp oder leer ist – z. B. für Gewürze',
+    dontRestock: 'Nicht nachkaufen',
+    dontRestockHint:
+      'Kommt nicht von selbst auf die Liste. Ist nichts mehr da, verschwindet der Artikel hier bis zum nächsten Kauf.',
     untrack: 'Nicht im Vorrat führen',
     done: 'Fertig',
   },
@@ -284,6 +289,7 @@ export const de = {
       {
         date: '27.12.2026',
         items: [
+          'Nicht nachkaufen: Wird etwas knapp oder leer, könnt ihr direkt im Hinweis unten sagen, dass es nicht wieder auf die Liste soll (z. B. Rinderfilet). Aufgebraucht verschwindet es aus dem Vorrat und kommt mit dem nächsten Kauf zurück. Umstellen: im Vorrat lange auf den Artikel drücken.',
           'MHD: Was leer oder nicht mehr im Vorrat ist, wird nicht mehr als ablaufend gemeldet – weder unter „Zuerst verbrauchen“ noch als Benachrichtigung. Schon angezeigte Benachrichtigungen verschwinden.',
           'Nachkauf: Kauft ihr etwas nach, verschwindet das alte MHD – der frische Artikel gilt nicht mehr sofort als abgelaufen.',
         ],
