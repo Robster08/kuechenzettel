@@ -5,6 +5,7 @@ import {
   bestBeforeInputText,
   checkLocationName,
   daysUntil,
+  entriesOfCount,
   decidePantryAdd,
   expiringEntries,
   expiryState,
@@ -357,6 +358,20 @@ describe('pantryCounts', () => {
       3,
     );
     expect(counts).toEqual({ tracked: 4, expiring: 2, short: 2 });
+  });
+
+  it('zeigt hinter jeder Kennzahl genau die gezählten Einträge', () => {
+    const entries = [
+      entry('Milch', 'available', '2026-12-15'),
+      entry('Sahne', 'low', '2026-12-10'),
+      entry('Quark', 'empty', '2026-12-10'),
+      entry('Mehl', 'available', null),
+    ];
+    const names = (filter: 'tracked' | 'expiring' | 'short') =>
+      entriesOfCount(entries, filter, today, 3).map((e) => e.itemName);
+    expect(names('tracked')).toEqual(['Milch', 'Sahne', 'Quark', 'Mehl']);
+    expect(names('expiring')).toEqual(['Milch', 'Sahne']);
+    expect(names('short')).toEqual(['Sahne', 'Quark']);
   });
 
   it('ist für einen leeren Vorrat überall null', () => {

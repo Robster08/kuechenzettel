@@ -118,7 +118,7 @@ Priorität: **M** = Muss (sonst kein Bring-Ersatz), **S** = Soll (MVP, aber vers
 *Als Nutzer möchte ich sehen, was zuhause da ist, damit ich im Laden richtig entscheide.*
 - [ ] Liste aller Vorratseinträge, gruppiert nach Lagerort (umschaltbar: nach Status).
 - [ ] Jeder Eintrag zeigt Name, Status als Farbchip (da = grün, knapp = gelb, leer = rot/grau) und ggf. MHD.
-- [ ] Suche/Filter über dem Vorrat.
+- [ ] Suche/Filter über dem Vorrat; die Kennzahlen „geführt“, „MHD-Warnungen“ und „knapp/leer“ filtern die Liste beim Antippen.
 - [ ] Auch von der Einkaufsliste aus ist der Vorratsstatus sichtbar (z. B. Hinweis „da“ bei Artikeln, die schon im Vorrat sind).
 
 **C2 (M) Status ändern**

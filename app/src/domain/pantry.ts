@@ -143,16 +143,31 @@ export type PantryCounts = {
   short: number;
 };
 
+/** Welche Kennzahl die Liste filtert; `tracked` zeigt alles. */
+export type PantryFilter = keyof PantryCounts;
+
+/** Die Einträge hinter einer Kennzahl – so passen Zahl und gefilterte Liste immer zusammen. */
+export function entriesOfCount<T extends PantryEntry>(
+  entries: T[],
+  filter: PantryFilter,
+  today: Date,
+  thresholdDays: number,
+): T[] {
+  if (filter === 'expiring') {
+    return entries.filter((e) => entryExpiry(e, today, thresholdDays) !== null);
+  }
+  if (filter === 'short') return entries.filter((e) => e.status !== 'available');
+  return entries;
+}
+
 export function pantryCounts(
   entries: PantryEntry[],
   today: Date,
   thresholdDays: number,
 ): PantryCounts {
-  return {
-    tracked: entries.length,
-    expiring: entries.filter((e) => entryExpiry(e, today, thresholdDays) !== null).length,
-    short: entries.filter((e) => e.status !== 'available').length,
-  };
+  const count = (filter: PantryFilter) =>
+    entriesOfCount(entries, filter, today, thresholdDays).length;
+  return { tracked: count('tracked'), expiring: count('expiring'), short: count('short') };
 }
 
 /** MHD (`JJJJ-MM-TT`) für die Anzeige: „16.12.“ im laufenden Jahr, sonst „16.12.27“. */

@@ -147,6 +147,8 @@ export const de = {
       count === 1 ? '1 Artikel läuft bald ab' : `${count} Artikel laufen bald ab`,
     counts: { tracked: 'geführt', expiring: 'MHD-Warnungen', short: 'knapp/leer' },
     countLabel: (count: number, label: string) => `${count} ${label}`,
+    countHint: { tracked: 'Zeigt den ganzen Vorrat', other: 'Filtert die Liste' },
+    noneOfCount: { expiring: 'Nichts läuft bald ab.', short: 'Nichts ist knapp oder leer.' },
     expiredSince: (date: string) => `abgelaufen seit ${date}`,
     expiresToday: 'MHD heute',
     expiresIn: (date: string, days: number) =>
@@ -289,6 +291,7 @@ export const de = {
       {
         date: '27.12.2026',
         items: [
+          'Vorrat filtern: Tippt oben auf „MHD-Warnungen“ oder „knapp/leer“, um nur diese Artikel zu sehen. „geführt“ (oder nochmal tippen) zeigt wieder alles.',
           'Nicht nachkaufen: Wird etwas knapp oder leer, könnt ihr direkt im Hinweis unten sagen, dass es nicht wieder auf die Liste soll (z. B. Rinderfilet). Aufgebraucht verschwindet es aus dem Vorrat und kommt mit dem nächsten Kauf zurück. Umstellen: im Vorrat lange auf den Artikel drücken.',
           'MHD: Was leer oder nicht mehr im Vorrat ist, wird nicht mehr als ablaufend gemeldet – weder unter „Zuerst verbrauchen“ noch als Benachrichtigung. Schon angezeigte Benachrichtigungen verschwinden.',
           'Nachkauf: Kauft ihr etwas nach, verschwindet das alte MHD – der frische Artikel gilt nicht mehr sofort als abgelaufen.',

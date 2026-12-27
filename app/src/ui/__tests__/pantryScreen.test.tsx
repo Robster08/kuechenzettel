@@ -108,3 +108,41 @@ describe('Vorrat: Nicht nachkaufen', () => {
     expect(screen.getByText('Rinderfilet')).toBeTruthy();
   });
 });
+
+describe('Vorrat: Filtern über die Kennzahlen', () => {
+  const names = () => ['Mehl', 'Reis', 'Sahne'].filter((n) => screen.queryAllByText(n).length > 0);
+  const tap = (key: 'tracked' | 'expiring' | 'short') =>
+    fireEvent.press(screen.getByText(de.pantry.counts[key]));
+
+  beforeEach(() => {
+    mockEntries = [
+      { ...mockEntry, id: 'p1', itemName: 'Mehl' },
+      { ...mockEntry, id: 'p2', itemName: 'Reis', status: 'low' },
+      { ...mockEntry, id: 'p3', itemName: 'Sahne', bestBefore: '2020-01-01' },
+    ];
+  });
+
+  it('zeigt nur die Artikel der angetippten Kachel und danach wieder alle', async () => {
+    await show();
+    expect(names()).toEqual(['Mehl', 'Reis', 'Sahne']);
+    await tap('short');
+    expect(names()).toEqual(['Reis']);
+    expect(screen.queryByText(de.pantry.expiringTitle)).toBeNull();
+    await tap('expiring');
+    expect(names()).toEqual(['Sahne']);
+    await tap('expiring'); // nochmal tippen hebt auf
+    expect(names()).toEqual(['Mehl', 'Reis', 'Sahne']);
+    await tap('short');
+    await tap('tracked');
+    expect(names()).toEqual(['Mehl', 'Reis', 'Sahne']);
+  });
+
+  it('sagt, wenn nichts dahintersteht, und behält die Kacheln', async () => {
+    mockEntries = [{ ...mockEntry, itemName: 'Mehl' }];
+    await show();
+    await tap('short');
+    expect(screen.getByText(de.pantry.noneOfCount.short)).toBeTruthy();
+    await tap('tracked');
+    expect(names()).toEqual(['Mehl']);
+  });
+});

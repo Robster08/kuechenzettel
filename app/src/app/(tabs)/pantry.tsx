@@ -13,12 +13,14 @@ import {
   Surface,
   Text,
   TextInput,
+  TouchableRipple,
   useTheme,
 } from 'react-native-paper';
 
 import { normalizeItemName } from '@/domain/names';
 import {
   daysUntil,
+  entriesOfCount,
   expiringEntries,
   entryExpiry,
   filterPantry,
@@ -28,6 +30,7 @@ import {
   nextPantryStatus,
   pantryCounts,
   visiblePantry,
+  type PantryFilter,
 } from '@/domain/pantry';
 import { recipesForExpiring } from '@/domain/recipes';
 import { parseQuickInput, searchItems, type PantryStatus } from '@/domain/shopping';
@@ -87,6 +90,8 @@ export default function PantryScreen() {
   // Suche über dem Vorrat (null = zu). Getrennt von der Schnell-Eingabe, deren Vorschläge die
   // Liste verdecken würden.
   const [search, setSearch] = useState<string | null>(null);
+  // Angetippte Kennzahl; „geführt“ = kein Filter.
+  const [filter, setFilter] = useState<PantryFilter>('tracked');
   const [notice, setNotice] = useState<Notice | null>(null);
   // Offene Detailansicht: nur die Id merken, der Eintrag selbst kommt live aus der Datenbank.
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -114,21 +119,24 @@ export default function PantryScreen() {
   );
   // Aufgebrauchtes, das nicht nachgekauft wird, zeigt nur die Suche.
   const visible = useMemo(() => visiblePantry(entries), [entries]);
-  const filtered = useMemo(
-    () => (search?.trim() ? filterPantry(entries, search) : visible),
-    [entries, visible, search],
-  );
-  const sections = useMemo(
-    () =>
-      grouping === 'status'
-        ? groupByStatus(filtered, de.pantry.statusGroups)
-        : groupByLocation(filtered, locations, de.pantry.noLocation),
-    [filtered, locations, grouping],
-  );
+  // Die Suche geht immer über den ganzen Vorrat, auch bei gewählter Kennzahl.
+  const filtered = search?.trim()
+    ? filterPantry(entries, search)
+    : entriesOfCount(visible, filter, today, expiryDays);
+  const sections =
+    grouping === 'status'
+      ? groupByStatus(filtered, de.pantry.statusGroups)
+      : groupByLocation(filtered, locations, de.pantry.noLocation);
   // Beim Suchen kein Ablauf-Hinweis und keine Kennzahlen – dann zählt nur, was zum Suchtext passt.
   const searching = !!search?.trim();
   const expiring = searching ? [] : expiringEntries(entries, today, expiryDays);
+  const showHeader = visible.length > 0 && !searching;
   const counts = pantryCounts(visible, today, expiryDays);
+  const emptyText = search?.trim()
+    ? de.pantry.noMatches(search.trim())
+    : filter !== 'tracked' && visible.length > 0
+      ? de.pantry.noneOfCount[filter]
+      : de.pantry.empty;
   const recipes = useRecipes(householdId);
   // Rezepte, die bald Ablaufendes verbrauchen (billig genug für jedes Rendern).
   const cookWith = recipesForExpiring(recipes, expiring);
@@ -301,44 +309,63 @@ export default function PantryScreen() {
         keyExtractor={(entry) => entry.id}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={sections.length === 0 ? styles.emptyContainer : undefined}
+        contentContainerStyle={
+          sections.length === 0 && !showHeader ? styles.emptyContainer : undefined
+        }
         ListHeaderComponent={
-          visible.length > 0 && !searching ? (
+          showHeader ? (
             <View style={styles.header}>
               <View style={styles.counts}>
-                {(
-                  [
-                    [counts.tracked, de.pantry.counts.tracked, false],
-                    [counts.expiring, de.pantry.counts.expiring, counts.expiring > 0],
-                    [counts.short, de.pantry.counts.short, counts.short > 0],
-                  ] as const
-                ).map(([count, label, warn]) => (
-                  <View
-                    key={label}
-                    accessible
-                    accessibilityLabel={de.pantry.countLabel(count, label)}
-                    style={[styles.count, { backgroundColor: card }]}
-                  >
-                    <Text
-                      variant="headlineSmall"
+                {(['tracked', 'expiring', 'short'] as const).map((key) => {
+                  const selected = filter === key;
+                  const warn = key !== 'tracked' && counts[key] > 0;
+                  const label = de.pantry.counts[key];
+                  const onSelected = selected ? theme.colors.onPrimaryContainer : null;
+                  return (
+                    <TouchableRipple
+                      key={key}
+                      borderless
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={de.pantry.countLabel(counts[key], label)}
+                      accessibilityHint={
+                        key === 'tracked' ? de.pantry.countHint.tracked : de.pantry.countHint.other
+                      }
+                      // Nochmal tippen hebt den Filter auf.
+                      onPress={() => setFilter(selected ? 'tracked' : key)}
                       style={[
-                        styles.countNumber,
-                        { color: warn ? theme.colors.tertiary : theme.colors.onSurface },
+                        styles.count,
+                        { backgroundColor: selected ? theme.colors.primaryContainer : card },
                       ]}
                     >
-                      {count}
-                    </Text>
-                    <Text
-                      variant="bodySmall"
-                      numberOfLines={1}
-                      style={{ color: theme.colors.onSurfaceVariant }}
-                    >
-                      {label}
-                    </Text>
-                  </View>
-                ))}
+                      <View>
+                        <Text
+                          variant="headlineSmall"
+                          style={[
+                            styles.countNumber,
+                            {
+                              color:
+                                onSelected ??
+                                (warn ? theme.colors.tertiary : theme.colors.onSurface),
+                            },
+                          ]}
+                        >
+                          {counts[key]}
+                        </Text>
+                        <Text
+                          variant="bodySmall"
+                          numberOfLines={1}
+                          style={{ color: onSelected ?? theme.colors.onSurfaceVariant }}
+                        >
+                          {label}
+                        </Text>
+                      </View>
+                    </TouchableRipple>
+                  );
+                })}
               </View>
-              {expiring.length > 0 ? (
+              {/* Gefiltert steht die Liste direkt unter den Kennzahlen. */}
+              {filter === 'tracked' && expiring.length > 0 ? (
                 <View
                   style={[
                     styles.expiring,
@@ -416,7 +443,7 @@ export default function PantryScreen() {
             variant="bodyLarge"
             style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}
           >
-            {search?.trim() ? de.pantry.noMatches(search.trim()) : de.pantry.empty}
+            {emptyText}
           </Text>
         }
         renderSectionHeader={({ section }) => (

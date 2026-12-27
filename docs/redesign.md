@@ -35,7 +35,7 @@ nahekommen, ohne Funktionen zu verlieren oder Technik hinzuzufügen.
 | E4  | Wochenleiste im Plan            | 7 Tage als Chips             | Nur in der **Listenansicht**; Antippen scrollt zum Tag. Punkt unter dem Tag = es ist etwas geplant. Im Kalender keine Leiste (zeigt die Tage schon).                             | Versuch – nach R5 auf dem Handy beurteilen |
 | E5  | Symbole auf Listenkacheln       | bis zu fünf                  | Markierungen **wie bisher** (Hinweis „da“, Herkunft Rezept/Plan, Farbpunkt der Person), nur neu gestaltet. Kein Abhak-Kreis – die ganze Kachel bleibt die Tippfläche.            | bestätigt                                  |
 | E6  | Grün doppelt belegt             | Marke und „da“ beide grün    | Statuschips tragen immer Text („da“, „knapp“, „leer“, „Alles da“); „da“ bekommt einen kühleren Grünton als die Marke, damit gefüllte Knöpfe und Status nicht verwechselt werden. | bestätigt                                  |
-| E7  | Vorrat-Kennzahlen               | 12 geführt · 2 MHD · 2 knapp | Umsetzen aus vorhandenen Daten. „knapp“ zählt knapp **und** leer (= was nachgekauft werden sollte). Antippen tut zunächst nichts.                                                | bestätigt                                  |
+| E7  | Vorrat-Kennzahlen               | 12 geführt · 2 MHD · 2 knapp | Umsetzen aus vorhandenen Daten. „knapp“ zählt knapp **und** leer (= was nachgekauft werden sollte). Antippen filtert die Liste (seit 27.12.2026), „geführt“ oder nochmal tippen zeigt wieder alles.                                                | bestätigt                                  |
 
 ## 4. Design-Grundlagen (Tokens)
 
