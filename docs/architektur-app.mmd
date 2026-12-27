@@ -1,4 +1,4 @@
-%% Küchenzettel – Schichten in der App (Stand: M3 Schritt 2, Dezember 2026)
+%% Küchenzettel – Schichten in der App (Stand: 27.12.2026)
 %% Regel: Die UI liest nur aus der lokalen SQLite-DB; Schreiben = lokale Transaktion + Outbox.
 %% Den Weg von der Outbox zur Cloud zeigt architektur-sync.mmd.
 flowchart TB
@@ -8,8 +8,8 @@ flowchart TB
         direction LR
         Liste["Einkaufsliste<br/>(tabs)/index"]
         Vorrat["Vorrat<br/>(tabs)/pantry"]
-        Rezepte["Rezepte<br/>(tabs)/recipes · recipe/[id]<br/>recipe-form"]
-        Sonst["Einstellungen · Kategorien<br/>Lagerorte · Anmeldung"]
+        Rezepte["Rezepte und Plan<br/>(tabs)/recipes · (tabs)/plan<br/>recipe/[id] · recipe-form · suggest"]
+        Sonst["Kassenbon · Einstellungen<br/>Profil · Kategorien<br/>Lagerorte · Anmeldung"]
     end
 
     subgraph Darstellung["Darstellung"]
@@ -23,11 +23,11 @@ flowchart TB
         DShop["shopping.ts<br/>Liste"]
         DPantry["pantry.ts<br/>Vorrat ↔ Liste"]
         DRecipes["recipes.ts<br/>Entwurf, diffRows,<br/>Verfügbarkeit"]
-        DMisc["ids.ts · names.ts<br/>quantity.ts · categoryGuess.ts"]
+        DMisc["mealPlan.ts · receiptMatch.ts<br/>expiryReminders.ts · ids.ts …"]
     end
 
     subgraph DB["Lokale Datenbank (app/src/db)"]
-        Repos["<b>shopping.ts · pantry.ts · recipes.ts · catalog.ts</b><br/>Hooks zum Lesen, Funktionen zum Schreiben"]
+        Repos["<b>shopping.ts · pantry.ts · recipes.ts<br/>mealPlan.ts · receipts.ts · catalog.ts</b><br/>Hooks zum Lesen, Funktionen zum Schreiben"]
         Live["<b>live.ts</b> – useLiveRows<br/>lädt neu, wenn sich eine<br/>beteiligte Tabelle ändert"]
         Outbox["<b>outbox.ts</b><br/>Änderung + Patch<br/>in einer Transaktion"]
         Drizzle["<b>client.ts · schema.ts</b><br/>Drizzle ORM"]

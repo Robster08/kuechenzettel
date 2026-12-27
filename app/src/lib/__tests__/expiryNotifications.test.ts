@@ -9,7 +9,6 @@ const mockScheduled = new Map<string, Request>();
 const mockPresented = new Map<string, Request>();
 
 jest.mock('expo-router', () => ({ router: {} }));
-jest.mock('@/db/pantry', () => ({ usePantryItems: () => [] }));
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3 },
   SchedulableTriggerInputTypes: { DATE: 'date' },

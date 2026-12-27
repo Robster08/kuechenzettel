@@ -1,6 +1,6 @@
 # Annahmen, Entscheidungen und offene Fragen – Küchenzettel
 
-> Stand: Phase 1 (Konzept), Runde 3. Bis auf eine Frage für V3 ist alles beantwortet; die Entscheidungen sind in alle Dokumente eingearbeitet.
+> Entscheidungen aus der Konzeptphase, seither nachgeführt (Stand: 27.12.2026). Es ist nichts mehr offen.
 
 ## A. Getroffene Entscheidungen
 
@@ -20,7 +20,7 @@
 | E12 | Wer hat’s hinzugefügt | **Farbpunkt, abschaltbar** | B9 präzisiert |
 | E13 | Einkaufsmodus | **In M1** | Neue Story B10, M1 Schritt 7 |
 | E14 | Mahlzeiten im Plan | **Mittag- und Abendessen**, kein Frühstück | P1 angepasst |
-| E15 | Infrastruktur | Supabase in **Frankfurt** (KI über Supabase Edge Functions statt Cloud Run, entschieden 16.12.2026), GitHub-Repo **`kuechenzettel`** (inzwischen öffentlich, siehe `CLAUDE.md`), nächtliches **Backup** als verschlüsseltes Artefakt, **KI-Limit 5 €/Monat**, **Sentry ab M4** | Roadmap und Architektur angepasst |
+| E15 | Infrastruktur | Supabase in **Frankfurt** (KI über Supabase Edge Functions statt Cloud Run, entschieden 16.12.2026), GitHub-Repo **`kuechenzettel`** (inzwischen öffentlich, siehe `CLAUDE.md`), nächtliches **Backup** als verschlüsseltes Artefakt, **KI-Limit 5 €/Monat**. Sentry war ab M4 vorgesehen, ist aber nicht eingebunden (bei Bedarf später) | Roadmap und Architektur angepasst |
 
 ## B. Weiterhin gültige Annahmen
 
@@ -33,10 +33,8 @@
 | A9 | Startdaten (Kategorien, Lagerorte, ~150 Artikel) als JSON-Datei, die beim Anlegen des Haushalts eingespielt wird. | Umgesetzt: `app/src/db/startdata.json`; frei änderbar, gilt nur für neu angelegte Haushalte. |
 | A11 | Verteilung als **APK per EAS-Link**, kein Play-Store-Konto. | Native Änderungen müssen per neuem APK installiert werden; JS-Änderungen kommen per EAS Update. |
 | A12 | Kein Staging-System; Entwicklung gegen lokale Supabase, Produktion = echte Daten. | – |
-| A13 | Rezepte im MVP ohne Foto und ohne Tags, wenn es eng wird. | – |
+| A13 | Rezepte im MVP ohne Foto und ohne Tags. | So umgesetzt; Kategorien (Tags) kamen in V3 dazu, Rezeptbilder stehen auf der Roadmap. |
 
-## C. Noch offene Fragen
+## C. Offene Fragen
 
-1. **Haushaltsprofil (erst für V3):** Gibt es bekannte Unverträglichkeiten, Abneigungen oder eine Ernährungsweise, die als Beispiel dienen sollen? Kann bis V3 warten.
-
-Für Phase 2 ist nichts mehr offen.
+Keine. Die letzte Frage (Beispiele für das Haushaltsprofil) hat sich mit V3 erledigt: Das Profil füllt der Haushalt in der App aus.

@@ -5,8 +5,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { memberColors, type MemberInfo } from '@/domain/members';
-import { MEMBER_PALETTE } from '@/ui/memberPalette';
 
+import { MEMBER_PALETTE } from './memberPalette';
 import { supabase } from './supabase';
 
 const cacheKey = (householdId: string) => `kuechenzettel.members.${householdId}`;

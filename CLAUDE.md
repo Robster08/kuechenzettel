@@ -32,6 +32,7 @@ Umsetzung:
 ```
 app/        Expo (TypeScript). Routen in app/src/app (Expo Router), Fachlogik in app/src/domain (reine Funktionen),
             lokale DB in app/src/db, Sync in app/src/sync, UI-Bausteine in app/src/ui, Clients/Texte in app/src/lib
+            Schichten: domain ← lib ← db ← sync ← ui ← app, nie andersherum importieren (prüft ESLint)
 supabase/   config.jsonc, migrations/ (SQL), tests/database/ (pgTAP), functions/ (Edge Functions, nur KI; Deno/TypeScript)
 docs/       Konzept
 ```

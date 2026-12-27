@@ -8,6 +8,9 @@ import {
   purchaseForReceipt,
   purchasesFromEntries,
   purchaseWindow,
+  putBackEffect,
+  receiptFinishesEntry,
+  receiptStocksPantry,
   unknownNames,
   type BoughtItem,
   type ReceiptEntry,
@@ -197,5 +200,31 @@ describe('Abgleich mit Käufen', () => {
     const text = joinReceiptNames(names);
     expect(text.length).toBeLessThanOrEqual(2000);
     expect(text.split('\n').every((n) => n.length === 60)).toBe(true);
+  });
+});
+
+describe('Wirkung auf Liste und Vorrat', () => {
+  const paid = '2026-12-10T09:00:00.000Z';
+  const before = '2026-12-10T08:00:00.000Z';
+  /** So kommt die Zeit vom Server: Mikrosekunden und Zeitzone. */
+  const after = '2026-12-10T09:00:00.500123+00:00';
+
+  it('erledigt nur Offenes, das seit dem Kauf nicht geändert wurde', () => {
+    expect(receiptFinishesEntry({ state: 'open', updatedAt: before }, paid)).toBe(true);
+    expect(receiptFinishesEntry({ state: 'open', updatedAt: after }, paid)).toBe(false);
+    expect(receiptFinishesEntry({ state: 'removed', updatedAt: before }, paid)).toBe(false);
+    expect(receiptFinishesEntry(undefined, paid)).toBe(false);
+  });
+
+  it('füllt den Vorrat auf, außer er wurde seit dem Kauf geändert', () => {
+    expect(receiptStocksPantry(undefined, paid)).toBe(true);
+    expect(receiptStocksPantry({ updatedAt: before }, paid)).toBe(true);
+    expect(receiptStocksPantry({ updatedAt: after }, paid)).toBe(false);
+  });
+
+  it('nimmt beim nicht Gekauften nur zurück, was das Abhaken bewirkt hat', () => {
+    expect(putBackEffect('done', 'available')).toEqual({ reopen: true, emptyPantry: true });
+    expect(putBackEffect('open', 'low')).toEqual({ reopen: false, emptyPantry: false });
+    expect(putBackEffect(undefined, undefined)).toEqual({ reopen: false, emptyPantry: false });
   });
 });

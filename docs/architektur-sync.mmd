@@ -1,4 +1,4 @@
-%% Küchenzettel – Abgleich mit der Cloud (Stand: M3 Schritt 2, Dezember 2026)
+%% Küchenzettel – Abgleich mit der Cloud (Stand: 27.12.2026)
 %% Zwei Geräte, ein Haushalt. Nummern = Reihenfolge einer Änderung von Gerät 1 zu Gerät 2.
 %% Die Schichten innerhalb der App zeigt architektur-app.mmd.
 flowchart LR
@@ -17,7 +17,7 @@ flowchart LR
 
     subgraph SB["☁️ Supabase – lokal in Docker / Cloud Frankfurt"]
         direction TB
-        Auth["<b>Auth</b><br/>Google-OAuth, E-Mail-Link"]
+        Auth["<b>Auth</b><br/>Google-OAuth, E-Mail (Code oder Link)"]
         Push["<b>sync_push()</b><br/>Patches übernehmen,<br/>doppelte Artikel umleiten"]
         PG[("<b>Postgres</b><br/>RLS je Haushalt:<br/>my_household_ids()")]
         RT["<b>Realtime</b><br/>Änderungshinweise"]
@@ -44,8 +44,8 @@ flowchart LR
     subgraph Weitere["Außerdem"]
         direction TB
         EAS["<b>Expo EAS Update</b><br/>OTA-Updates, Kanal production"]
-        API["<b>Supabase Edge Functions</b> (ab M3b)<br/>KI: Rezept-Import (Gemini), API-Key nur hier"]
+        API["<b>Supabase Edge Functions</b><br/>KI (Gemini): recipe-import, recipe-suggest<br/>API-Key nur hier"]
     end
 
     EAS -. "JS-Bundle an beide Geräte" .-> G2
-    G2 -. "Rezepttext + JWT" .-> API
+    G2 -. "KI-Anfrage + JWT" .-> API

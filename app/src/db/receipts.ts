@@ -10,6 +10,9 @@ import {
   joinReceiptNames,
   purchaseForReceipt,
   purchaseWindow,
+  putBackEffect,
+  receiptFinishesEntry,
+  receiptStocksPantry,
   splitReceiptNames,
   type BoughtItem,
   type ReceiptPurchase,
@@ -124,7 +127,7 @@ export function saveReceipt(
   });
 }
 
-/** Offen auf der Liste vergessen abzuhaken → erledigt. Nach dem Kauf Geändertes bleibt offen. */
+/** Offen auf der Liste vergessen abzuhaken → erledigt (Regel: `receiptFinishesEntry`). */
 function finishOnList(
   tx: Transaction,
   actor: Actor,
@@ -138,7 +141,7 @@ function finishOnList(
     .from(shoppingItem)
     .where(and(eq(shoppingItem.id, id), isNull(shoppingItem.deletedAt)))
     .all();
-  if (entry?.state !== 'open' || isAfter(entry.updatedAt, purchasedAt)) return;
+  if (!receiptFinishesEntry(entry, purchasedAt)) return;
   updateWithOutbox(
     tx,
     shoppingItem,
@@ -148,7 +151,7 @@ function finishOnList(
   );
 }
 
-/** Spontankauf in den Vorrat – außer der Eintrag wurde seit dem Kauf schon angefasst. */
+/** Spontankauf in den Vorrat (Regel: `receiptStocksPantry`). */
 function stockFromReceipt(
   tx: Transaction,
   householdId: string,
@@ -171,10 +174,11 @@ function stockFromReceipt(
     .from(pantryItem)
     .where(eq(pantryItem.id, perItemId('pantry_item', householdId, itemId)))
     .all();
-  if (!row || (pantry && isAfter(pantry.updatedAt, purchasedAt))) return;
+  if (!row || !receiptStocksPantry(pantry, purchasedAt)) return;
   stockInTx(tx, householdId, row, new Date(purchasedAt), now);
 }
 
+/** Kauf zurücknehmen; Liste und Vorrat nach der Regel `putBackEffect`. */
 function putBack(tx: Transaction, householdId: string, b: BoughtItem, now: string): void {
   updateWithOutbox(tx, purchase, b.purchaseId, { deletedAt: now }, now);
   const listId = perItemId('shopping_item', householdId, b.itemId);
@@ -183,23 +187,19 @@ function putBack(tx: Transaction, householdId: string, b: BoughtItem, now: strin
     .from(shoppingItem)
     .where(and(eq(shoppingItem.id, listId), isNull(shoppingItem.deletedAt)))
     .all();
-  if (entry?.state === 'done') {
-    updateWithOutbox(tx, shoppingItem, listId, { state: 'open', doneAt: null, doneBy: null }, now);
-  }
   const pantryId = perItemId('pantry_item', householdId, b.itemId);
   const [pantry] = tx
     .select({ status: pantryItem.status })
     .from(pantryItem)
     .where(and(eq(pantryItem.id, pantryId), isNull(pantryItem.deletedAt)))
     .all();
-  if (pantry?.status === 'available') {
+  const { reopen, emptyPantry } = putBackEffect(entry?.state, pantry?.status);
+  if (reopen) {
+    updateWithOutbox(tx, shoppingItem, listId, { state: 'open', doneAt: null, doneBy: null }, now);
+  }
+  if (emptyPantry) {
     updateWithOutbox(tx, pantryItem, pantryId, { status: 'empty', bestBefore: null }, now);
   }
-}
-
-/** Zeitstempel vergleichen: lokal „…Z“ mit Millisekunden, vom Server „…+00:00“ mit Mikrosekunden. */
-function isAfter(a: string, b: string): boolean {
-  return Date.parse(a.replace(/(\.\d{3})\d+/, '$1')) > Date.parse(b);
 }
 
 /** Letzter Kauf mit Menge – für „Zuletzt gekauft“ in der Vorratsdetailansicht. */

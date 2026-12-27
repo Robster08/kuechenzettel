@@ -1,6 +1,6 @@
 # Produktanforderungen – Küchenzettel
 
-> App-Name: **Küchenzettel** (bestätigt). Stand: Phase 1 (Konzept), überarbeitet nach Beantwortung der offenen Fragen. Die Statuswerte da/knapp/leer sind Oberflächenbegriffe; im Code heißen sie `available`/`low`/`empty` (siehe `datenmodell.md`).
+> App-Name: **Küchenzettel** (bestätigt). Anforderungen aus der Konzeptphase, bei Änderungen nachgeführt; was fertig ist, steht in `roadmap.md`. Die Statuswerte da/knapp/leer sind Oberflächenbegriffe; im Code heißen sie `available`/`low`/`empty` (siehe `datenmodell.md`).
 
 ## 1. Produktvision
 

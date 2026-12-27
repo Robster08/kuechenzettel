@@ -1,6 +1,7 @@
 /** Einkaufsliste auf einer echten SQLite-Datenbank: Transaktionen, Outbox und Rückgängig. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import { markSeedPending } from '@/lib/seedPending';
 import {
   HH,
   actor,
@@ -27,7 +28,7 @@ import {
 } from '../schema';
 import { db } from '../client';
 import { setPantryBestBefore } from '../pantry';
-import { seedHousehold, seedIfPending, markSeedPending } from '../seed';
+import { seedHousehold, seedIfPending } from '../seed';
 import {
   addImportedToList,
   addItemToList,

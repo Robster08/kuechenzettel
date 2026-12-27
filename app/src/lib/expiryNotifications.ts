@@ -19,7 +19,6 @@ import {
   type ReminderItem,
   type ReminderKey,
 } from '@/domain/expiryReminders';
-import { usePantryItems } from '@/db/pantry';
 import { de } from '@/lib/de';
 import { useExpiryReminder } from '@/lib/preferences';
 
@@ -164,8 +163,7 @@ async function reschedule({ entries, enabled, hour }: PlanInput): Promise<void> 
 }
 
 /** Hält die geplanten Erinnerungen aktuell und öffnet beim Antippen den Vorrat. */
-export function useExpiryNotifications(householdId: string): void {
-  const entries = usePantryItems(householdId);
+export function useExpiryNotifications(entries: PlanInput['entries']): void {
   const [{ enabled, hour }] = useExpiryReminder();
 
   useEffect(() => {

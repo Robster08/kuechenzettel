@@ -1,11 +1,14 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { ShareIntentProvider } from 'expo-share-intent';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider, useTheme } from 'react-native-paper';
 
 import { DatabaseGate } from '@/db/DatabaseGate';
+import { usePantryItems } from '@/db/pantry';
+import { seedIfPending } from '@/db/seed';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { de } from '@/lib/de';
 import { useExpiryNotifications } from '@/lib/expiryNotifications';
@@ -171,13 +174,21 @@ function RootNavigator() {
       </Stack>
       {/* Geteilte Inhalte erst zeigen, wenn Rezept und Liste erreichbar sind. */}
       {session && household ? <ShareDialog /> : null}
-      {household ? <ExpiryNotifications householdId={household.id} /> : null}
+      {household ? <HouseholdTasks householdId={household.id} /> : null}
     </>
   );
 }
 
-/** Plant die MHD-Erinnerungen (V4), sobald ein Haushalt da ist. */
-function ExpiryNotifications({ householdId }: { householdId: string }) {
-  useExpiryNotifications(householdId);
+/** Läuft im Hintergrund, sobald ein Haushalt da ist: Startdaten einspielen, ans MHD erinnern (V4). */
+function HouseholdTasks({ householdId }: { householdId: string }) {
+  // Ausstehende Startdaten, auch nach einem Absturz beim Anlegen des Haushalts.
+  useEffect(() => {
+    try {
+      seedIfPending(householdId);
+    } catch (error) {
+      console.warn('Startdaten konnten nicht eingespielt werden', error);
+    }
+  }, [householdId]);
+  useExpiryNotifications(usePantryItems(householdId));
   return null;
 }

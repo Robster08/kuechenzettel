@@ -6,6 +6,7 @@
 import { displayItemName, normalizeItemName } from './names';
 import { addQuantities, type ReceiptLine } from './receipt';
 import { resolveIngredient } from './recipeText';
+import type { PantryStatus, ShoppingState } from './shopping';
 
 type CatalogItem = { id: string; name: string; nameNormalized: string };
 
@@ -231,4 +232,33 @@ export function purchaseForReceipt(bought: BoughtItem[], receiptNames: string[])
     splitReceiptNames(b.receiptNames).some((name) => receiptNames.includes(name)),
   );
   return (same ?? bought.find((b) => b.receiptNames === null))?.purchaseId ?? null;
+}
+
+/** Zeitstempel vergleichen: lokal „…Z“ mit Millisekunden, vom Server „…+00:00“ mit Mikrosekunden. */
+function isAfter(a: string, b: string): boolean {
+  return Date.parse(a.replace(/(\.\d{3})\d+/, '$1')) > Date.parse(b);
+}
+
+/** Erledigt der Bon den Listeneintrag? Nur offene; nach dem Kauf Geändertes bleibt offen. */
+export function receiptFinishesEntry(
+  entry: { state: ShoppingState; updatedAt: string } | undefined,
+  purchasedAt: string,
+): boolean {
+  return entry?.state === 'open' && !isAfter(entry.updatedAt, purchasedAt);
+}
+
+/** Kommt der Kauf in den Vorrat? Nicht, wenn der Eintrag seit dem Kauf schon angefasst wurde. */
+export function receiptStocksPantry(
+  pantry: { updatedAt: string } | undefined,
+  purchasedAt: string,
+): boolean {
+  return !pantry || !isAfter(pantry.updatedAt, purchasedAt);
+}
+
+/** Abgehakt, aber nicht gekauft: Erledigtes wieder auf die Liste, „da“ im Vorrat wird „leer“. */
+export function putBackEffect(
+  state: ShoppingState | undefined,
+  status: PantryStatus | undefined,
+): { reopen: boolean; emptyPantry: boolean } {
+  return { reopen: state === 'done', emptyPantry: status === 'available' };
 }

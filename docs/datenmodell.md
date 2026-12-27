@@ -1,13 +1,13 @@
 # Datenmodell – Küchenzettel
 
-> Stand: Phase 1 (Konzept), überarbeitet nach Beantwortung der offenen Fragen. **Tabellen-, Spalten- und Code-Bezeichner sind englisch**, die Oberfläche bleibt deutsch. Die Zuordnung der Fachbegriffe steht in Abschnitt 6.
+> Stand: 27.12.2026, entspricht den Migrationen in `supabase/migrations/`. **Tabellen-, Spalten- und Code-Bezeichner sind englisch**, die Oberfläche bleibt deutsch. Die Zuordnung der Fachbegriffe steht in Abschnitt 6.
 
 ## 1. Grundsätze
 
 1. **Alles hängt am Haushalt.** Jede fachliche Tabelle hat `household_id`; darüber laufen RLS und Sync. Ein zweiter Haushalt ist damit ohne Umbau möglich.
 2. **IDs werden auf dem Gerät erzeugt** (UUID), damit offline angelegte Datensätze sofort referenzierbar sind.
 3. **Deterministische IDs, wo es fachlich nur einen Datensatz geben darf.** Einkaufslisteneintrag und Vorratseintrag existieren je Artikel genau einmal. Ihre ID ist `uuidv5(household_id + item_id)`. Legen beide Geräte offline denselben Artikel auf die Liste, entsteht dieselbe ID – kein Duplikat, kein Sonderfall im Sync.
-4. **Nichts wird hart gelöscht** (für den Sync): `deleted_at` als Grabstein. Ein nächtlicher Job entfernt Grabsteine älter als 90 Tage.
+4. **Nichts wird hart gelöscht** (für den Sync): `deleted_at` als Grabstein. Grabsteine bleiben liegen; bei der Datenmenge eines Haushalts stört das nicht.
 5. **Sync-Spalten in jeder Tabelle:** `created_at`, `updated_at` (vom Server per Trigger gesetzt, Grundlage für inkrementellen Abgleich), `updated_by`, `deleted_at`.
 6. **Keine Zähler, die parallel hochgezählt werden.** Kaufhäufigkeit wird aus einem Ereignis-Log (`purchase`, eine Zeile je Kauf) berechnet – das ist konfliktfrei.
 
@@ -134,7 +134,7 @@ erDiagram
         uuid id PK
         uuid household_id FK
         date date
-        text meal "lunch | dinner | ..."
+        text meal "lunch | dinner"
         uuid recipe_id FK
         text free_text
         int servings
@@ -158,7 +158,7 @@ erDiagram
     }
 ```
 
-*(Die Sync-Spalten `created_at`, `updated_at`, `updated_by` und `deleted_at` sind der Übersicht halber weggelassen. `MEAL_PLAN_ENTRY` kam mit V2, `HOUSEHOLD_PROFILE` mit V3; `BARCODE` ist für V4 eingeplant.)*
+*(Die Sync-Spalten `created_at`, `updated_at`, `updated_by` und `deleted_at` sind der Übersicht halber weggelassen. `MEAL_PLAN_ENTRY` kam mit V2, `HOUSEHOLD_PROFILE` mit V3; `BARCODE` ist für V4 eingeplant und existiert noch nicht.)*
 
 ## 3. Entitäten im Detail
 
@@ -171,12 +171,12 @@ erDiagram
 ### Artikel (`item`, der Katalog)
 - Zentrale Entität: Liste, Vorrat, Rezepte und Käufe verweisen darauf.
 - `name_normalized` = klein geschrieben, Umlaute vereinheitlicht, getrimmt; eindeutig je Haushalt (Teilindex auf nicht gelöschte). Verhindert „Milch“ und „milch“ als zwei Artikel. Legen zwei Geräte offline gleichzeitig denselben *neuen* Artikel an, löst der Server das beim Hochladen auf: Der zweite Insert wird auf den bestehenden Artikel umgeleitet (Details in `architektur.md`).
-- Singular/Plural („Tomate“/„Tomaten“) wird *nicht* automatisch zusammengeführt – dafür gibt es „Artikel zusammenführen“.
+- Singular/Plural („Tomate“/„Tomaten“) wird *nicht* automatisch zusammengeführt; ein „Artikel zusammenführen“ gibt es bisher nicht.
 - `track_in_pantry = false` für Dinge wie Geschenkpapier; `auto_add_to_list = false` für Dinge, die man im Vorrat sehen, aber nicht automatisch nachkaufen will.
 
 ### Vorratseintrag (`pantry_item`)
-- Höchstens einer je Artikel, mit einem Lagerort und einem MHD (`best_before`). Bestätigt: Bei mehreren Packungen pflegt man das früheste Datum.
-- `status`: `available` (da), `low` (knapp), `empty` (leer). Ein Artikel ohne Vorratseintrag gilt als „unbekannt“.
+- Höchstens einer je Artikel, mit einem Lagerort und einem MHD (`best_before`). Bei mehreren Packungen pflegt man das früheste Datum von Hand; ein Nachkauf ersetzt es (siehe Abschnitt 4).
+- `status`: `available` (da), `low` (knapp), `empty` (leer). Ein Artikel ohne Vorratseintrag gilt als „unbekannt“. Leere Einträge behalten ihr MHD, lösen aber keinen Ablauf-Hinweis aus.
 
 ### Listeneintrag (`shopping_item`)
 - Es gibt genau eine Einkaufsliste je Haushalt (bestätigt) und höchstens einen Eintrag je Artikel. „Hinzufügen“ heißt: Eintrag anlegen oder von `done`/`removed` auf `open` setzen; „Löschen“ heißt `removed`. „Zuletzt gekauft“ ist die Menge der Einträge mit `state = done` und `done_at` in den letzten 30 Tagen.
@@ -192,7 +192,7 @@ erDiagram
 ### Rezept (`recipe`, `recipe_ingredient`, `recipe_step`)
 - Zutaten verweisen immer auf einen Artikel – nur so funktioniert der Abgleich mit dem Vorrat. Die Menge (`quantity`) bleibt Freitext (kein Mengen-Tracking, Nicht-Ziel).
 - Schritte als eigene Tabelle statt Textfeld, damit Umsortieren und gleichzeitiges Bearbeiten verschiedener Schritte nicht kollidieren.
-- `photo_path` zeigt in Supabase Storage (`recipe-photos/<household_id>/<recipe_id>.jpg`).
+- `photo_path` ist noch unbenutzt (Rezeptbilder: Roadmap V3).
 - `tags` enthält die Kategorien als englische Schlüssel aus einer festen Liste (`breakfast`, `main`, `pasta`, `soup`, `salad`, `side`, `snack`, `baking`, `dessert`; `app/src/domain/recipeCategories.ts`), mehrere je Rezept. Unbekannte Schlüssel ignoriert die App. „Schnell“ ist keine Kategorie, sondern ein Filter (Kochzeit ≤ 30 min).
 
 ### Planeintrag (`meal_plan_entry`, V2)
@@ -204,7 +204,7 @@ erDiagram
 - Eine Zeile je Haushalt mit `id = household_id` (Prüfregel): Legen beide Geräte gleichzeitig ein Profil an, wird daraus dieselbe Zeile – `sync_push` macht aus dem zweiten Anlegen ein Ändern.
 - Alle Angaben optional (null = keine Angabe), damit ein Patch nur die geänderten Felder trägt. `diet`: `omnivore`, `vegetarian`, `pescetarian`, `vegan`; Kochzeiten in Minuten (Auswahl 20/30/45/60, 60 = „eine Stunde oder länger“).
 - Unverträglichkeiten, Abneigungen und Vorlieben (`favorites`, Küchen wie Gerichte) sind Freitext statt `text[]` (je höchstens 300 Zeichen): SQLite kennt keine Listen, und die KI liest Text ohnehin am besten.
-- Die App schickt das Profil bei KI-Anfragen mit, die es brauchen (Rezeptvorschläge); die Edge Function liest es nicht selbst aus der Datenbank.
+- Für Rezeptvorschläge liest die Edge Function `recipe-suggest` das Profil selbst, mit dem Zugang des Nutzers (RLS).
 
 ### Barcode (`barcode`, V4)
 - Lernende Zuordnung EAN → Artikel je Haushalt.
@@ -213,11 +213,11 @@ erDiagram
 
 | Auslöser | Wirkung (in derselben lokalen Transaktion) |
 |---|---|
-| Listeneintrag → `done` | `purchase` anlegen; wenn `item.track_in_pantry`: Vorratseintrag → `available` (anlegen falls fehlend, am Standard-Lagerort); vorherigen Status für Rückgängig merken. |
-| Rückgängig Abhaken | Listeneintrag → `open`; `purchase` als gelöscht markieren; Vorratsstatus zurücksetzen. |
+| Listeneintrag → `done` | `purchase` anlegen; wenn `item.track_in_pantry`: Vorratseintrag → `available` (anlegen falls fehlend, am Standard-Lagerort) und MHD neu: bei frischer Ware geschätzt, sonst leer; vorherigen Status und MHD für Rückgängig merken. |
+| Rückgängig Abhaken | Listeneintrag → `open`; `purchase` als gelöscht markieren; Vorratsstatus und MHD zurücksetzen. |
 | Kassenbon übernehmen, Artikel schon abgehakt | `quantity` und `receipt_names` an den vorhandenen `purchase` (vom Einkaufstag bis 24 Stunden nach dem Bezahlen); derselbe Bon noch einmal ändert nur diese Zeile. |
-| Kassenbon übernehmen, nur auf dem Bon | `purchase` anlegen; offenen Listeneintrag → `done`; Vorratseintrag → `available` – beides nur, wenn es seit dem Kauf nicht geändert wurde. |
-| Kassenbon: abgehakt, aber nicht gekauft (nur mit Haken) | `purchase` als gelöscht markieren; Listeneintrag → `open`; Vorratseintrag → `empty`. |
+| Kassenbon übernehmen, nur auf dem Bon | `purchase` anlegen; offenen Listeneintrag → `done`; Vorratseintrag → `available`, MHD wie beim Abhaken – beides nur, wenn es seit dem Kauf nicht geändert wurde. |
+| Kassenbon: abgehakt, aber nicht gekauft (nur mit Haken) | `purchase` als gelöscht markieren; erledigten Listeneintrag → `open`; Vorratseintrag `available` → `empty` ohne MHD. |
 | Vorrat → `low`/`empty` | wenn `item.auto_add_to_list` und kein offener Listeneintrag: Listeneintrag → `open`, `source = pantry`. |
 | Vorrat → `available` | offenen Listeneintrag mit `source = pantry` → `removed`. |
 | Eintrag löschen (Wischen) | Listeneintrag → `removed` (kein Grabstein, da die ID je Artikel wiederverwendet wird). |

@@ -8,10 +8,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import { markSeedPending, seedIfPending } from '@/db/seed';
-
 import { useAuth } from './auth';
 import { de } from './de';
+import { markSeedPending } from './seedPending';
 import { supabase } from './supabase';
 
 export type Household = { id: string; name: string };
@@ -39,7 +38,7 @@ function client() {
 }
 
 // Zwischenspeicher je Nutzer, damit die App auch ohne Netz weiß, zu welchem Haushalt sie gehört
-// (Offline zuerst). Bis die lokale Datenbank kommt, reicht dafür localStorage (expo-sqlite).
+// (Offline zuerst). Für ID und Name reicht localStorage (expo-sqlite).
 const cacheKey = (userId: string) => `kuechenzettel.household.${userId}`;
 
 function readCache(userId: string): Household | null {
@@ -146,17 +145,6 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, setFor]);
 
-  // Ausstehende Startdaten einspielen, sobald der Haushalt feststeht (auch nach einem Absturz).
-  const householdId = household?.id ?? null;
-  useEffect(() => {
-    if (!householdId) return;
-    try {
-      seedIfPending(householdId);
-    } catch (error) {
-      console.warn('Startdaten konnten nicht eingespielt werden', error);
-    }
-  }, [householdId]);
-
   async function reload() {
     if (!userId) return;
     setFor(userId, null, 'loading');
@@ -181,7 +169,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const { data, error } = await client().rpc('create_household', { household_name: name });
       if (error) throw error;
       // Nur wer den Haushalt anlegt, spielt Startdaten ein. Wer beitritt, bekommt sie per Sync –
-      // sonst würden die Startdaten Änderungen der anderen Person überschreiben.
+      // sonst würden die Startdaten Änderungen der anderen Person überschreiben. Eingespielt werden
+      // sie im Wurzel-Layout, sobald der Haushalt feststeht.
       markSeedPending(data as string);
     });
   }

@@ -1,6 +1,6 @@
 # UX-Flows – Küchenzettel
 
-> Stand: Phase 1 (Konzept). Skizzen bewusst grob; Gestaltung nach Material 3 (React Native Paper), dunkles Design nach System.
+> Entwurf aus der Konzeptphase; das heutige Aussehen beschreibt `redesign.md`. Skizzen bewusst grob; Gestaltung nach Material 3 (React Native Paper), dunkles Design nach System.
 
 ## 1. Navigation
 

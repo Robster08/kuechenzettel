@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import { buildSeedRows, type StartData } from '@/domain/seed';
+import { clearSeedPending, isSeedPending } from '@/lib/seedPending';
 
 import { db } from './client';
 import { insertWithOutbox } from './outbox';
@@ -32,17 +33,9 @@ export function seedHousehold(householdId: string): boolean {
   });
 }
 
-// Merker „Startdaten fehlen noch“ je Haushalt. Wird direkt nach dem Anlegen gesetzt und erst nach
-// erfolgreichem Einspielen gelöscht – stürzt die App dazwischen ab, holt der nächste Start es nach.
-const pendingKey = (householdId: string) => `kuechenzettel.seedPending.${householdId}`;
-
-export function markSeedPending(householdId: string): void {
-  localStorage.setItem(pendingKey(householdId), '1');
-}
-
 /** Spielt die Startdaten ein, falls für diesen Haushalt noch ausstehend. */
 export function seedIfPending(householdId: string): void {
-  if (localStorage.getItem(pendingKey(householdId)) === null) return;
+  if (!isSeedPending(householdId)) return;
   seedHousehold(householdId);
-  localStorage.removeItem(pendingKey(householdId));
+  clearSeedPending(householdId);
 }
