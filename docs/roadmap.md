@@ -184,6 +184,10 @@ Neues Erscheinungsbild nach einem Mockup-Vorschlag; Briefing, Entscheidungen (E1
   3. Verlauf der letzten sechs Monate, je Kategorie die Artikel dahinter (teuerste zuerst).
   - Grenzen: Es zählen nur geteilte Bons, bisher nur von Kaufland (andere Märkte über „Kassenbon per Foto nachtragen“, später eventuell „Ausgabe von Hand eintragen“). Schritt 1 am besten früh, sonst müssen alte Bons noch einmal geteilt werden.
   - Beim Umsetzen anpassen: `produktanforderungen.md` und `datenmodell.md` sagen noch, dass keine Preise gespeichert werden.
+- „Nicht nachkaufen“ (27.12.2026) – Stand: fertig, per OTA. Im Hinweis nach „knapp“/„leer“ oder in der Detailansicht; Aufgebrauchtes blendet der Vorrat bis zum nächsten Kauf aus (C3). Im Dialog „Gekocht“ gibt es den Knopf noch nicht, eine gespeicherte Einstellung gilt dort aber.
+- „Nicht nachkaufen“ vorschlagen (aufgenommen 27.12.2026), frühestens Ende Februar 2027 – vorher sind zu wenige Käufe protokolliert und fast alles sähe nach Einmalkauf aus:
+  1. Vorschlagen: Wird etwas selten Gekauftes knapp oder leer (Richtwert: an weniger als 3 verschiedenen Tagen in 90 Tagen, aus `purchase`), hebt der Hinweis es hervor („nur einmal gekauft – nicht nachkaufen?“). Der Artikel kommt trotzdem auf die Liste, damit nie unbemerkt etwas fehlt. Ohne KI, voraussichtlich ohne Schemawechsel. Schwelle vorher an den echten Käufen prüfen; Grundzutaten wie Salz oder Mehl kauft man selten und trotzdem nach.
+  2. Nur wenn die Vorschläge gut sind: die App entscheidet selbst und bietet stattdessen „Nachkaufen“ an. Eine Wahl von Hand gilt immer – dafür muss „noch nicht entschieden“ von „immer nachkaufen“ unterscheidbar sein (Migration, `auto_add_to_list` kennt nur ja/nein).
 
 ## Was bewusst nicht auf der Roadmap steht
 iOS, Play-Store-Veröffentlichung, exakte Mengen, Nährwerte, Preisvergleiche/Angebote (siehe Nicht-Ziele).
