@@ -160,6 +160,20 @@ describe('Hinzufügen', () => {
     });
   });
 
+  it('löscht beim Auffüllen das alte MHD, lässt es bei schon Vorhandenem aber stehen', () => {
+    const milk = givenStock('Milch');
+    setPantryBestBefore(stockId(milk), '2026-12-08');
+    addItemToPantry(actor, milk);
+    expect(rowOf(pantryItem, stockId(milk))?.bestBefore).toBe('2026-12-08');
+
+    changePantryStatus(actor, stockId(milk), 'empty');
+    addItemToPantry(actor, milk);
+    expect(rowOf(pantryItem, stockId(milk))).toMatchObject({
+      status: 'available',
+      bestBefore: null,
+    });
+  });
+
   it('holt nicht mehr geführte Artikel in den Vorrat zurück', () => {
     const rice = givenStock('Reis');
     setTrackInPantry(rice, false);

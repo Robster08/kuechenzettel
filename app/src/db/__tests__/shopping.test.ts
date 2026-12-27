@@ -151,6 +151,19 @@ describe('Abhaken und Rückgängig', () => {
     });
   });
 
+  it('löscht beim Nachkauf das alte MHD und stellt es beim Rückgängig wieder her', () => {
+    const milk = givenItem('Milch');
+    addItemToList(actor, milk, null);
+    checkOff(actor, listId(milk));
+    setPantryBestBefore(stockId(milk), '2026-12-08');
+    addItemToList(actor, milk, null);
+    const undo = checkOff(actor, listId(milk))!;
+    expect(rowOf(pantryItem, stockId(milk))?.bestBefore).toBeNull();
+
+    undoCheckOff(undo);
+    expect(rowOf(pantryItem, stockId(milk))?.bestBefore).toBe('2026-12-08');
+  });
+
   it('blendet einen neu entstandenen Vorratseintrag beim Rückgängig aus, statt ihn zu löschen', () => {
     const rice = givenItem('Reis');
     addItemToList(actor, rice, null);

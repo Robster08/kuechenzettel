@@ -285,6 +285,7 @@ export const de = {
         date: '27.12.2026',
         items: [
           'MHD: Was leer oder nicht mehr im Vorrat ist, wird nicht mehr als ablaufend gemeldet – weder unter „Zuerst verbrauchen“ noch als Benachrichtigung. Schon angezeigte Benachrichtigungen verschwinden.',
+          'Nachkauf: Kauft ihr etwas nach, verschwindet das alte MHD – der frische Artikel gilt nicht mehr sofort als abgelaufen.',
         ],
       },
       {

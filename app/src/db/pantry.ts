@@ -369,7 +369,7 @@ function addInTx(
 
   const decision = decidePantryAdd(existing ?? null);
   const locationId = itemRow?.defaultLocationId ?? null;
-  // Frische Ware bekommt ein geschätztes MHD (wie beim Abhaken auf der Liste).
+  // Wie beim Abhaken: frische Ware bekommt ein geschätztes MHD, sonst verfällt das alte.
   const bestBefore = itemRow ? estimateBestBefore(itemRow.name, new Date()) : null;
   if (decision.kind === 'create') {
     insertWithOutbox(
@@ -398,13 +398,7 @@ function addInTx(
       now,
     );
   } else if (decision.kind === 'restock') {
-    updateWithOutbox(
-      tx,
-      pantryItem,
-      id,
-      bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
-      now,
-    );
+    updateWithOutbox(tx, pantryItem, id, { status: 'available', bestBefore }, now);
   }
 
   const { list } =

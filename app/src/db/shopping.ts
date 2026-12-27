@@ -427,7 +427,7 @@ export type CheckOffUndo = {
   purchaseId: string;
   pantryItemId: string;
   pantry: PantryEffect;
-  /** MHD vor dem Abhaken, falls es durch die Schätzung frischer Ware ersetzt wurde. */
+  /** MHD vor dem Abhaken (nur, wenn es schon einen Vorratseintrag gab). */
   previousBestBefore?: string | null;
 };
 
@@ -439,7 +439,8 @@ const recentCheckOffs = new Map<string, { undo: CheckOffUndo; at: number }>();
 
 /**
  * Gekauftes in den Vorrat: Eintrag → „da“ (anlegen, falls nötig); frische Ware bekommt ein
- * geschätztes MHD ab dem Kauftag. Gibt zurück, was Rückgängig braucht.
+ * geschätztes MHD ab dem Kauftag, sonst verfällt das alte – es galt für die
+ * vorige Packung. Gibt zurück, was Rückgängig braucht.
  */
 export function stockInTx(
   tx: Transaction,
@@ -469,14 +470,8 @@ export function stockInTx(
   let previousBestBefore: string | null | undefined;
 
   if (effect.kind === 'update') {
-    if (bestBefore && pantry) previousBestBefore = pantry.bestBefore;
-    updateWithOutbox(
-      tx,
-      pantryItem,
-      pantryItemId,
-      bestBefore ? { status: 'available', bestBefore } : { status: 'available' },
-      now,
-    );
+    previousBestBefore = pantry?.bestBefore ?? null;
+    updateWithOutbox(tx, pantryItem, pantryItemId, { status: 'available', bestBefore }, now);
   } else if (effect.kind === 'create' && pantry) {
     // Gelöschter Eintrag mit derselben (deterministischen) ID → wiederbeleben.
     updateWithOutbox(
