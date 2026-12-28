@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { boughtAround, knownReceiptNames, saveReceipt } from '@/db/receipts';
 import { useSearchableItemsLoaded } from '@/db/shopping';
-import type { Receipt } from '@/domain/receipt';
+import { formatCents, type Receipt } from '@/domain/receipt';
 import {
   matchReceipt,
   notOnReceipt,
@@ -168,12 +168,7 @@ export default function ReceiptScreen() {
   function save() {
     try {
       // Eine Transaktion: Bei einem Fehler ist nichts davon gespeichert.
-      saveReceipt(
-        { householdId, userId: session?.user.id ?? '' },
-        receipt.purchasedAt,
-        purchases,
-        returned,
-      );
+      saveReceipt({ householdId, userId: session?.user.id ?? '' }, receipt, purchases, returned);
     } catch (e) {
       console.warn('Kassenbon nicht gespeichert', e instanceof Error ? e.name : 'unbekannt');
       setSaveFailed(true);
@@ -205,7 +200,12 @@ export default function ReceiptScreen() {
     return (
       <List.Item
         title={entry.name}
-        description={[entry.quantity, entry.receiptName, !entry.itemId ? de.receipt.newItem : null]
+        description={[
+          entry.quantity,
+          formatCents(entry.priceCents),
+          entry.receiptName,
+          !entry.itemId ? de.receipt.newItem : null,
+        ]
           .filter(Boolean)
           .join(' · ')}
         onPress={toggle}
@@ -248,6 +248,7 @@ export default function ReceiptScreen() {
               {de.receipt.summary(
                 new Date(receipt.purchasedAt).toLocaleDateString('de-DE'),
                 receipt.lines.length,
+                formatCents(receipt.totalCents),
               )}
             </Text>
             {receipt.complete ? null : (

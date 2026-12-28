@@ -5,7 +5,8 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, lte } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
-import { newId, perItemId } from '@/domain/ids';
+import { perItemId, receiptId, receiptPurchaseId } from '@/domain/ids';
+import type { Receipt } from '@/domain/receipt';
 import {
   joinReceiptNames,
   purchaseForReceipt,
@@ -20,7 +21,7 @@ import {
 
 import { db, type Transaction } from './client';
 import { insertWithOutbox, updateWithOutbox } from './outbox';
-import { item, pantryItem, purchase, shoppingItem } from './schema';
+import { item, pantryItem, purchase, receipt, shoppingItem } from './schema';
 import { findOrCreateItem, stockInTx, type Actor } from './shopping';
 
 type Reader = Pick<Transaction, 'select'>;
@@ -58,6 +59,7 @@ export function boughtAround(
       itemId: purchase.itemId,
       itemName: item.name,
       receiptNames: purchase.receiptNames,
+      receiptId: purchase.receiptId,
     })
     .from(purchase)
     .innerJoin(item, eq(item.id, purchase.itemId))
@@ -75,56 +77,106 @@ export function boughtAround(
 
 /**
  * Speichert den geprüften Bon in einer Transaktion:
- * - abgehakter Artikel: Menge und Bon-Namen an den vorhandenen Kauf,
+ * - der Bon selbst mit Kaufzeitpunkt und Summe,
+ * - abgehakter Artikel: Menge, Bon-Namen und Preis an den vorhandenen Kauf,
  * - nur auf dem Bon: Kauf anlegen, offenen Listeneintrag erledigen, Vorrat → „da“,
  * - `notBought` (abgehakt, aber nicht gekauft): Kauf zurücknehmen, wieder auf die Liste, Vorrat → „leer“.
- * Derselbe Bon noch einmal importiert ändert nur die vorhandenen Käufe.
+ * Derselbe Bon noch einmal importiert ändert nur die vorhandenen Käufe. Was dabei nicht mehr
+ * übernommen wird, verliert seinen Preis – sonst zählte er nach einer neuen Zuordnung doppelt.
  */
 export function saveReceipt(
   actor: Actor,
-  purchasedAt: string,
+  { purchasedAt, totalCents }: Pick<Receipt, 'purchasedAt' | 'totalCents'>,
   purchases: ReceiptPurchase[],
   notBought: BoughtItem[],
 ): void {
   db.transaction((tx) => {
     const now = new Date().toISOString();
     const bought = boughtAround(actor.householdId, purchasedAt, tx);
+    // Zuerst der Bon: Die Käufe verweisen darauf, auch auf dem Server.
+    const fromReceipt = putReceipt(tx, actor.householdId, purchasedAt, totalCents, now);
+    const outdated = pricedBy(tx, fromReceipt);
     for (const p of purchases) {
       const itemId = p.itemId ?? findOrCreateItem(tx, actor.householdId, p.name).itemId;
       const fields = {
         quantity: p.quantity || null,
         receiptNames: joinReceiptNames(p.receiptNames),
+        priceCents: p.priceCents,
+        receiptId: fromReceipt,
       };
       const existing = purchaseForReceipt(
         bought.filter((b) => b.itemId === itemId),
         p.receiptNames,
+        fromReceipt,
       );
       if (existing) {
+        outdated.delete(existing);
         updateWithOutbox(tx, purchase, existing, fields, now);
         continue;
       }
-      insertWithOutbox(
-        tx,
-        purchase,
-        [
-          {
-            id: newId(),
-            householdId: actor.householdId,
-            itemId,
-            purchasedAt,
-            purchasedBy: actor.userId,
-            ...fields,
-            createdAt: now,
-            updatedAt: now,
-          },
-        ],
-        now,
-      );
+      const id = receiptPurchaseId(fromReceipt, itemId);
+      const removed = tx
+        .select({ id: purchase.id })
+        .from(purchase)
+        .where(eq(purchase.id, id))
+        .get();
+      if (removed) {
+        // Schon einmal von diesem Bon angelegt und inzwischen zurückgenommen.
+        updateWithOutbox(tx, purchase, id, { itemId, ...fields, deletedAt: null }, now);
+      } else {
+        insertWithOutbox(
+          tx,
+          purchase,
+          [
+            {
+              id,
+              householdId: actor.householdId,
+              itemId,
+              purchasedAt,
+              purchasedBy: actor.userId,
+              ...fields,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+          now,
+        );
+      }
       finishOnList(tx, actor, itemId, purchasedAt, now);
       stockFromReceipt(tx, actor.householdId, itemId, purchasedAt, now);
     }
+    for (const id of outdated) {
+      updateWithOutbox(tx, purchase, id, { priceCents: null, receiptId: null }, now);
+    }
     for (const b of notBought) putBack(tx, actor.householdId, b, now);
   });
+}
+
+/** Bon anlegen, falls er nicht schon einmal geteilt wurde. Gibt seine ID zurück. */
+function putReceipt(
+  tx: Transaction,
+  householdId: string,
+  purchasedAt: string,
+  totalCents: number,
+  now: string,
+): string {
+  const id = receiptId(householdId, purchasedAt, totalCents);
+  const known = tx.select({ id: receipt.id }).from(receipt).where(eq(receipt.id, id)).get();
+  if (!known) {
+    const row = { id, householdId, purchasedAt, totalCents, createdAt: now, updatedAt: now };
+    insertWithOutbox(tx, receipt, [row], now);
+  }
+  return id;
+}
+
+/** Käufe, deren Preis von diesem Bon stammt. */
+function pricedBy(tx: Transaction, id: string): Set<string> {
+  const rows = tx
+    .select({ id: purchase.id })
+    .from(purchase)
+    .where(and(eq(purchase.receiptId, id), isNull(purchase.deletedAt)))
+    .all();
+  return new Set(rows.map((r) => r.id));
 }
 
 /** Offen auf der Liste vergessen abzuhaken → erledigt (Regel: `receiptFinishesEntry`). */

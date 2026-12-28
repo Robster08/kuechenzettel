@@ -157,6 +157,8 @@ export type BoughtItem = {
   itemName: string;
   /** Schon mit einem Bon abgeglichen (dann null = nein). */
   receiptNames: string | null;
+  /** Bon, von dem der Preis stammt; null = noch keiner. */
+  receiptId: string | null;
 };
 
 /**
@@ -184,6 +186,8 @@ export type ReceiptPurchase = {
   name: string;
   quantity: string;
   receiptNames: string[];
+  /** Bezahlt in Cent. */
+  priceCents: number;
 };
 
 /** Ausgewählte Zeilen je Artikel zusammenfassen („Raclette“ aus zwei Sorten → eine Menge). */
@@ -196,12 +200,14 @@ export function purchasesFromEntries(entries: ReceiptEntry[]): ReceiptPurchase[]
     if (existing) {
       existing.quantity = addQuantities(existing.quantity, e.quantity).slice(0, MAX_QUANTITY);
       existing.receiptNames.push(e.receiptName);
+      existing.priceCents += e.priceCents;
     } else {
       purchases.set(key, {
         itemId: e.itemId,
         name: e.name,
         quantity: e.quantity.slice(0, MAX_QUANTITY),
         receiptNames: [e.receiptName],
+        priceCents: e.priceCents,
       });
     }
   }
@@ -224,13 +230,23 @@ export function splitReceiptNames(value: string | null): string[] {
 }
 
 /**
- * Welcher vorhandene Kauf die Menge vom Bon bekommt: der von einem früheren Import desselben Bons
- * (dann wird nur überschrieben, nichts doppelt angelegt), sonst einer ohne Bon. Null = neuer Kauf.
+ * Welcher vorhandene Kauf Menge und Preis vom Bon bekommt: der von einem früheren Import desselben
+ * Bons (dann wird nur überschrieben, nichts doppelt angelegt), sonst einer ohne Bon. Käufe eines
+ * anderen Bons bleiben, wie sie sind – zweimal am Tag Milch sind zwei Käufe. Null = neuer Kauf.
  */
-export function purchaseForReceipt(bought: BoughtItem[], receiptNames: string[]): string | null {
-  const same = bought.find((b) =>
-    splitReceiptNames(b.receiptNames).some((name) => receiptNames.includes(name)),
-  );
+export function purchaseForReceipt(
+  bought: BoughtItem[],
+  receiptNames: string[],
+  receiptId: string,
+): string | null {
+  const same =
+    bought.find((b) => b.receiptId === receiptId) ??
+    // Vor den Preisen abgeglichen: Den Bon verraten nur die Namen.
+    bought.find(
+      (b) =>
+        b.receiptId === null &&
+        splitReceiptNames(b.receiptNames).some((name) => receiptNames.includes(name)),
+    );
   return (same ?? bought.find((b) => b.receiptNames === null))?.purchaseId ?? null;
 }
 

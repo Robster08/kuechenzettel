@@ -104,6 +104,16 @@ export const shoppingItem = sqliteTable(
   (t) => [uniqueIndex('shopping_item_household_item_unique').on(t.householdId, t.itemId)],
 );
 
+/** Ein abgeglichener Kassenbon; die ID kommt aus `receiptId()` (domain/ids.ts). */
+export const receipt = sqliteTable('receipt', {
+  id: text('id').primaryKey(),
+  householdId: text('household_id').notNull(),
+  purchasedAt: text('purchased_at').notNull(),
+  /** Bezahlte Summe in Cent, nach allen Rabatten. */
+  totalCents: integer('total_cents').notNull(),
+  ...syncColumns,
+});
+
 export const purchase = sqliteTable(
   'purchase',
   {
@@ -116,6 +126,10 @@ export const purchase = sqliteTable(
     quantity: text('quantity'),
     /** Namen auf dem Bon, einer je Zeile – daran erkennt der nächste Import den Artikel. */
     receiptNames: text('receipt_names'),
+    /** Bezahlter Preis in Cent, Rabatt auf den Artikel abgezogen; null = nicht bekannt. */
+    priceCents: integer('price_cents'),
+    /** Bon, von dem der Preis stammt. */
+    receiptId: text('receipt_id'),
     ...syncColumns,
   },
   (t) => [index('purchase_household_item_idx').on(t.householdId, t.itemId)],
@@ -228,6 +242,7 @@ export const syncedTables = {
   item,
   pantry_item: pantryItem,
   shopping_item: shoppingItem,
+  receipt,
   purchase,
   recipe,
   recipe_ingredient: recipeIngredient,

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { strToU8, zlibSync } from 'fflate';
 
 import { pdfTextLines } from '../pdfText';
-import { addQuantities, parseReceipt } from '../receipt';
+import { addQuantities, formatCents, parseReceipt } from '../receipt';
 
 /** Erfundener Bon in der Form der Kaufland-App. */
 const RECEIPT = [
@@ -143,17 +143,37 @@ describe('parseReceipt', () => {
   it('liest Positionen, Mengen und Kaufzeitpunkt; ohne Rabatt und Pfand', () => {
     const receipt = parseReceipt(RECEIPT);
     expect(receipt?.lines).toEqual([
-      { receiptName: 'K.Schlagsahne', quantity: '4 Stück' },
-      { receiptName: 'Laugenstange', quantity: '2 Stück' },
-      { receiptName: 'Limonade', quantity: '1 Stück' },
-      { receiptName: 'Schafskäse', quantity: '345 g' },
-      { receiptName: 'Bierschinken', quantity: '265 g' },
-      { receiptName: 'Rucola 125g St', quantity: '5 × 125 g' },
-      { receiptName: 'Kidneybohn.3x255ml', quantity: '3 × 255 ml' },
-      { receiptName: 'Süsskartoffel', quantity: '1,2 kg' },
+      { receiptName: 'K.Schlagsahne', quantity: '4 Stück', priceCents: 236 },
+      { receiptName: 'Laugenstange', quantity: '2 Stück', priceCents: 130 },
+      { receiptName: 'Limonade', quantity: '1 Stück', priceCents: 99 },
+      { receiptName: 'Schafskäse', quantity: '345 g', priceCents: 341 },
+      { receiptName: 'Bierschinken', quantity: '265 g', priceCents: 295 },
+      { receiptName: 'Rucola 125g St', quantity: '5 × 125 g', priceCents: 495 },
+      { receiptName: 'Kidneybohn.3x255ml', quantity: '3 × 255 ml', priceCents: 199 },
+      { receiptName: 'Süsskartoffel', quantity: '1,2 kg', priceCents: 480 },
     ]);
     expect(receipt?.complete).toBe(true);
+    // Endsumme nach der Rabattaktion, nicht die Zwischensumme.
+    expect(receipt?.totalCents).toBe(1600);
     expect(receipt?.purchasedAt).toBe(new Date(2026, 0, 2, 10, 15).toISOString());
+  });
+
+  it('zieht Rabatt vom Produkt darüber ab, Leergut von keinem', () => {
+    const receipt = parseReceipt([
+      'Preis EUR',
+      'Leergut -3,00',
+      'Limonade 1,29 A',
+      'Pfandartikel 0,25 A',
+      'K Card XTRA Rabatt -0,30',
+      'Leergut -0,50',
+      'Kaugummi 0,50 B',
+      'Coupon -2,00',
+      'Quark 9,99 B',
+      'Summe 6,23',
+      'Datum:02.01.26 Zeit: 10:15:38 Bon:1',
+    ]);
+    expect(receipt?.lines.map((l) => l.priceCents)).toEqual([99, 50, 999]);
+    expect(receipt).toMatchObject({ totalCents: 623, complete: true });
   });
 
   it('merkt, wenn die Summe nicht passt', () => {
@@ -175,5 +195,16 @@ describe('addQuantities', () => {
     ['', '1 Stück', '1 Stück'],
   ])('%s + %s = %s', (a, b, sum) => {
     expect(addQuantities(a, b)).toBe(sum);
+  });
+});
+
+describe('formatCents', () => {
+  it.each([
+    [0, '0,00 €'],
+    [5, '0,05 €'],
+    [1600, '16,00 €'],
+    [123456, '1.234,56 €'],
+  ])('%i → %s', (value, text) => {
+    expect(formatCents(value)).toBe(text);
   });
 });

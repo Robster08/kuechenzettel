@@ -26,6 +26,19 @@ export function perItemId(
 }
 
 /**
+ * ID eines Kassenbons aus Kaufzeitpunkt (auf die Minute) und Summe: Wer denselben Bon noch einmal
+ * teilt – auch vom anderen Handy –, trifft dieselbe Zeile.
+ */
+export function receiptId(householdId: string, purchasedAt: string, totalCents: number): string {
+  return uuidv5(`receipt:${householdId}:${purchasedAt}:${totalCents}`, KUECHENZETTEL_NAMESPACE);
+}
+
+/** ID eines Kaufs, den erst der Bon anlegt: Teilen beide ihn offline, bleibt es ein Kauf. */
+export function receiptPurchaseId(receiptId: string, itemId: string): string {
+  return uuidv5(`purchase:${receiptId}:${itemId}`, KUECHENZETTEL_NAMESPACE);
+}
+
+/**
  * ID für einen Datensatz aus den Startdaten. Deterministisch, damit ein wiederholtes
  * Einspielen (z. B. nach einem Absturz mittendrin) dieselben Zeilen trifft statt Duplikate anzulegen.
  */

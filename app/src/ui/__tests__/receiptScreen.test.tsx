@@ -29,7 +29,8 @@ jest.mock('@/lib/receiptFile', () => ({ readReceipt: jest.fn() }));
 
 const receipt = {
   purchasedAt: '2026-01-01T10:00:00.000Z',
-  lines: [{ receiptName: 'REIS', quantity: '' }],
+  lines: [{ receiptName: 'REIS', quantity: '', priceCents: 199 }],
+  totalCents: 199,
   complete: true,
 } as unknown as Receipt;
 

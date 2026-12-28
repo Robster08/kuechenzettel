@@ -21,10 +21,15 @@ const catalog = [
   { id: 'zitrone', name: 'Zitrone', nameNormalized: 'zitrone' },
   { id: 'raclette', name: 'Raclette-Käse', nameNormalized: 'raclette-kaese' },
 ];
-const line = (receiptName: string, quantity = '1 Stück') => ({ receiptName, quantity });
+const line = (receiptName: string, quantity = '1 Stück') => ({
+  receiptName,
+  quantity,
+  priceCents: 100,
+});
 const entry = (over: Partial<ReceiptEntry>): ReceiptEntry => ({
   receiptName: 'X',
   quantity: '1 Stück',
+  priceCents: 100,
   itemId: null,
   name: 'X',
   selected: true,
@@ -35,6 +40,7 @@ const bought = (over: Partial<BoughtItem>): BoughtItem => ({
   itemId: 'milch',
   itemName: 'Milch',
   receiptNames: null,
+  receiptId: null,
   ...over,
 });
 
@@ -163,8 +169,15 @@ describe('purchasesFromEntries', () => {
         name: 'Raclette-Käse',
         quantity: '3 Stück',
         receiptNames: ['A', 'B'],
+        priceCents: 200,
       },
-      { itemId: null, name: 'Dinkelmehl', quantity: '3 Stück', receiptNames: ['C', 'D'] },
+      {
+        itemId: null,
+        name: 'Dinkelmehl',
+        quantity: '3 Stück',
+        receiptNames: ['C', 'D'],
+        priceCents: 200,
+      },
     ]);
   });
 });
@@ -184,9 +197,15 @@ describe('Abgleich mit Käufen', () => {
 
   it('derselbe Bon noch einmal trifft denselben Kauf, ein anderer Bon legt neu an', () => {
     const list = [bought({ receiptNames: 'KLC H-Milch\nBio Milch' })];
-    expect(purchaseForReceipt(list, ['Bio Milch'])).toBe('p1');
-    expect(purchaseForReceipt(list, ['Andere Milch'])).toBeNull();
-    expect(purchaseForReceipt([...list, bought({ purchaseId: 'p2' })], ['Neu'])).toBe('p2');
+    expect(purchaseForReceipt(list, ['Bio Milch'], 'bon')).toBe('p1');
+    expect(purchaseForReceipt(list, ['Andere Milch'], 'bon')).toBeNull();
+    expect(purchaseForReceipt([...list, bought({ purchaseId: 'p2' })], ['Neu'], 'bon')).toBe('p2');
+  });
+
+  it('trennt zwei Bons mit demselben Produkt', () => {
+    const list = [bought({ receiptNames: 'Bio Milch', receiptId: 'morgens' })];
+    expect(purchaseForReceipt(list, ['Bio Milch'], 'morgens')).toBe('p1');
+    expect(purchaseForReceipt(list, ['Bio Milch'], 'abends')).toBeNull();
   });
 
   it('Zeitraum: Beginn des Einkaufstags bis 24 Stunden nach dem Bezahlen', () => {

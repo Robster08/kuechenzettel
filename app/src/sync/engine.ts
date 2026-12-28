@@ -36,6 +36,7 @@ export const PULL_ORDER: SyncedTableName[] = [
   'recipe',
   'pantry_item',
   'shopping_item',
+  'receipt',
   'purchase',
   'recipe_ingredient',
   'recipe_step',
@@ -171,7 +172,7 @@ function applyRedirects(tx: Transaction, idMap: Map<string, string>): Set<number
  * neuen Spalten gespeichert und den Cursor schon weitergesetzt – ein neuer Schlüssel holt sie nach
  * dem App-Update einmal komplett neu.
  */
-const CURSOR_SUFFIX: Record<string, string> = { purchase: '.v2' };
+const CURSOR_SUFFIX: Record<string, string> = { purchase: '.v3' };
 
 const cursorKey = (householdId: string, table: string) =>
   `kuechenzettel.syncCursor.${householdId}.${table}${CURSOR_SUFFIX[table] ?? ''}`;

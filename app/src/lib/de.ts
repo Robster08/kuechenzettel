@@ -291,6 +291,7 @@ export const de = {
       {
         date: '27.12.2026',
         items: [
+          'Kassenbon: Die App merkt sich jetzt, was ihr für die Artikel bezahlt habt, und zeigt die Preise beim Abgleichen. Das ist die Grundlage für die geplante Auswertung eurer Ausgaben. Frühere Bons einfach noch einmal teilen, dann werden ihre Preise nachgetragen.',
           'Vorrat filtern: Tippt oben auf „MHD-Warnungen“ oder „knapp/leer“, um nur diese Artikel zu sehen. „geführt“ (oder nochmal tippen) zeigt wieder alles.',
           'Nicht nachkaufen: Wird etwas knapp oder leer, könnt ihr direkt im Hinweis unten sagen, dass es nicht wieder auf die Liste soll (z. B. Rinderfilet). Aufgebraucht verschwindet es aus dem Vorrat und kommt mit dem nächsten Kauf zurück. Umstellen: im Vorrat lange auf den Artikel drücken.',
           'MHD: Was leer oder nicht mehr im Vorrat ist, wird nicht mehr als ablaufend gemeldet – weder unter „Zuerst verbrauchen“ noch als Benachrichtigung. Schon angezeigte Benachrichtigungen verschwinden.',
@@ -617,7 +618,8 @@ export const de = {
       'Beim Abgleichen ist etwas schiefgegangen, gespeichert wurde nichts. Bitte den Bon noch einmal teilen.',
     saveFailed:
       'Speichern hat nicht geklappt, es wurde nichts übernommen. Bitte noch einmal versuchen.',
-    summary: (date: string, count: number) => `Einkauf vom ${date} · ${count} Produkte`,
+    summary: (date: string, count: number, total: string) =>
+      `Einkauf vom ${date} · ${count} Produkte · ${total}`,
     incomplete:
       'Die gelesenen Beträge ergeben nicht die Summe auf dem Bon – es kann etwas fehlen. Bitte genau prüfen.',
     withoutAi:

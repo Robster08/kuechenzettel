@@ -1,7 +1,7 @@
 /**
  * Digitaler Kassenbon: aus den Textzeilen des PDFs werden Positionen mit Menge. Erprobt mit den
  * Bons der Kaufland-App. Markt, Karten- und Zahlungsdaten werden nicht übernommen – nur
- * Kaufzeitpunkt, Produktnamen und Mengen verlassen diese Funktion.
+ * Kaufzeitpunkt, Summe, Produktnamen, Mengen und Preise verlassen diese Funktion.
  */
 import { formatNote, parseQuantity } from './quantity';
 
@@ -9,6 +9,8 @@ export type ReceiptLine = {
   /** Produktname, wie er auf dem Bon steht („K.Schlagsahne“) – daran wird er wiedererkannt. */
   receiptName: string;
   quantity: string;
+  /** Bezahlt in Cent, Rabatt auf dieses Produkt abgezogen. */
+  priceCents: number;
 };
 
 export type Receipt = {
@@ -16,6 +18,8 @@ export type Receipt = {
   purchasedAt: string;
   /** Je Produktname eine Zeile; mehrfach gescannte sind zusammengefasst. */
   lines: ReceiptLine[];
+  /** Bezahlte Summe in Cent, nach allen Rabatten. */
+  totalCents: number;
   /** Ergeben die gelesenen Beträge die gedruckte Summe? Sonst fehlt vermutlich etwas. */
   complete: boolean;
 };
@@ -31,6 +35,8 @@ const POSITION = new RegExp(
 /** Rabatte und Leergut-Rückgabe: zählen zur Summe, sind aber keine Ware. */
 const DEDUCTION = new RegExp(String.raw`^.*?(-${AMOUNT})(?: [A-Z])?$`);
 const TOTAL = new RegExp(String.raw`^(?:Zwischensumme|Summe)\s+(${AMOUNT})$`, 'i');
+/** Endsumme – anders als die Zwischensumme nach der Rabattaktion. */
+const FINAL_TOTAL = new RegExp(String.raw`^Summe\s+(${AMOUNT})$`, 'i');
 const DEPOSIT = /^(?:pfand|leergut)/i;
 const DATE = /Datum:?\s*(\d{2})\.(\d{2})\.(\d{2}|\d{4})\s+(?:Zeit:\s*)?(\d{2}):(\d{2})/i;
 
@@ -49,7 +55,13 @@ export function parseReceipt(textLines: string[]): Receipt | null {
   for (const text of textLines.slice(start + 1, end)) {
     const deduction = DEDUCTION.exec(text);
     if (deduction) {
-      sum += cents(deduction[1]);
+      const amount = cents(deduction[1]);
+      sum += amount;
+      // Rabatt steht unter seinem Produkt. Leergut gehört zu keinem und bleibt außen vor.
+      const last = lines.at(-1);
+      if (last && !pendingName && !/pfand|leergut/i.test(text) && last.priceCents + amount >= 0) {
+        last.priceCents += amount;
+      }
       continue;
     }
     const m = POSITION.exec(text);
@@ -63,9 +75,10 @@ export function parseReceipt(textLines: string[]): Receipt | null {
     const name = (m[1] || pendingName).slice(0, MAX_RECEIPT_NAME).trim();
     if (!name || (m[1] && pendingName)) unread++;
     pendingName = '';
-    sum += cents(m[4]);
+    const priceCents = cents(m[4]);
+    sum += priceCents;
     if (!name || DEPOSIT.test(name)) continue;
-    lines.push({ receiptName: name, quantity: quantityOf(name, m[2], m[3]) });
+    lines.push({ receiptName: name, quantity: quantityOf(name, m[2], m[3]), priceCents });
   }
   if (pendingName) unread++;
   if (lines.length === 0) return null;
@@ -79,15 +92,27 @@ export function parseReceipt(textLines: string[]): Receipt | null {
     Number(minute),
   );
   if (Number.isNaN(purchasedAt.getTime())) return null;
+  const subtotal = cents(TOTAL.exec(textLines[end])?.[1] ?? '');
+  const final = textLines
+    .slice(end)
+    .map((l) => FINAL_TOTAL.exec(l))
+    .find(Boolean);
   return {
     purchasedAt: purchasedAt.toISOString(),
     lines: mergeSameName(lines).slice(0, MAX_LINES),
-    complete: unread === 0 && sum === cents(TOTAL.exec(textLines[end])?.[1] ?? ''),
+    totalCents: final ? cents(final[1]) : subtotal,
+    complete: unread === 0 && sum === subtotal,
   };
 }
 
 function cents(amount: string): number {
   return Number(amount.replace(/[.,]/g, ''));
+}
+
+/** Betrag für die Anzeige: 1234 → „12,34 €“. */
+export function formatCents(value: number): string {
+  const euros = String(Math.floor(value / 100)).replace(/\B(?=(\d{3})+$)/g, '.');
+  return `${euros},${String(value % 100).padStart(2, '0')} €`;
 }
 
 /** Packungsgröße im Namen: „Rucola 125g St“, „Kidneybohn.3x255ml“, „Pink Lady2kg“. */
@@ -129,8 +154,12 @@ function mergeSameName(lines: ReceiptLine[]): ReceiptLine[] {
   const merged = new Map<string, ReceiptLine>();
   for (const line of lines) {
     const existing = merged.get(line.receiptName);
-    if (existing) existing.quantity = addQuantities(existing.quantity, line.quantity);
-    else merged.set(line.receiptName, { ...line });
+    if (existing) {
+      existing.quantity = addQuantities(existing.quantity, line.quantity);
+      existing.priceCents += line.priceCents;
+    } else {
+      merged.set(line.receiptName, { ...line });
+    }
   }
   return [...merged.values()];
 }

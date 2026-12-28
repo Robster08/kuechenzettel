@@ -196,7 +196,7 @@ Uhrzeiten der Geräte werden **nicht** für Konfliktentscheidungen genutzt (Hand
 |---|---|---|
 | `recipe-import`, `kind: 'recipe'` | Flash-Lite | Rezepttext oder Bild (Screenshot) + Artikelnamen des Katalogs → strukturierter Entwurf (Titel, Portionen, Zeit, Zutaten mit Menge und passendem Katalogartikel, Schritte, Notizen). Die App ordnet über den Artikelnamen zu; ohne Treffer wird der Artikel beim Speichern neu angelegt. |
 | `recipe-import`, `kind: 'list'` | Flash-Lite | Beliebiger Text oder Bild → Artikel mit Menge für die Einkaufsliste (Vorschau mit Haken in der App). |
-| `recipe-import`, `kind: 'receipt'` | Flash | Nur die Produktnamen vom Kassenbon, die die App nicht selbst zuordnen kann → Artikel des Katalogs. Preise, Markt und Zahlungsdaten bleiben auf dem Handy. |
+| `recipe-import`, `kind: 'receipt'` | Flash | Nur die Produktnamen vom Kassenbon, die die App nicht selbst zuordnen kann → Artikel des Katalogs. Preise gehen nicht an die KI (sie stehen nur in der eigenen Datenbank); Markt und Zahlungsdaten bleiben auf dem Handy. |
 | `recipe-suggest` | Flash, bei Überlastung Flash-Lite | „Was koche ich?“: liest Vorrat (frühestes MHD zuerst) und Haushaltsprofil mit dem Zugang des Nutzers, dazu ein optionaler Wunsch → drei Vorschläge mit Begründung. |
 
 **Ohne Edge Function:** Der Import aus einem Link ruft die Seite direkt vom Handy ab (`src/lib/recipeLink.ts`) und liest die Rezeptdaten im schema.org-Format (`src/domain/recipeLink.ts`). Nur wenn das nicht reicht (keine solchen Daten, fremde Sprache), geht der Text an `recipe-import`. Kategorien für neue Artikel rät eine Stichwortliste in der App (`src/domain/categoryGuess.ts`).

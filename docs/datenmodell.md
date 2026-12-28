@@ -27,6 +27,8 @@ erDiagram
     STORAGE_LOCATION ||--o{ PANTRY_ITEM : stores
     ITEM ||--o| SHOPPING_ITEM : "has (max. 1)"
     ITEM ||--o{ PURCHASE : "was bought"
+    HOUSEHOLD ||--o{ RECEIPT : has
+    RECEIPT ||--o{ PURCHASE : "priced by"
     HOUSEHOLD ||--o{ RECIPE : has
     RECIPE ||--o{ RECIPE_INGREDIENT : contains
     ITEM ||--o{ RECIPE_INGREDIENT : "used in"
@@ -104,6 +106,14 @@ erDiagram
         uuid purchased_by
         text quantity
         text receipt_names
+        int price_cents
+        uuid receipt_id FK
+    }
+    RECEIPT {
+        uuid id PK
+        uuid household_id FK
+        timestamptz purchased_at
+        int total_cents
     }
     RECIPE {
         uuid id PK
@@ -184,10 +194,16 @@ erDiagram
 - `note` (in der Oberfläche „Spezifikation“) ist Freitext; beim Hinzufügen aus Rezepten wird angehängt („200 g · Lasagne; 1 Bund · Salat“).
 
 ### Kauf (`purchase`)
-- Log: Jedes Abhaken erzeugt eine Zeile, Rückgängig setzt `deleted_at`. Nachträglich geändert wird sie nur durch den Kassenbon (`quantity`, `receipt_names`).
+- Log: Jedes Abhaken erzeugt eine Zeile, Rückgängig setzt `deleted_at`. Nachträglich geändert wird sie nur durch den Kassenbon (`quantity`, `receipt_names`, `price_cents`, `receipt_id`).
 - Speist Vorschläge (Häufigkeit), „zuletzt gekauft“ und spätere Auswertungen.
 - `quantity` ist die gekaufte Menge als Freitext („2 × 500 g“, ≤ 120 Zeichen), nur bekannt, wenn ein Bon abgeglichen wurde. Sie gehört zum Kauf und ist **kein** Bestand – der Vorrat bleibt bei da/knapp/leer.
-- `receipt_names` sind die Produktnamen vom Bon, einer je Zeile (≤ 2000 Zeichen). Daraus lernt die App: Derselbe Name auf dem nächsten Bon gehört wieder zu diesem Artikel (der jüngste Kauf gewinnt). Nicht gespeichert werden Preise, Markt und Zahlungsdaten.
+- `receipt_names` sind die Produktnamen vom Bon, einer je Zeile (≤ 2000 Zeichen). Daraus lernt die App: Derselbe Name auf dem nächsten Bon gehört wieder zu diesem Artikel (der jüngste Kauf gewinnt).
+- `price_cents` ist der bezahlte Preis in Cent (Rabatt auf das Produkt abgezogen, mehrere Bon-Zeilen zusammengezählt), `receipt_id` der Bon, von dem er stammt. Beides null, wenn kein Bon abgeglichen wurde.
+
+### Kassenbon (`receipt`)
+- Je abgeglichenem Bon eine Zeile mit Kaufzeitpunkt und `total_cents`, der bezahlten Summe nach allen Rabatten. Die ID berechnet die App aus Haushalt, Kaufzeitpunkt und Summe (`receiptId()`), ebenso die der Käufe, die erst der Bon anlegt (`receiptPurchaseId()`): Derselbe Bon noch einmal geteilt, auch vom anderen Handy, bleibt eine Zeile.
+- Summe minus Preise der zugehörigen Käufe = „Sonstiges“: Pfand, Rabatt auf den ganzen Einkauf, nicht übernommene Zeilen. Es wird berechnet, nicht gespeichert.
+- Markt und Zahlungsdaten werden nicht gespeichert.
 
 ### Rezept (`recipe`, `recipe_ingredient`, `recipe_step`)
 - Zutaten verweisen immer auf einen Artikel – nur so funktioniert der Abgleich mit dem Vorrat. Die Menge (`quantity`) bleibt Freitext (kein Mengen-Tracking, Nicht-Ziel).
@@ -215,7 +231,7 @@ erDiagram
 |---|---|
 | Listeneintrag → `done` | `purchase` anlegen; wenn `item.track_in_pantry`: Vorratseintrag → `available` (anlegen falls fehlend, am Standard-Lagerort) und MHD neu: bei frischer Ware geschätzt, sonst leer; vorherigen Status und MHD für Rückgängig merken. |
 | Rückgängig Abhaken | Listeneintrag → `open`; `purchase` als gelöscht markieren; Vorratsstatus und MHD zurücksetzen. |
-| Kassenbon übernehmen, Artikel schon abgehakt | `quantity` und `receipt_names` an den vorhandenen `purchase` (vom Einkaufstag bis 24 Stunden nach dem Bezahlen); derselbe Bon noch einmal ändert nur diese Zeile. |
+| Kassenbon übernehmen, Artikel schon abgehakt | `receipt` anlegen, falls neu; `quantity`, `receipt_names`, `price_cents` und `receipt_id` an den vorhandenen `purchase` (vom Einkaufstag bis 24 Stunden nach dem Bezahlen); derselbe Bon noch einmal ändert nur diese Zeile. Käufe, die er dabei nicht mehr enthält, verlieren `price_cents` und `receipt_id`; Käufe eines anderen Bons bleiben unberührt. |
 | Kassenbon übernehmen, nur auf dem Bon | `purchase` anlegen; offenen Listeneintrag → `done`; Vorratseintrag → `available`, MHD wie beim Abhaken – beides nur, wenn es seit dem Kauf nicht geändert wurde. |
 | Kassenbon: abgehakt, aber nicht gekauft (nur mit Haken) | `purchase` als gelöscht markieren; erledigten Listeneintrag → `open`; Vorratseintrag `available` → `empty` ohne MHD. |
 | Vorrat → `low`/`empty` | wenn `item.auto_add_to_list` und kein offener Listeneintrag: Listeneintrag → `open`, `source = pantry`. |
@@ -248,7 +264,8 @@ Die Regeln laufen **im Client**, nicht als Datenbank-Trigger: So greifen sie auc
 | Einkaufslisteneintrag | `shopping_item` |
 | offen / erledigt / entfernt | `open` / `done` / `removed` |
 | Spezifikation | `note` |
-| Kauf, gekaufte Menge, Namen auf dem Kassenbon | `purchase`, `quantity`, `receipt_names` |
+| Kauf, gekaufte Menge, Namen auf dem Kassenbon, Preis | `purchase`, `quantity`, `receipt_names`, `price_cents` |
+| Kassenbon, bezahlte Summe | `receipt`, `total_cents` |
 | Rezept, Zutat, Schritt | `recipe`, `recipe_ingredient`, `recipe_step` |
 | Planeintrag, Reste | `meal_plan_entry`, `leftovers_of_id` |
 | Haushaltsprofil | `household_profile` |
